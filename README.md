@@ -17,6 +17,8 @@ install.packages("remotes")
 remotes::install_github("yain22/hctBorrow")
 ~~~
 
+Installation includes the `gmp` dependency. The solver uses rational arithmetic when ordinary floating-point calculations cannot reliably distinguish a small source discrepancy or resolve the covariance.
+
 ## How the estimator works
 
 | Function | What it computes |

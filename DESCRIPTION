@@ -13,3 +13,4 @@ Description: Estimate a treatment effect in a randomized trial using concurrent
 License: MIT + file LICENSE
 Encoding: UTF-8
 Depends: R (>= 4.2.0)
+Imports: gmp
