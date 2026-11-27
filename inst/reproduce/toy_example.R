@@ -1,4 +1,4 @@
-library(hctBorrow)
+library(hctGLS)
 
 # Four external controls with known sampling probabilities.
 external <- external_regression(

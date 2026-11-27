@@ -17,9 +17,9 @@ jobs:
         run: R CMD build --no-manual .
       - name: Check documentation, examples and tests
         run: |
-          R CMD check --no-manual hctBorrow_*.tar.gz
-          if grep -Eq 'Status: .*(WARNING|ERROR)' hctBorrow.Rcheck/00check.log; then exit 1; fi
+          R CMD check --no-manual hctGLS_*.tar.gz
+          if grep -Eq 'Status: .*(WARNING|ERROR)' hctGLS.Rcheck/00check.log; then exit 1; fi
       - name: Run the installed example
-        run: R_LIBS="$PWD/hctBorrow.Rcheck" Rscript inst/reproduce/toy_example.R
+        run: R_LIBS="$PWD/hctGLS.Rcheck" Rscript inst/reproduce/toy_example.R
       - name: Check clinical endpoint selection with synthetic records
         run: Rscript replication/clinical/tests/registry-endpoint.R

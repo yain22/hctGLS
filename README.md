@@ -1,9 +1,9 @@
-<img src="man/figures/logo.svg" align="right" alt="hctBorrow package logo" width="115" />
+<img src="man/figures/logo.svg" align="right" alt="hctGLS package logo" width="115" />
 
-# hctBorrow
+# hctGLS
 
 [![R package version 0.1.1](man/figures/r-package.svg)](DESCRIPTION)
-[![R-CMD-check](https://github.com/yain22/hctBorrow/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/yain22/hctBorrow/actions/workflows/R-CMD-check.yaml)
+[![R-CMD-check](https://github.com/yain22/hctGLS/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/yain22/hctGLS/actions/workflows/R-CMD-check.yaml)
 [![MIT license](man/figures/license.svg)](LICENSE.md)
 
 Estimate a treatment effect in a hybrid randomized trial using a regression summary from external controls. The randomized trial supplies both treatment arms and defines the target population. The external regression supplies an additional estimate of the control mean after averaging its predictions over trial participants. The package combines these summaries using their joint covariance and lets the analyst specify how far the transported mean may differ from the trial control mean.
@@ -14,7 +14,7 @@ From R 4.2 or later, install the package from GitHub.
 
 ~~~r
 install.packages("remotes")
-remotes::install_github("yain22/hctBorrow")
+remotes::install_github("yain22/hctGLS")
 ~~~
 
 Installation includes the `gmp` dependency. The solver uses rational arithmetic when ordinary floating-point calculations cannot reliably distinguish a small source discrepancy or resolve the covariance.
@@ -35,7 +35,7 @@ The [implementation guide](docs/implementation.md) follows the same quantities f
 The concurrent controls have mean 3 and the treated participants have mean 6. External controls with outcomes 1 and 2 were half as likely to be sampled as those with outcomes 3 and 5. Inverse inclusion weighting gives an external mean of 2.33. The amount by which this estimate moves the trial contrast depends on its precision and on the allowance for disagreement.
 
 ~~~r
-library(hctBorrow)
+library(hctGLS)
 
 external <- external_regression(
     y = c(1, 2, 3, 5),
@@ -64,7 +64,7 @@ Both allowances are in outcome units. In `gls_fit()`, `B` determines the externa
 | Paired simulations | [Simulation instructions](replication/simulation/README.md) | Synthetic data generated from fixed seeds, with archived replicate results for rebuilding the tables. |
 | Continuous glucose monitoring | [Clinical instructions](replication/clinical/README.md) | Obtain the trial and registry files from the study custodian, then supply the two archives to the analysis script. |
 
-To run the toy analysis from an installed package, use `source(system.file("reproduce", "toy_example.R", package = "hctBorrow"))`. The full replication scripts are in the repository checkout. For questions or reproducibility reports, [open an issue](https://github.com/yain22/hctBorrow/issues).
+To run the toy analysis from an installed package, use `source(system.file("reproduce", "toy_example.R", package = "hctGLS"))`. The full replication scripts are in the repository checkout. For questions or reproducibility reports, [open an issue](https://github.com/yain22/hctGLS/issues).
 
 ## References
 

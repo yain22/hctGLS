@@ -1,4 +1,4 @@
-library(hctBorrow)
+library(hctGLS)
 
 near <- function(x, y, tol=1e-9)
     stopifnot(isTRUE(all.equal(as.numeric(x), as.numeric(y), tolerance=tol)))

@@ -1,4 +1,4 @@
-Package: hctBorrow
+Package: hctGLS
 Type: Package
 Title: Design-Based External-Control Borrowing in Hybrid Randomized Trials
 Version: 0.1.1
