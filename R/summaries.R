@@ -1,0 +1,137 @@
+# Basis columns exclude the intercept in both data sources.
+basis_matrix <- function(h, n) {
+    if (is.null(h)) return(matrix(numeric(), n, 0L))
+    h <- as.matrix(h)
+    if (!is.numeric(h) || nrow(h) != n || any(!is.finite(h)))
+        stop("h must have one finite numeric row per outcome")
+    if (ncol(h) && is.null(colnames(h))) colnames(h) <- paste0("h", seq_len(ncol(h)))
+    if (anyDuplicated(colnames(h))) stop("h must have distinct column names")
+    h
+}
+
+numeric_outcomes <- function(y) {
+    if (!is.numeric(y) || !is.null(dim(y)) || !length(y) || any(!is.finite(y)))
+        stop("y must be a nonempty finite numeric vector")
+    as.numeric(y)
+}
+
+covariance_matrix <- function(x, n, label) {
+    x <- as.matrix(x)
+    if (!is.numeric(x) || !identical(dim(x), c(as.integer(n), as.integer(n))) ||
+        any(!is.finite(x))) stop(label, " has invalid dimensions or values")
+    tol <- 100 * .Machine$double.eps * n * max(abs(x))
+    if (max(abs(x - t(x))) > tol) stop(label, " must be symmetric")
+    x <- (x + t(x)) / 2
+    if (min(eigen(x, symmetric=TRUE, only.values=TRUE)$values) < -tol)
+        stop(label, " must be positive semidefinite")
+    x
+}
+
+external_regression <- function(y, h=NULL, inclusion_prob=NULL,
+                                variance=c("sandwich", "finite_frame")) {
+    variance <- match.arg(variance)
+    y <- numeric_outcomes(y)
+    h <- basis_matrix(h, length(y))
+    z <- cbind(1, h)
+    colnames(z) <- c("(Intercept)", colnames(h))
+    if (is.null(inclusion_prob)) {
+        if (variance == "finite_frame")
+            stop("finite_frame requires the actual independent Poisson inclusion probabilities")
+        inclusion_prob <- rep(1, length(y))
+    }
+    if (!is.numeric(inclusion_prob) || !is.null(dim(inclusion_prob)) ||
+        length(inclusion_prob) != length(y) || any(!is.finite(inclusion_prob)) ||
+        any(inclusion_prob <= 0 | inclusion_prob > 1))
+        stop("inclusion_prob must give one probability in (0, 1] per external record")
+
+    weights <- min(inclusion_prob) / inclusion_prob
+    weighted_design <- sqrt(weights) * z
+    decomp <- qr(weighted_design)
+    if (decomp$rank < ncol(z)) stop("external regression basis is rank deficient")
+    gamma <- qr.coef(decomp, sqrt(weights) * y)
+    R <- qr.R(decomp)[, order(decomp$pivot), drop=FALSE]
+    residual <- y - drop(z %*% gamma)
+    scores <- z * (weights * residual)
+    if (variance == "finite_frame") scores <- scores * sqrt(1 - inclusion_prob)
+    influence <- t(solve(R, solve(t(R), t(scores))))
+    Vgamma <- crossprod(influence)
+    dimnames(Vgamma) <- list(colnames(z), colnames(z))
+    names(gamma) <- colnames(z)
+    list(gamma=gamma, Vgamma=Vgamma, basis=colnames(h), variance=variance)
+}
+
+trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov=NULL,
+                          arm_divisor=c("empirical", "unbiased")) {
+    arm_divisor <- match.arg(arm_divisor)
+    y <- numeric_outcomes(y)
+    if (!(is.numeric(a) || is.logical(a)) || !is.null(dim(a)) ||
+        length(a) != length(y) || anyNA(a) || any(!a %in% c(0, 1)) ||
+        !all(c(0, 1) %in% a)) stop("a must identify both randomized arms using 0 and 1")
+    h <- basis_matrix(h, length(y))
+    p <- ncol(h)
+    trial <- cbind(h, Y=y)
+    treated <- trial[a == 1, , drop=FALSE]
+    control <- trial[a == 0, , drop=FALSE]
+    nT <- nrow(treated)
+    nC <- nrow(control)
+    W <- c(colMeans(treated), colMeans(control))
+    names(W) <- c(paste0("T.", colnames(trial)), paste0("C.", colnames(trial)))
+    indices <- seq_len(p + 1L)
+    size <- length(W)
+    if (is.null(trial_cov)) {
+        if (min(nT, nC) < 2) stop("need at least two records per arm or a supplied trial_cov")
+        arm_cov <- function(rows) {
+            n <- nrow(rows)
+            crossprod(sweep(rows, 2, colMeans(rows))) /
+                (n * (n - as.integer(arm_divisor == "unbiased")))
+        }
+        trial_cov <- matrix(0, size, size)
+        trial_cov[indices, indices] <- arm_cov(treated)
+        trial_cov[indices + p + 1L, indices + p + 1L] <- arm_cov(control)
+    } else {
+        trial_cov <- covariance_matrix(trial_cov, size, "trial_cov")
+    }
+
+    H <- matrix(0, size, p + 2L,
+                dimnames=list(names(W), c(colnames(h), "mu1", "mu0")))
+    if (p) {
+        H[seq_len(p), seq_len(p)] <- diag(p)
+        H[p + 1L + seq_len(p), seq_len(p)] <- diag(p)
+    }
+    H[p + 1L, p + 1L] <- 1
+    H[size, p + 2L] <- 1
+    if (is.null(external)) {
+        if (!is.null(cross_cov)) stop("cross_cov requires an external summary")
+        dimnames(trial_cov) <- list(names(W), names(W))
+        return(list(Z=W, H=H, V=trial_cov, f=c(rep(0, p), 1, -1), b=rep(0, size)))
+    }
+    if (!is.list(external)) stop("external must contain gamma and Vgamma")
+    gamma <- external[["gamma"]]
+    if (!is.numeric(gamma) || !is.null(dim(gamma)) || length(gamma) != p + 1L ||
+        any(!is.finite(gamma))) stop("external coefficients must match the trial basis")
+    if ("basis" %in% names(external) && !identical(external$basis, colnames(h)))
+        stop("external and trial basis columns must have matching names and order")
+    Vgamma <- covariance_matrix(external[["Vgamma"]], p + 1L, "Vgamma")
+
+    if (is.null(cross_cov)) {
+        cross_cov <- matrix(0, size, p + 1L)
+    } else {
+        cross_cov <- as.matrix(cross_cov)
+        if (!is.numeric(cross_cov) || !identical(dim(cross_cov), c(size, p + 1L)) ||
+            any(!is.finite(cross_cov))) stop("cross_cov must be Cov(W, gamma) in stack order")
+        joint <- rbind(cbind(trial_cov, cross_cov), cbind(t(cross_cov), Vgamma))
+        covariance_matrix(joint, nrow(joint), "joint covariance of W and gamma")
+    }
+
+    r <- nT / (nT + nC)
+    zbar <- c(1, if (p) colMeans(h) else numeric())
+    d <- c(r * gamma[-1L], 0, (1 - r) * gamma[-1L], 0)
+    cross <- drop(cross_cov %*% zbar)
+    Vwe <- drop(trial_cov %*% d) + cross
+    vee <- sum(d * (Vwe + cross)) + sum(zbar * (Vgamma %*% zbar))
+    V <- rbind(cbind(trial_cov, Vwe), c(Vwe, vee))
+    Z <- c(W, external=sum(zbar * gamma))
+    dimnames(V) <- list(names(Z), names(Z))
+    H <- rbind(H, external=H[size, ])
+    list(Z=Z, H=H, V=V, f=c(rep(0, p), 1, -1), b=c(rep(0, size), 1))
+}

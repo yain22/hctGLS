@@ -1,0 +1,77 @@
+<img src="man/figures/logo.svg" align="right" alt="hctBorrow package logo" width="115" />
+
+# hctBorrow
+
+[![R package version 0.1.0](https://img.shields.io/badge/R%20package-0.1.0-276DC3?logo=r&logoColor=white)](DESCRIPTION)
+[![R-CMD-check](https://github.com/yain22/hctBorrow/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/yain22/hctBorrow/actions/workflows/R-CMD-check.yaml)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
+
+Estimate a treatment effect in a hybrid randomized trial using a regression summary from external controls. The randomized trial supplies both treatment arms and defines the target population. The external regression supplies an additional estimate of the control mean after averaging its predictions over trial participants. The package combines these summaries using their joint covariance and lets the analyst specify how far the transported mean may differ from the trial control mean.
+
+## Installation
+
+From R 4.2 or later, install the package from GitHub.
+
+~~~r
+install.packages("remotes")
+remotes::install_github("yain22/hctBorrow")
+~~~
+
+## How the estimator works
+
+| Function | What it computes |
+| --- | --- |
+| `external_regression()` | Fits the control regression with inverse inclusion weights and returns its coefficients and their sampling covariance. |
+| `trial_moments()` | Averages the fitted external predictions over trial participants and stacks that estimate with the arm-specific trial summaries. |
+| `gls_fit()` | Estimates the trial treatment contrast by generalized least squares or a data-adaptive borrowing rule. |
+| `fixed_interval()` | Calibrates a two-sided interval for a fixed linear rule over a prespecified range of discrepancies. |
+
+The [implementation guide](docs/implementation.md) follows the same quantities from the control regression to the treatment contrast.
+
+## Toy analysis
+
+The concurrent controls have mean 3 and the treated participants have mean 6. External controls with outcomes 1 and 2 were half as likely to be sampled as those with outcomes 3 and 5. Inverse inclusion weighting gives an external mean of 2.33. The amount by which this estimate moves the trial contrast depends on its precision and on the allowance for disagreement.
+
+~~~r
+library(hctBorrow)
+
+external <- external_regression(
+    y = c(1, 2, 3, 5),
+    inclusion_prob = c(0.25, 0.25, 0.50, 0.50)
+)
+stack <- trial_moments(
+    y = c(2, 4, 3, 6, 4, 8),
+    a = c(0, 0, 0, 1, 1, 1),
+    external = external,
+    arm_divisor = "unbiased"
+)
+fit <- gls_fit(stack, method = "fixed", B = 0.5)
+fit$estimate
+fixed_interval(fit, B = 0.5)
+~~~
+
+The trial-only estimate is 3.000. Full borrowing moves it to 3.295. Allowing a gap of 0.5 gives 3.222, with a working 95% interval of [0.777, 5.666].
+
+Both allowances are in outcome units. In `gls_fit()`, `B` determines the external weight. In `fixed_interval()`, `B` specifies the range of true gaps protected by the interval under the Gaussian model with known covariance. The example estimates its covariance from data, so its interval is a working interval. The randomized arms also support a trial-only estimate.
+
+## Run the example, simulations and clinical analysis
+
+| Analysis | Entry point | Data |
+| --- | --- | --- |
+| Toy example | `Rscript inst/reproduce/toy_example.R` | Six illustrative trial observations and four external controls defined in the script. |
+| Paired simulations | [Simulation instructions](replication/simulation/README.md) | Synthetic data generated from fixed seeds, with archived replicate results for rebuilding the tables. |
+| Continuous glucose monitoring | [Clinical instructions](replication/clinical/README.md) | Obtain the trial and registry files from the study custodian, then supply the two archives to the analysis script. |
+
+To run the toy analysis from an installed package, use `source(system.file("reproduce", "toy_example.R", package = "hctBorrow"))`. The full replication scripts are in the repository checkout. For questions or reproducibility reports, [open an issue](https://github.com/yain22/hctBorrow/issues).
+
+## References
+
+Li, X., Miao, W., Lu, F. and Zhou, X.-H. (2023). Improving efficiency of inference in clinical trials with external control data. *Biometrics*. [DOI](https://doi.org/10.1111/biom.13583)
+
+Gao, C., Yang, S., Shan, M., Ye, W., Lipkovich, I. and Faries, D. (2025). Improving randomized controlled trial analysis via data-adaptive borrowing. *Biometrika*. [DOI](https://doi.org/10.1093/biomet/asae069)
+
+Armstrong, T. B. and Kolesár, M. (2020). Simple and honest confidence intervals in nonparametric regression. *Quantitative Economics*. [DOI](https://doi.org/10.3982/QE1199)
+
+## License
+
+The original package and replication code use the [MIT license](LICENSE.md). The simulation directory identifies third-party code and preserves its notices. Clinical data access and use are governed by the study custodian.

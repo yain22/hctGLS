@@ -1,0 +1,11 @@
+.Rhistory
+.RData
+.Rproj.user/
+.Renviron
+*.Rcheck/
+hctBorrow_*.tar.gz
+__pycache__/
+*.py[cod]
+/data/
+replication/simulation/results/
+replication/clinical/private/
