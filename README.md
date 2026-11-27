@@ -2,9 +2,9 @@
 
 # hctBorrow
 
-[![R package version 0.1.0](https://img.shields.io/badge/R%20package-0.1.0-276DC3?logo=r&logoColor=white)](DESCRIPTION)
+[![R package version 0.1.0](man/figures/r-package.svg)](DESCRIPTION)
 [![R-CMD-check](https://github.com/yain22/hctBorrow/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/yain22/hctBorrow/actions/workflows/R-CMD-check.yaml)
-[![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
+[![MIT license](man/figures/license.svg)](LICENSE.md)
 
 Estimate a treatment effect in a hybrid randomized trial using a regression summary from external controls. The randomized trial supplies both treatment arms and defines the target population. The external regression supplies an additional estimate of the control mean after averaging its predictions over trial participants. The package combines these summaries using their joint covariance and lets the analyst specify how far the transported mean may differ from the trial control mean.
 
