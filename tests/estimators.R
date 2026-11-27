@@ -145,6 +145,62 @@ omit <- gls_fit(c(7,5), diag(2), diag(rep(.01,2)), f, b=c(0,0), method="trial")
 near(c(unscaled$estimate, unscaled$se), c(omit$estimate, omit$se))
 stopifnot(unscaled$weights[3] == 0, unscaled$D == 1e308, is.na(unscaled$T))
 
+# Reordering independent measurements preserves the least-squares optimum,
+# even when the first six rows form a nearly singular submatrix.
+L <- diag(c(1,rep(1e-4,5)))
+L[cbind(2:6,1:5)] <- 1
+H_order <- rbind(L,diag(6))
+z_order <- 1:12
+f_order <- diag(6)[,6]
+set.seed(7304)
+orders <- c(list(1:12,c(7:12,1:6)), replicate(12,sample.int(12),simplify=FALSE))
+for (direction in list(c(rep(0,11),1),sin(1:12))) {
+    for (m in c("full","trial","fixed")) {
+        design <- if (m == "trial") cbind(H_order,direction) else H_order
+        contrast <- if (m == "trial") c(f_order,0) else f_order
+        B <- if (m == "fixed") .7 else 0
+        root <- chol(diag(12)+tcrossprod(B*direction))
+        qr_fit <- qr(forwardsolve(t(root),design))
+        expected <- drop(backsolve(root,qr.Q(qr_fit) %*%
+            forwardsolve(t(qr.R(qr_fit)),contrast[qr_fit$pivot])))
+        for (i in orders) {
+            fit <- gls_fit(z_order[i],H_order[i,],diag(12),f_order,direction[i],
+                           method=m,B=B)
+            near(fit$weights, expected[i])
+            near(c(fit$estimate,fit$se), c(sum(expected*z_order),sqrt(sum(expected^2))))
+            if (m == "full") {
+                # At the OLS minimum the weights lie in the column space.
+                near(qr.resid(qr(H_order[i,]),fit$weights), numeric(12))
+                near(fixed_interval(fit)["halfwidth"], qnorm(.975)*sqrt(sum(expected^2)))
+            }
+        }
+    }
+}
+
+# Nearly identical controls with equal variances have exactly equal weight.
+for (p in c(40,48,52)) {
+    v <- 1.2
+    covar <- v*(1-2^-p)
+    duplicate <- diag(c(1,v,v))
+    duplicate[2,3] <- duplicate[3,2] <- covar
+    fit <- gls_fit(c(7,5,5), H, duplicate, f)
+    near(fit$external_coefficient, -.5)
+    near(fit$gap_se/sqrt(2*(v-covar)), 1)
+    near(gls_fit(c(7,5,5), H, duplicate, f, method="fixed",
+                 B=sqrt(v-covar))$external_coefficient, -1/3)
+}
+
+# Agreement of covariance entries and positive semidefiniteness are checked
+# in each pair's own units even when another measurement has large variance.
+mixed <- diag(c(1e12,.02,1e12,.02))
+mixed[2,4] <- .02
+fails(gls_fit(1:4, diag(4), mixed, rep(1,4)))
+mixed[2,4] <- mixed[4,2] <- .01
+near(gls_fit(1:4, diag(4), mixed, rep(1,4))$estimate, 10)
+indefinite <- diag(c(1e12,.02,.02,.02))
+indefinite[2:4,2:4] <- .02*(1.7*diag(3)-.7)
+fails(trial_moments(yt, a=rep(c(1,0),each=4), h=xt, trial_cov=indefinite))
+
 # Independent quadrature of the normal-Laplace marginal and endpoint rule.
 tval <- gls_fit(mom)$T
 dens <- function(c)

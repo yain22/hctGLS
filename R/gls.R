@@ -4,10 +4,26 @@ nonnegative_number <- function(x, name) {
     x
 }
 
-# Minimize ||U w|| subject to H'w = target in the original measurement units.
-# Anchor the constraints on precise, linearly independent rows. Only the
-# remaining weights are free. Multiple columns are distinct contrasts.
-calibrated_weights <- function(H, U, target, fixed=integer(), value=NULL) {
+# Direct whitened GLS for a well-conditioned covariance root and scaled design.
+# Recovering Q from X[,pivot] = Q R preserves very small measurement rows.
+whitened_weights <- function(H, U, target) {
+    if (nrow(H) < ncol(H)) return(NULL)
+    X <- forwardsolve(t(U), H)
+    scales <- apply(abs(X), 2L, max)
+    if (any(!is.finite(scales)) || any(scales == 0)) return(NULL)
+    X <- sweep(X, 2L, scales, "/")
+    design <- qr(X, LAPACK=TRUE)
+    R <- qr.R(design)
+    if (rcond(R) <= .Machine$double.eps^.25) return(NULL)
+    Q <- t(forwardsolve(t(R), t(X[, design$pivot, drop=FALSE])))
+    rhs <- sweep(target, 1L, scales, "/")[design$pivot, , drop=FALSE]
+    backsolve(U, Q %*% forwardsolve(t(R), rhs))
+}
+
+# Minimize ||U w|| subject to H'w = target, optionally fixing one coordinate.
+# For a very wide range of precisions, impose calibration in original units
+# and minimize the variance over the remaining free directions.
+calibrated_weights <- function(H, U, target, fixed=integer(), value=NULL, saturated=NULL) {
     available <- setdiff(seq_len(nrow(H)), fixed)
     target <- as.matrix(target)
     w <- matrix(0, nrow(H), ncol(target))
@@ -15,20 +31,47 @@ calibrated_weights <- function(H, U, target, fixed=integer(), value=NULL) {
         w[fixed, ] <- value
         target <- target - crossprod(H[fixed, , drop=FALSE], w[fixed, , drop=FALSE])
     }
+    if (rcond(U) > .Machine$double.eps^.25) {
+        if (length(fixed)) {
+            # Complete the square in the marginal covariance of the free rows.
+            Ua <- U[, available, drop=FALSE]
+            root <- chol(crossprod(Ua))
+            shift <- backsolve(root, forwardsolve(t(root),
+                crossprod(Ua, U[, fixed, drop=FALSE] %*% w[fixed, , drop=FALSE])))
+            Ha <- H[available, , drop=FALSE]
+            direct <- whitened_weights(Ha, root, target+crossprod(Ha, shift))
+            if (!is.null(direct)) {
+                w[available, ] <- direct-shift
+                return(w)
+            }
+        } else {
+            direct <- whitened_weights(H, U, target)
+            if (!is.null(direct)) return(direct)
+        }
+    }
+    if (!is.null(saturated)) return(as.matrix(saturated))
+    if (length(available) < ncol(H)) return(NULL)
     scales <- apply(abs(H[available, , drop=FALSE]), 2L, max)
     if (any(scales == 0)) return(NULL)
     A <- sweep(H, 2L, scales, "/")
-    strength <- apply(abs(A[available, , drop=FALSE]), 1L, max)
+    remaining <- A[available, , drop=FALSE]
+    strength <- apply(abs(remaining), 1L, max)
+    remaining <- sweep(remaining, 1L, ifelse(strength > 0, strength, 1), "/")
     sd <- apply(U[, available, drop=FALSE], 2L, function(x) norm(as.matrix(x), "F"))
-    order <- available[order(log(strength)-log(sd), decreasing=TRUE)]
     anchors <- integer()
-    for (i in order) {
-        candidates <- c(anchors, i)
-        design <- qr(t(A[candidates, , drop=FALSE]))
-        if (design$rank == length(candidates)) anchors <- candidates
-        if (length(anchors) == ncol(H)) break
+    for (k in seq_len(ncol(H))) {
+        # Choose the most precise direction left after projecting off all
+        # previous pivots. A nearly parallel row adds little information.
+        size <- sqrt(rowSums(remaining^2))
+        priority <- log(size)+log(strength)-log(sd)
+        priority[size <= 1e-7] <- -Inf
+        i <- which.max(priority)
+        if (!is.finite(priority[i])) return(NULL)
+        anchors <- c(anchors, available[i])
+        axis <- remaining[i, ]/size[i]
+        remaining <- remaining - tcrossprod(drop(remaining %*% axis), axis)
+        remaining[i, ] <- 0
     }
-    if (length(anchors) < ncol(H)) return(NULL)
     target <- sweep(target, 1L, scales, "/")
     anchor_design <- t(A[anchors, , drop=FALSE])
     w[anchors, ] <- solve(anchor_design, target, tol=0)
@@ -49,7 +92,7 @@ calibrated_weights <- function(H, U, target, fixed=integer(), value=NULL) {
 
 # Fix the external coordinate at zero for the free-gap trial contrast and
 # at 1/b[j] for the gap itself, then minimize each variance under calibration.
-single_gap <- function(H, U, f, b, j) {
+single_gap <- function(H, V, U, f, b, j) {
     keep <- seq_len(nrow(H)) != j
     if (sum(keep) < ncol(H)) return(NULL)
     if (sum(keep) == ncol(H)) {
@@ -61,14 +104,23 @@ single_gap <- function(H, U, f, b, j) {
         trial[keep] <- qr.coef(design, f)
         d[keep] <- -qr.coef(design, H[j, ])/b[j]
         d[j] <- 1/b[j]
-        s <- norm(U %*% d, "F")
         # Every calibrated weight vector lies on trial + c*d. The minimizer
         # is trial - d*cov(trial'Z,D)/var(D). Evaluate each coordinate after
         # cancelling its own term algebraically, so a tiny full weight survives.
         r <- d/max(abs(d))
-        ur <- U %*% r
-        sr <- norm(ur, "F")
-        vr <- drop(crossprod(U, ur/sr))/sr
+        # Multiplying the supplied covariance directly retains equal-variance
+        # symmetries even if the two controls differ by only one rounding unit.
+        vr <- drop(V %*% r)
+        variance <- sum(r*vr)
+        if (is.finite(variance) && variance > 0) {
+            s <- max(abs(d))*sqrt(variance)
+            vr <- vr/variance
+        } else {
+            ur <- U %*% r
+            sr <- norm(ur, "F")
+            s <- max(abs(d))*sr
+            vr <- drop(crossprod(U, ur/sr))/sr
+        }
         full <- vapply(seq_along(d), function(i) {
             if (r[i] == 0) trial[i] else sum((trial[i]*r-r[i]*trial)*vr)
         }, numeric(1))
@@ -154,10 +206,9 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
         stop("V must be positive definite for this fit")
     }
     active <- which(b != 0)
-    single <- if (length(active) == 1L) single_gap(H, U, f, b, active) else NULL
+    single <- if (length(active) == 1L) single_gap(H, V, U, f, b, active) else NULL
     identified <- !is.null(single)
-    a0 <- if (!is.null(single$full)) single$full else
-        drop(calibrated_weights(H, U, f))
+    a0 <- drop(calibrated_weights(H, U, f, saturated=single$full))
     if (!length(a0)) stop("H must have full column rank")
     omega <- sum(a0*b)
     if (identified) {

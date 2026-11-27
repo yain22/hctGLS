@@ -19,11 +19,25 @@ covariance_matrix <- function(x, n, label) {
     x <- as.matrix(x)
     if (!is.numeric(x) || !identical(dim(x), c(as.integer(n), as.integer(n))) ||
         any(!is.finite(x))) stop(label, " has invalid dimensions or values")
-    tol <- 100 * .Machine$double.eps * n * max(abs(x))
-    if (max(abs(x - t(x))) > tol) stop(label, " must be symmetric")
-    x <- (x + t(x)) / 2
-    if (min(eigen(x, symmetric=TRUE, only.values=TRUE)$values) < -tol)
-        stop(label, " must be positive semidefinite")
+    variance <- diag(x)
+    if (any(variance < 0)) stop(label, " must have nonnegative variances")
+    positive <- variance > 0
+    if (any(x[!positive, ] != 0) || any(x[, !positive] != 0))
+        stop(label, " must have zero covariance for a zero-variance entry")
+    if (any(positive)) {
+        scale <- sqrt(variance[positive])
+        correlation <- x[positive, positive, drop=FALSE]/outer(scale, scale)
+        tol <- 100 * .Machine$double.eps * n
+        if (any(!is.finite(correlation)) || any(abs(correlation) > 1+tol))
+            stop(label, " must be positive semidefinite")
+        if (max(abs(correlation-t(correlation))) > tol) stop(label, " must be symmetric")
+        correlation <- (correlation+t(correlation))/2
+        if (min(eigen(correlation, symmetric=TRUE, only.values=TRUE)$values) < -tol)
+            stop(label, " must be positive semidefinite")
+    }
+    lower <- lower.tri(x)
+    x[lower] <- x[lower]+(t(x)[lower]-x[lower])/2
+    x[upper.tri(x)] <- t(x)[upper.tri(x)]
     x
 }
 
