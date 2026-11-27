@@ -58,13 +58,17 @@ summarize_results <- function(data, out) {
       if (method %in% c("design_gls_B05","design_REML","design_REML_95",
                         "design_L1_1345","design_L1_196","design_L1_EB")) {
         denominator <- full$estimate - trial$estimate
-        stopifnot(all(abs(denominator) > 1e-12))
-        fraction <- (est - trial$estimate) / denominator
+        defined <- abs(denominator) > 1e-12
+        fraction <- (est[defined] - trial$estimate[defined]) / denominator[defined]
       } else if (method == "Gao_official_acw.lasso") {
-        fraction <- d$retention
+        fraction <- d$retention[is.finite(d$retention)]
       } else next
+      n_defined <- length(fraction)
       retained[[length(retained)+1L]] <- data.frame(scenario=d$scenario[1],
-        degree=d$degree[1], method=method, mean_fraction=mean(fraction), mcse=mcse(fraction))
+        degree=d$degree[1], method=method,
+        mean_fraction=if (n_defined) mean(fraction) else NA_real_,
+        mcse=if (n_defined >= 2L) mcse(fraction) else NA_real_,
+        replicates_defined=n_defined, replicates_undefined=nrow(d) - n_defined)
     }
   }
   performance <- do.call(rbind, groups)

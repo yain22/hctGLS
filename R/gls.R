@@ -4,6 +4,37 @@ nonnegative_number <- function(x, name) {
     x
 }
 
+# Contrast weights in whitened coordinates, for a full-rank QR design.
+qr_contrast <- function(design, contrast) {
+    drop(qr.Q(design) %*% forwardsolve(t(qr.R(design)), contrast[design$pivot]))
+}
+
+# Separate the trial block first when a single released coordinate carries the
+# gap. Its conditional innovation and the trial regression give the BLUE of
+# the gap, even when the external measurement is much more precise than the trial.
+single_gap <- function(H, V, f, b, j) {
+    keep <- seq_len(nrow(H)) != j
+    if (sum(keep) < ncol(H)) return(NULL)
+    order <- c(which(keep), j)
+    joint <- chol(V[order, order, drop=FALSE])
+    n <- sum(keep)
+    U <- joint[seq_len(n), seq_len(n), drop=FALSE]
+    X <- forwardsolve(t(U), H[keep, , drop=FALSE])
+    design <- qr(X)
+    if (design$rank < ncol(H)) return(NULL)
+    a <- qr_contrast(design, f)
+    cross <- joint[seq_len(n), n+1L]
+    h <- H[j, ] - drop(crossprod(X, cross))
+    adjustment <- qr_contrast(design, h)
+    gap_sd <- sqrt(joint[n+1L, n+1L]^2 + sum(adjustment^2))
+    d <- trial <- numeric(length(b))
+    trial[keep] <- backsolve(U, a)
+    d[keep] <- -backsolve(U, cross + adjustment) / b[j]
+    d[j] <- 1/b[j]
+    omega <- sum(a * (adjustment/gap_sd)) * (b[j]/gap_sd)
+    list(trial=trial, d=d, s=gap_sd/abs(b[j]), omega=omega)
+}
+
 # Return the retained Laplace contribution rather than the rate when the latter
 # is unidentifiable numerically near its infinite boundary.
 laplace_retained <- function(t) {
@@ -78,37 +109,60 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
         }
         stop("V must be positive definite for this fit")
     }
-    X <- forwardsolve(t(U), H)
-    design <- qr(X)
-    if (design$rank < ncol(H)) stop("H must have full column rank")
-    aw <- drop(qr.Q(design) %*% forwardsolve(t(qr.R(design)), f[design$pivot]))
-    a0 <- drop(backsolve(U, aw))
-    omega <- sum(a0*b)
-    bw <- drop(forwardsolve(t(U), b))
-    res <- qr.resid(design, bw)
-    norm_res <- sqrt(sum(res^2))
-    identified <- norm_res > 1e-10 * sqrt(sum(bw^2))
+    active <- which(b != 0)
+    single <- if (length(active) == 1L) single_gap(H, V, f, b, active) else NULL
+    identified <- !is.null(single)
+    if (identified) {
+        trial_weights <- single$trial
+        d <- single$d
+        gap_se <- single$s
+        omega <- single$omega
+        a0 <- trial_weights + omega*d
+    } else {
+        X <- forwardsolve(t(U), H)
+        design <- qr(X)
+        if (design$rank < ncol(H)) stop("H must have full column rank")
+        a0 <- drop(backsolve(U, qr_contrast(design, f)))
+        omega <- sum(a0*b)
+        bw <- drop(forwardsolve(t(U), b))
+        res <- qr.resid(design, bw)
+        norm_res <- sqrt(sum(res^2))
+        identified <- norm_res > 1e-10 * sqrt(sum(bw^2))
+        if (identified) {
+            gap_se <- 1/norm_res
+            d <- drop(backsolve(U, (res/norm_res) * gap_se))
+            trial_weights <- a0-omega*d
+        }
+    }
     linear <- method %in% c("full", "trial", "fixed")
     if (!identified && !method %in% c("full", "fixed") &&
         !(method == "trial" && all(b == 0)))
         stop("the gap direction must be identifiable separately from H")
-    if (!identified && method == "fixed" && B > 0) {
-        # Also handles nearly collinear directions without treating them as exact.
-        A <- chol(V + tcrossprod(B*b))
-        Q <- qr(forwardsolve(t(A), H))
-        aq <- qr.Q(Q) %*% forwardsolve(t(qr.R(Q)), f[Q$pivot])
-        weights <- drop(backsolve(A, aq))
-    } else {
-        weights <- a0
+    weights <- a0
+    coefficient <- omega
+    if (!identified && method == "fixed" && B > 0 && any(b != 0)) {
+        # A component H*c has constant inner product f'c with all calibrated
+        # weights. Subtract it before residualization to resolve a tiny departure,
+        # without forming V+B^2*b*b' or mistaking roundoff for an estimable gap.
+        anchor <- qr(t(H))$pivot[seq_len(ncol(H))]
+        component <- qr.coef(qr(H[anchor, , drop=FALSE], tol=0), b[anchor])
+        departure <- b - drop(H %*% component)
+        rounding <- ncol(H)*.Machine$double.eps *
+            (abs(b) + drop(abs(H) %*% abs(component)))
+        if (any(abs(departure) > rounding)) {
+            res <- qr.resid(design, forwardsolve(t(U), departure))
+            norm_res <- sqrt(sum(res^2))
+            if (norm_res > 0) {
+                gain <- 1/(1+(1/(B*norm_res))^2)
+                weights <- a0 - omega * backsolve(U, res/norm_res) * (gain/norm_res)
+                coefficient <- omega/(1+(B*norm_res)^2)
+            }
+        }
     }
     D <- T <- s <- trial <- retained <- NA_real_
     estimate <- sum(weights*z)
-    coefficient <- sum(weights*b)
     if (identified) {
-        s <- 1/norm_res
-        dw <- (res/norm_res) * s
-        d <- drop(backsolve(U, dw))
-        trial_weights <- a0-omega*d
+        s <- gap_se
         trial <- sum(trial_weights*z)
         D <- sum(d*z)
         T <- D/s
@@ -116,7 +170,7 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
         if (linear) {
             if (method == "trial") weights <- trial_weights
             if (method == "fixed" && B > 0)
-                weights <- a0 - omega*d / (1 + (s/B)^2)
+                weights <- trial_weights + (omega / (1 + (B/s)^2))*d
             coefficient <- switch(method, full=omega, trial=0,
                                   fixed=if (B == 0) omega else omega/(1+(B/s)^2))
             estimate <- sum(weights*z)
@@ -138,7 +192,7 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
                    se=if (linear) sqrt(sum((U %*% weights)^2)) else NA_real_,
                    external_coefficient=coefficient, B=B, D=D, gap_se=s, T=T,
                    trial_estimate=trial, full_estimate=sum(a0*z),
-                   full_se=sqrt(sum(aw^2)), full_external_coefficient=omega,
+                   full_se=sqrt(sum((U %*% a0)^2)), full_external_coefficient=omega,
                    retained=retained), class="hct_gls")
 }
 

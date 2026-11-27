@@ -105,11 +105,21 @@ def coverage_factory(method,r,bound,folder,t,order=ORDER):
 
 
 def calibrate_row(task):
+    for order in (ORDER, 2*ORDER, 4*ORDER, 8*ORDER):
+        rows = calibrate_at_order(task, order)
+        if all(row['refined_coverage_at_grid_critical'] >= row['coverage_target'] - 1e-6
+               for row in rows):
+            return rows
+    method, ratio, bounds, _ = task
+    raise ArithmeticError(f'Quadrature did not verify {method}, ratio={ratio}, bounds={bounds}.')
+
+
+def calibrate_at_order(task, order):
     method,r,bounds,folder_string=task
     folder=Path(folder_string)
     maximum=max(bounds)
     t=np.arange(int(round(maximum/DT))+1)*DT
-    probability=coverage_factory(method,r,maximum,folder,t)
+    probability=coverage_factory(method,r,maximum,folder,t,order)
     # A nearest t-grid point is at distance <=h. Moving the normal T law by h
     # changes any event probability by at most TV=2Phi(h/2)-1. Enlarging the
     # critical value by r*h also covers the deterministic r*t displacement.
@@ -132,16 +142,15 @@ def calibrate_row(task):
         grid_value=float(high[worst])
         value=grid_value+r*h+NUMERICAL_CRITICAL_MARGIN+2e-6*r
         # Independent doubled-order check at the least favorable grid point.
-        refined=coverage_factory(method,r,maximum,folder,np.array([t[worst]]),2*ORDER)
+        refined=coverage_factory(method,r,maximum,folder,np.array([t[worst]]),2*order)
         achieved=float(refined(grid_value)[0])
-        assert achieved>=target-1e-6,(method,r,bound,achieved,target)
         result.append(dict(method=method,critical_r_upper=r,critical_b_upper=bound,
                            critical_value=value,grid_critical=grid_value,
                            worst_grid_t=float(t[worst]),coverage_target=target,
                            refined_coverage_at_grid_critical=achieved,
                            t_grid_step=DT,t_grid_tv_guard=float(tv),
                            deterministic_critical_guard=r*h,
-                           quadrature_order=ORDER))
+                           quadrature_order=order))
     return result
 
 

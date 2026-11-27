@@ -97,3 +97,54 @@ fails(trial_moments(yt, a, xt, E, cross_cov=matrix(1e5, 4, 2)))
 fails(gls_fit(mom$Z, H, V, f, b=H[,1], method="reml"))
 near(gls_fit(mom$Z, H, V, f, b=H[,1], method="fixed", B=.5)$estimate,
      gls_fit(mom)$estimate, 1e-8)
+
+# The trial rule excludes the external measurement at every precision.
+for (v in c(1e-12, 1e-22)) {
+    precise <- diag(c(1,1,v))
+    z <- c(7,5,1e12)
+    internal <- gls_fit(z, H, precise, f, method="trial")
+    near(internal$estimate, 2)
+    stopifnot(internal$weights[3] == 0)
+    near(internal$se, sqrt(2))
+    near(gls_fit(z, H, precise, f, method="reml")$estimate, 2, 1e-10)
+    ordinary <- c(7, 5, 8)
+    ext_fraction <- 1/(1+v+.5^2)
+    near(gls_fit(ordinary, H, precise, f, method="fixed", B=.5)$estimate,
+         2-3*ext_fraction)
+    near(gls_fit(ordinary, H, precise, f, method="reml")$estimate, 2-1/3)
+}
+
+# An intercept fitted to constant external outcomes can have either exactly
+# zero or roundoff-level sandwich variance. The randomized comparison is identical.
+y <- c(2,4,3,6,4,8)
+a <- c(0,0,0,1,1,1)
+constant <- external_regression(rep(5,3))
+included <- gls_fit(trial_moments(y,a,external=constant), method="trial")
+omitted <- gls_fit(trial_moments(y,a), method="trial")
+near(included$estimate, omitted$estimate)
+near(included$se, omitted$se)
+stopifnot(included$weights[3] == 0)
+
+# More than 46,340 records per arm exceed a 32-bit integer squared.
+n <- 50000L
+for (divisor in c("empirical", "unbiased")) {
+    large <- trial_moments(rep(c(-1,1), n), rep(c(0,1), each=n),
+                           arm_divisor=divisor)
+    near(diag(large$V), rep(1/(n - (divisor == "unbiased")), 2))
+}
+
+# A gap exactly parallel to the fitted mean has the same bias in every
+# calibrated estimate. A large allowance still permits the usual mean.
+same <- gls_fit(c(1,2,3), matrix(1,3,1), diag(3), 1, rep(1,3),
+                method="fixed", B=1e12)
+near(same$weights, rep(1/3,3))
+near(same$external_coefficient, 1)
+
+# A resolvable small departure can matter at a correspondingly large B.
+b_near <- c(1,1,1+1e-11)
+near_fit <- gls_fit(c(1,2,3), matrix(1,3,1), diag(3), 1, b_near,
+                    method="fixed", B=1e11)
+db <- b_near[3] - 1
+res <- db*c(-1,-1,2)/3
+oracle <- rep(1/3,3) - mean(b_near)*res/(1e-22 + sum(res^2))
+near(near_fit$weights, oracle, 1e-12)

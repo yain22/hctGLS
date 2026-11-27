@@ -25,7 +25,7 @@ The first argument is the number of replicates per setting, the second is the wo
 | `replicates.csv` | Treatment-effect estimate and 95% interval half-width for each method, analysis cell and replicate |
 | `performance.csv` | Bias, RMSE, coverage, width, Monte Carlo standard errors and shifted-effect lower-limit probabilities |
 | `paired.csv` | Seven prespecified method contrasts and their paired Monte Carlo standard errors in the original outcome and probability units |
-| `retention.csv` | Mean proportion of the full GLS point adjustment and its Monte Carlo standard error for each regularized rule. The selective comparator row gives the proportion of external individuals retained |
+| `retention.csv` | Mean fraction of the full GLS point adjustment and its Monte Carlo standard error over replicates with an absolute full-minus-trial difference above `1e-12`. The file counts defined and undefined fractions. The selective comparator uses the observed fraction of external individuals retained. All replicates contribute to the performance and paired comparisons. |
 | `fits.csv`, `critical_bins.csv` | Point fits, Gaussian scales and grid cells used to calculate the five adaptive intervals |
 
 To reproduce the full Monte Carlo summaries directly from the archived 72,000 synthetic method-level results, run `Rscript summarize.R`. It writes to `results/`. To summarize a new run, use `Rscript summarize.R results/study/replicates.csv results/study`.
@@ -58,7 +58,7 @@ python python/population_truth.py results/truth
 python python/calibration.py results/study 4
 Rscript finalize.R results/study
 
-# Separate 20,000-replicate Gaussian experiments and coverage figure, in order
+# Separate 20,000-replicate Gaussian experiments, followed by Figure 2
 python python/covariance_stress.py results/gaussian
 python python/covariance_unbiased.py results/gaussian
 python python/coverage_geometry.py results/gaussian
@@ -67,6 +67,8 @@ python python/coverage_geometry.py results/gaussian
 python python/clipped_gap.py
 ```
 
-The R pipeline reads 1,100 stored method-specific critical values covering the paper's seeds. Python calibration regenerates values from the used grid cells, including the empirical-Bayes cutoff, quadrature and guard against between-grid gaps. New settings can require new cells. In that case the R driver saves its fits and cell list before requesting recalibration. Use the calibration and finalization commands above with that output directory. Slight differences at roughly the last few numerical digits can arise when a subset of replicates changes a quadrature integration endpoint. The clipped-gap calculation prints its results to standard output.
+`results/gaussian/figure2.pdf` reproduces both panels of Figure 2. `coverage_geometry.pdf` is a companion display of the borrowing rules and calibrated and uncalibrated coverage.
+
+The R pipeline reads 1,100 stored method-specific critical values covering the paper's seeds. Python calibration regenerates values from the used grid cells, including the empirical-Bayes cutoff, quadrature and guard against between-grid gaps. The integration starts at order 16 and checks each bound at double the order. A failed check triggers recalibration of the whole rule/ratio group at successively finer orders through 128. New settings can require new cells. In that case the R driver saves its fits and cell list before requesting recalibration. Use the calibration and finalization commands above with that output directory. Slight differences at roughly the last few numerical digits can arise when a subset of replicates changes a quadrature integration endpoint. The clipped-gap calculation prints its results to standard output.
 
 The `vendor/SelectiveIntegrative` directory contains the authors' R sources, package description and original licence declaration for version 0.5, with the corresponding MIT text in `vendor/LICENSE-MIT.txt`. The study sources these functions locally. The R package dependencies are resolved by the R installation.
