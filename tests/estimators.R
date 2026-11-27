@@ -177,6 +177,34 @@ for (direction in list(c(rep(0,11),1),sin(1:12))) {
     }
 }
 
+# A positive fixed bound is well-defined even when a free gap is difficult
+# to distinguish from a combination of the model columns.
+almost <- rowSums(H_order)
+almost[12] <- almost[12]+1/4096
+omega <- diag(12)+tcrossprod(.5*almost)
+wh <- solve(omega,H_order)
+expected <- drop(wh %*% solve(crossprod(H_order,wh),f_order))
+for (i in orders) {
+    fit <- gls_fit(z_order[i], H_order[i,], diag(12), f_order, almost[i],
+                   method="fixed", B=.5)
+    near(fit$weights, expected[i])
+    near(fit$estimate, sum(expected*z_order))
+    near(fit$se, sqrt(sum(expected^2)))
+    near(fixed_interval(fit)["halfwidth"], 2.1815747529350142)
+}
+
+# Row units do not alter the whitened design. A common unidentified shift
+# leaves a difference of means estimable and an individual mean unidentifiable.
+h_units <- rbind(c(1,1), c(1,0), c(1,0))
+units <- c(2e7,1,1)
+plain <- gls_fit(1:3, h_units, diag(3), c(1,-1))
+changed <- gls_fit((1:3)*units, h_units*units, diag(units^2), c(1,-1))
+near(c(plain$estimate,plain$se),c(changed$estimate,changed$se))
+invariant <- gls_fit(c(7,5),diag(2),diag(2),c(1,-1),rep(1,2),method="trial")
+near(c(invariant$estimate,invariant$se,invariant$external_coefficient),c(2,sqrt(2),0))
+stopifnot(is.na(invariant$D),is.na(invariant$T))
+fails(gls_fit(c(7,5), diag(2), diag(2), c(1,0), rep(1,2), method="trial"))
+
 # Nearly identical controls with equal variances have exactly equal weight.
 for (p in c(40,48,52)) {
     v <- 1.2
@@ -189,6 +217,20 @@ for (p in c(40,48,52)) {
     near(gls_fit(c(7,5,5), H, duplicate, f, method="fixed",
                  B=sqrt(v-covar))$external_coefficient, -1/3)
 }
+
+# Adding an independent baseline to the same controls preserves the contrast.
+v <- 1.2
+cv <- v*(1-2^-52)
+cross_cov <- matrix(0,4,2)
+cross_cov[4,1] <- cv
+duplicated_stack <- trial_moments(c(6,8,4,6), c(1,1,0,0), c(-1,1,-1,1),
+    list(gamma=c(5,0),Vgamma=diag(c(v,1))),
+    trial_cov=diag(c(1,1,1,v)), cross_cov=cross_cov)
+s <- sqrt(2*(v-cv))
+fit <- gls_fit(duplicated_stack)
+near(fit$external_coefficient,-.5)
+near(fit$gap_se/s,1)
+near(gls_fit(duplicated_stack,method="fixed",B=s)$external_coefficient,-.25)
 
 # Agreement of covariance entries and positive semidefiniteness are checked
 # in each pair's own units even when another measurement has large variance.

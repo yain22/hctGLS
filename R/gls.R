@@ -20,115 +20,110 @@ whitened_weights <- function(H, U, target) {
     backsolve(U, Q %*% forwardsolve(t(R), rhs))
 }
 
-# Minimize ||U w|| subject to H'w = target, optionally fixing one coordinate.
-# For a very wide range of precisions, impose calibration in original units
-# and minimize the variance over the remaining free directions.
-calibrated_weights <- function(H, U, target, fixed=integer(), value=NULL, saturated=NULL) {
-    available <- setdiff(seq_len(nrow(H)), fixed)
-    target <- as.matrix(target)
-    w <- matrix(0, nrow(H), ncol(target))
-    if (length(fixed)) {
-        w[fixed, ] <- value
-        target <- target - crossprod(H[fixed, , drop=FALSE], w[fixed, , drop=FALSE])
+# The fixed fit minimizes sampling variance plus the squared worst-case bias.
+# Its point estimate requires only the original mean design to be identifiable.
+numeric_geometry <- function(z, H, V, U, f, b, B) {
+    if (rcond(U) <= .Machine$double.eps^.25) return(NULL)
+    summarize <- function(w) list(weights=drop(w), estimate=sum(w*z),
+        se=norm(U %*% w, "F"), coefficient=sum(w*b))
+    a0 <- whitened_weights(H, U, as.matrix(f))
+    if (is.null(a0)) return(NULL)
+    full <- summarize(a0)
+    fixed <- full
+    active <- which(b != 0)
+    if (!length(active)) return(list(full=full, fixed=fixed, trial=full))
+    if (B > 0) {
+        adjusted <- V+tcrossprod(B*b)
+        if (any(!is.finite(adjusted))) return(NULL)
+        root <- tryCatch(chol(adjusted), error=function(e) NULL)
+        if (is.null(root) || rcond(root) <= .Machine$double.eps^.25) return(NULL)
+        w <- whitened_weights(H, root, as.matrix(f))
+        if (is.null(w)) return(NULL)
+        fixed <- summarize(w)
     }
-    if (rcond(U) > .Machine$double.eps^.25) {
-        if (length(fixed)) {
-            # Complete the square in the marginal covariance of the free rows.
-            Ua <- U[, available, drop=FALSE]
-            root <- chol(crossprod(Ua))
-            shift <- backsolve(root, forwardsolve(t(root),
-                crossprod(Ua, U[, fixed, drop=FALSE] %*% w[fixed, , drop=FALSE])))
-            Ha <- H[available, , drop=FALSE]
-            direct <- whitened_weights(Ha, root, target+crossprod(Ha, shift))
-            if (!is.null(direct)) {
-                w[available, ] <- direct-shift
-                return(w)
-            }
-        } else {
-            direct <- whitened_weights(H, U, target)
-            if (!is.null(direct)) return(direct)
-        }
+    if (length(active) == 1L) {
+        # The external coordinate is exactly zero for the trial contrast and
+        # 1/b[j] for the gap. Complete the square in the remaining coordinates.
+        j <- active
+        keep <- seq_along(z) != j
+        if (sum(keep) < ncol(H)) return(NULL)
+        root <- chol(V[keep, keep, drop=FALSE])
+        shift <- backsolve(root, forwardsolve(t(root), V[keep, j]/b[j]))
+        Ha <- H[keep, , drop=FALSE]
+        rhs <- cbind(f, drop(crossprod(Ha, shift))-H[j, ]/b[j])
+        free <- whitened_weights(Ha, root, rhs)
+        if (is.null(free)) return(NULL)
+        wt <- d <- numeric(length(b))
+        wt[keep] <- free[, 1]
+        d[keep] <- free[, 2]-shift
+        d[j] <- 1/b[j]
+    } else {
+        free <- whitened_weights(cbind(H,b), U, rbind(cbind(f,0),c(0,1)))
+        if (is.null(free)) return(NULL)
+        wt <- free[, 1]
+        d <- free[, 2]
     }
-    if (!is.null(saturated)) return(as.matrix(saturated))
-    if (length(available) < ncol(H)) return(NULL)
-    scales <- apply(abs(H[available, , drop=FALSE]), 2L, max)
-    if (any(scales == 0)) return(NULL)
-    A <- sweep(H, 2L, scales, "/")
-    remaining <- A[available, , drop=FALSE]
-    strength <- apply(abs(remaining), 1L, max)
-    remaining <- sweep(remaining, 1L, ifelse(strength > 0, strength, 1), "/")
-    sd <- apply(U[, available, drop=FALSE], 2L, function(x) norm(as.matrix(x), "F"))
-    anchors <- integer()
-    for (k in seq_len(ncol(H))) {
-        # Choose the most precise direction left after projecting off all
-        # previous pivots. A nearly parallel row adds little information.
-        size <- sqrt(rowSums(remaining^2))
-        priority <- log(size)+log(strength)-log(sd)
-        priority[size <= 1e-7] <- -Inf
-        i <- which.max(priority)
-        if (!is.finite(priority[i])) return(NULL)
-        anchors <- c(anchors, available[i])
-        axis <- remaining[i, ]/size[i]
-        remaining <- remaining - tcrossprod(drop(remaining %*% axis), axis)
-        remaining[i, ] <- 0
-    }
-    target <- sweep(target, 1L, scales, "/")
-    anchor_design <- t(A[anchors, , drop=FALSE])
-    w[anchors, ] <- solve(anchor_design, target, tol=0)
-    free <- setdiff(available, anchors)
-    if (length(free)) {
-        N <- matrix(0, nrow(H), length(free))
-        N[free, ] <- diag(length(free))
-        N[anchors, ] <- -solve(anchor_design, t(A[free, , drop=FALSE]), tol=0)
-        UN <- U %*% N
-        units <- apply(abs(UN), 2L, max)
-        fit <- qr(sweep(UN, 2L, units, "/"), tol=0)
-        w[free, ] <- sweep(qr.coef(fit, -U %*% w), 1L, units, "/")
-        w[anchors, ] <- solve(anchor_design, target -
-            crossprod(A[free, , drop=FALSE], w[free, , drop=FALSE]), tol=0)
-    }
-    w
+    trial <- summarize(wt)
+    trial$coefficient <- 0
+    list(full=full, fixed=fixed, trial=trial, D=sum(d*z), s=norm(U %*% d, "F"))
 }
 
-# Fix the external coordinate at zero for the free-gap trial contrast and
-# at 1/b[j] for the gap itself, then minimize each variance under calibration.
-single_gap <- function(H, V, U, f, b, j) {
-    keep <- seq_len(nrow(H)) != j
-    if (sum(keep) < ncol(H)) return(NULL)
-    if (sum(keep) == ncol(H)) {
-        # For a saturated trial stack, calibration alone determines both
-        # contrasts. Solving in the original units avoids whitening roundoff.
-        design <- qr(t(H[keep, , drop=FALSE]))
-        if (design$rank < ncol(H)) return(NULL)
-        trial <- d <- numeric(length(b))
-        trial[keep] <- qr.coef(design, f)
-        d[keep] <- -qr.coef(design, H[j, ])/b[j]
-        d[j] <- 1/b[j]
-        # Every calibrated weight vector lies on trial + c*d. The minimizer
-        # is trial - d*cov(trial'Z,D)/var(D). Evaluate each coordinate after
-        # cancelling its own term algebraically, so a tiny full weight survives.
-        r <- d/max(abs(d))
-        # Multiplying the supplied covariance directly retains equal-variance
-        # symmetries even if the two controls differ by only one rounding unit.
-        vr <- drop(V %*% r)
-        variance <- sum(r*vr)
-        if (is.finite(variance) && variance > 0) {
-            s <- max(abs(d))*sqrt(variance)
-            vr <- vr/variance
-        } else {
-            ur <- U %*% r
-            sr <- norm(ur, "F")
-            s <- max(abs(d))*sr
-            vr <- drop(crossprod(U, ur/sr))/sr
-        }
-        full <- vapply(seq_along(d), function(i) {
-            if (r[i] == 0) trial[i] else sum((trial[i]*r-r[i]*trial)*vr)
-        }, numeric(1))
-        return(list(trial=trial, d=d, s=s, full=full))
+# Scale before conversion so a representable standard deviation survives if
+# its variance is outside the floating-point range.
+rational_sqrt <- function(x) {
+    if (x == 0) return(0)
+    exponent <- floor((gmp::sizeinbase(gmp::numerator(x), 2) -
+                       gmp::sizeinbase(gmp::denominator(x), 2))/2)
+    exponent <- max(-1074, min(1023, exponent))
+    sqrt(as.numeric(x/gmp::as.bigq(2)^(2*exponent)))*2^exponent
+}
+
+# Positive pivots of the successive Schur complements characterize positive
+# definiteness, including for an input covariance unresolved by double Cholesky.
+exact_positive <- function(V) {
+    block <- gmp::as.bigq(V)
+    while (nrow(block) > 1L) {
+        pivot <- block[1]
+        if (pivot <= 0) return(FALSE)
+        column <- block[-1L, 1, drop=FALSE]
+        block <- block[-1L, -1L, drop=FALSE] - gmp::tcrossprod(column)/pivot
     }
-    contrasts <- calibrated_weights(H, U, cbind(f, 0), fixed=j, value=c(0, 1/b[j]))
-    if (is.null(contrasts)) return(NULL)
-    list(trial=contrasts[, 1], d=contrasts[, 2], s=norm(U %*% contrasts[, 2], "F"))
+    block[1, 1] > 0
+}
+
+# On unresolved geometries, solve the same equations over the exact rationals
+# represented by the input doubles. Removing H from b gives r and J below.
+# The fixed-bound update has denominator 1+B^2 J, even when J is exactly zero.
+exact_geometry <- function(z, H, V, f, b, B) {
+    product <- gmp::crossprod
+    `%*%` <- gmp::`%*%`
+    H <- gmp::as.bigq(H)
+    V <- gmp::as.bigq(V)
+    f <- gmp::as.bigq(as.matrix(f))
+    b <- gmp::as.bigq(as.matrix(b))
+    z <- gmp::as.bigq(as.matrix(z))
+    B <- gmp::as.bigq(B)
+    vh <- gmp::solve.bigq(V, H)
+    information <- product(H, vh)
+    a0 <- tryCatch(vh %*% gmp::solve.bigq(information, f),
+                   error=function(e) stop("H must have full column rank"))
+    summarize <- function(w) list(weights=as.numeric(w), estimate=as.numeric(product(w,z)),
+        se=rational_sqrt(product(w,V %*% w)[1]), coefficient=as.numeric(product(w,b)))
+    full <- summarize(a0)
+    if (all(b == 0)) return(list(full=full, fixed=full, trial=full))
+    omega <- product(a0,b)[1]
+    r <- gmp::solve.bigq(V, b)-vh %*% gmp::solve.bigq(information, product(vh,b))
+    J <- product(b,r)[1]
+    if (J < 0) stop("V must be positive definite for this fit")
+    fixed <- if (B == 0 || J == 0) full else
+        summarize(a0-r*(omega*B^2/(1+B^2*J)))
+    if (J == 0) {
+        trial <- if (omega == 0) full else NULL
+        return(list(full=full, fixed=fixed, trial=trial))
+    }
+    d <- r/J
+    list(full=full, fixed=fixed, trial=summarize(a0-d*omega),
+         D=as.numeric(product(d,z)), s=rational_sqrt(1/J))
 }
 
 # Return the retained Laplace contribution rather than the rate when the latter
@@ -187,9 +182,13 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
     if (!is.numeric(b) || !is.null(dim(b)) || length(b) != length(z) ||
         any(!is.finite(b))) stop("b must give a finite gap direction for every moment")
     V <- covariance_matrix(V, length(z), "V")
-    if (qr(H)$rank < ncol(H)) stop("H must have full column rank")
+    if (nrow(H) < ncol(H)) stop("H must have full column rank")
     U <- tryCatch(chol(V), error=function(e) NULL)
-    if (is.null(U)) {
+    scale <- sqrt(diag(V))
+    positive <- all(scale > 0)
+    if (positive && (is.null(U) || rcond(V/outer(scale,scale)) <= sqrt(.Machine$double.eps)))
+        positive <- exact_positive(V)
+    if (!positive) {
         used <- which(b != 0)
         if (method == "trial" && length(used) == 1L) {
             keep <- seq_along(z) != used
@@ -205,106 +204,60 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
         }
         stop("V must be positive definite for this fit")
     }
-    active <- which(b != 0)
-    single <- if (length(active) == 1L) single_gap(H, V, U, f, b, active) else NULL
-    identified <- !is.null(single)
-    a0 <- drop(calibrated_weights(H, U, f, saturated=single$full))
-    if (!length(a0)) stop("H must have full column rank")
-    omega <- sum(a0*b)
-    if (identified) {
-        trial_weights <- single$trial
-        d <- single$d
-        gap_se <- single$s
-    } else if (length(active) > 1L) {
-        augmented <- calibrated_weights(cbind(H, b), U, rbind(cbind(f, 0), c(0, 1)))
-        identified <- !is.null(augmented)
-        if (identified) {
-            trial_weights <- augmented[, 1]
-            d <- augmented[, 2]
-            gap_se <- norm(U %*% d, "F")
-        }
-    }
-    linear <- method %in% c("full", "trial", "fixed")
-    if (!identified && !method %in% c("full", "fixed") &&
-        !(method == "trial" && all(b == 0)))
-        stop("the gap direction must be identifiable separately from H")
-    weights <- a0
-    coefficient <- omega
-    if (!identified && method == "fixed" && B > 0 && any(b != 0)) {
-        # A component H*c has constant inner product f'c with all calibrated
-        # weights. Subtract it before residualization to resolve a tiny departure,
-        # without forming V+B^2*b*b' or mistaking roundoff for an estimable gap.
-        anchor <- qr(t(H))$pivot[seq_len(ncol(H))]
-        component <- qr.coef(qr(H[anchor, , drop=FALSE], tol=0), b[anchor])
-        departure <- b - drop(H %*% component)
-        rounding <- ncol(H)*.Machine$double.eps *
-            (abs(b) + drop(abs(H) %*% abs(component)))
-        if (any(abs(departure) > rounding)) {
-            design <- qr(forwardsolve(t(U), H))
-            res <- qr.resid(design, forwardsolve(t(U), departure))
-            norm_res <- sqrt(sum(res^2))
-            if (norm_res > 0) {
-                gain <- 1/(1+(1/(B*norm_res))^2)
-                weights <- a0 - omega * backsolve(U, res/norm_res) * (gain/norm_res)
-                coefficient <- omega/(1+(B*norm_res)^2)
-            }
-        }
-    }
-    D <- T <- s <- trial <- retained <- NA_real_
-    full <- sum(a0*z)
-    estimate <- sum(weights*z)
-    if (identified) {
-        s <- gap_se
-        trial <- sum(trial_weights*z)
-        D <- sum(d*z)
+    bound <- if (method == "fixed") B else 0
+    fit <- if (!is.null(U)) numeric_geometry(z, H, V, U, f, b, bound) else NULL
+    if (is.null(fit)) fit <- exact_geometry(z, H, V, f, b, bound)
+    full <- fit$full
+    trial <- fit$trial
+    linear <- method %in% c("full", "fixed", "trial")
+    s <- D <- T <- retained <- NA_real_
+    if (!is.null(fit$s)) {
+        s <- fit$s
+        D <- fit$D
         T <- D/s
         if (!is.finite(T)) {
             if (!linear) stop("standardized gap exceeds numerical range")
-            # Linear fits do not need the standardized diagnostic.
             T <- NA_real_
             if (!is.finite(D)) D <- NA_real_
         }
-        if (linear) {
-            if (method == "trial") weights <- trial_weights
-            if (method == "fixed" && B > 0) {
-                # Compute both fractions directly, including the small one.
-                p <- 1/(1+(B/s)^2)
-                q <- 1/(1+(s/B)^2)
-                weights <- p*a0 + q*trial_weights
-            }
-            coefficient <- switch(method, full=omega, trial=0,
-                                  fixed=if (B == 0) omega else omega/(1+(B/s)^2))
-            estimate <- sum(weights*z)
-        } else {
-            retained <- switch(method,
-                reml=if (abs(T) <= 1) T else 1/T,
-                threshold_reml=if (abs(T) <= stats::qnorm(.975)) T else 1/T,
-                l1=sign(T)*min(abs(T), nonnegative_number(cutoff, "cutoff")),
-                l1_eb=laplace_retained(T),
-                clip_gap=sign(T)*max(0, abs(D)-B)/s)
-            if (method == "clip_gap") {
-                estimate <- if (abs(D) <= B) trial else if (B <= abs(D)/2)
-                    full-omega*sign(D)*B else trial+omega*sign(D)*(abs(D)-B)
-            } else if (retained == T) {
-                estimate <- full
-            } else {
-                p <- abs(retained/T)
-                q <- if (method %in% c("reml", "threshold_reml"))
-                    ((abs(T)-1)/abs(T))*(1+1/abs(T)) else
-                    (abs(T)-abs(retained))/abs(T)
-                estimate <- if (p == 0 && retained != 0)
-                    trial+omega*(s*retained) else p*full+q*trial
-            }
-            weights <- NULL
-            coefficient <- NA_real_
-        }
     }
-    if (method == "trial" && !identified) trial <- estimate
-    structure(list(method=method, estimate=estimate, weights=weights,
-                   se=if (linear) sqrt(sum((U %*% weights)^2)) else NA_real_,
+    if (linear) {
+        result <- switch(method, full=full, fixed=fit$fixed, trial=trial)
+        if (is.null(result)) stop("the trial contrast is not estimable with a free gap")
+        estimate <- result$estimate
+        weights <- result$weights
+        coefficient <- result$coefficient
+        se <- result$se
+    } else {
+        if (is.null(fit$s)) stop("the gap direction must be identifiable separately from H")
+        retained <- switch(method,
+            reml=if (abs(T) <= 1) T else 1/T,
+            threshold_reml=if (abs(T) <= stats::qnorm(.975)) T else 1/T,
+            l1=sign(T)*min(abs(T), nonnegative_number(cutoff, "cutoff")),
+            l1_eb=laplace_retained(T),
+            clip_gap=sign(T)*max(0, abs(D)-B)/s)
+        if (method == "clip_gap") {
+            estimate <- if (abs(D) <= B) trial$estimate else if (B <= abs(D)/2)
+                full$estimate-full$coefficient*sign(D)*B else
+                trial$estimate+full$coefficient*sign(D)*(abs(D)-B)
+        } else if (retained == T) {
+            estimate <- full$estimate
+        } else {
+            p <- abs(retained/T)
+            q <- if (method %in% c("reml", "threshold_reml"))
+                ((abs(T)-1)/abs(T))*(1+1/abs(T)) else
+                (abs(T)-abs(retained))/abs(T)
+            estimate <- if (p == 0 && retained != 0)
+                trial$estimate+full$coefficient*(s*retained) else p*full$estimate+q*trial$estimate
+        }
+        weights <- NULL
+        se <- coefficient <- NA_real_
+    }
+    structure(list(method=method, estimate=estimate, weights=weights, se=se,
                    external_coefficient=coefficient, B=B, D=D, gap_se=s, T=T,
-                   trial_estimate=trial, full_estimate=if (is.finite(full)) full else NA_real_,
-                   full_se=sqrt(sum((U %*% a0)^2)), full_external_coefficient=omega,
+                   trial_estimate=if (is.null(trial)) NA_real_ else trial$estimate,
+                   full_estimate=if (is.finite(full$estimate)) full$estimate else NA_real_,
+                   full_se=full$se, full_external_coefficient=full$coefficient,
                    retained=retained), class="hct_gls")
 }
 
