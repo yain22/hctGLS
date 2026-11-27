@@ -3,7 +3,7 @@
 .Rproj.user/
 .Renviron
 *.Rcheck/
-hctBorrow_*.tar.gz
+hctGLS_*.tar.gz
 __pycache__/
 *.py[cod]
 /data/

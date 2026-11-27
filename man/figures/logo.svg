@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 180" role="img" aria-labelledby="title">
-  <title id="title">hctBorrow. Two estimates contribute to one trial contrast.</title>
+  <title id="title">hctGLS. Two estimates contribute to one trial contrast.</title>
   <path d="M80 4 154 47v86l-74 43-74-43V47z" fill="#fcfbf6" stroke="#153b55" stroke-width="6"/>
   <path d="M40 52v20q0 13 13 19l25 12" fill="none" stroke="#007a75" stroke-linecap="round" stroke-width="6"/>
   <path d="M118 52v20q0 13-13 19l-27 12" fill="none" stroke="#b23859" stroke-linecap="round" stroke-width="6"/>
   <circle cx="40" cy="51" r="7" fill="#007a75"/>
   <circle cx="118" cy="51" r="7" fill="#b23859"/>
   <circle cx="79" cy="104" r="8" fill="#153b55"/>
-  <text x="80" y="137" fill="#153b55" font-family="sans-serif" font-weight="bold" font-size="22" text-anchor="middle">hctBorrow</text>
+  <text x="80" y="137" fill="#153b55" font-family="sans-serif" font-weight="bold" font-size="22" text-anchor="middle">hctGLS</text>
 </svg>
