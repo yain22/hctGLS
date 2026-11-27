@@ -2,7 +2,7 @@
 
 # hctBorrow
 
-[![R package version 0.1.0](man/figures/r-package.svg)](DESCRIPTION)
+[![R package version 0.1.1](man/figures/r-package.svg)](DESCRIPTION)
 [![R-CMD-check](https://github.com/yain22/hctBorrow/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/yain22/hctBorrow/actions/workflows/R-CMD-check.yaml)
 [![MIT license](man/figures/license.svg)](LICENSE.md)
 

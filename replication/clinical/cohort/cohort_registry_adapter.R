@@ -218,6 +218,16 @@ cgm_read_registry_tables <- function(visits, labs, baseline_window = c(-3, 0),
   exact_duplicate_labs <- sum(duplicated(l[c("id", "month", "value", "assay")]))
   l <- l[!duplicated(l[c("id", "month", "value", "assay")]), , drop = FALSE]
   l$assay_rank <- match(l$assay, assay_levels)
+  # Released offsets have up to three decimal places. At that resolution,
+  # whole millimonths give exact window boundaries and equal-distance ties.
+  # Retain any genuinely finer input rather than rounding it to a millimonth.
+  millimonths <- function(month) {
+    scaled <- month * 1000
+    ticks <- round(scaled)
+    ifelse(abs(scaled - ticks) <= 4 * .Machine$double.eps * pmax(1, abs(scaled)),
+           ticks, scaled)
+  }
+  l$month_ticks <- millimonths(l$month)
   # No patient-by-laboratory Cartesian merge: patient-specific lists preserve
   # the same documented selection rule with a large longitudinal registry.
   labs_by_id <- split(l, l$id, drop = TRUE)
@@ -228,11 +238,12 @@ cgm_read_registry_tables <- function(visits, labs, baseline_window = c(-3, 0),
   choose_sample <- function(id, index, lower, upper, target, allowed_assays = NULL) {
     ll <- labs_by_id[[id]]
     if (is.null(ll)) return(missing_sample)
-    delta <- ll$month - index
-    ll <- ll[delta >= lower & delta <= upper, , drop = FALSE]
+    delta <- ll$month_ticks - millimonths(index)
+    ll$distance <- abs(delta - millimonths(target))
+    ll <- ll[delta >= millimonths(lower) & delta <= millimonths(upper), , drop = FALSE]
     if (!is.null(allowed_assays)) ll <- ll[ll$assay %in% allowed_assays, , drop = FALSE]
     if (!nrow(ll)) return(missing_sample)
-    ll <- ll[order(abs(ll$month - index - target), ll$month, ll$assay_rank), ,
+    ll <- ll[order(ll$distance, ll$month, ll$assay_rank), ,
       drop = FALSE
     ]
     first <- ll[1L, , drop = FALSE]

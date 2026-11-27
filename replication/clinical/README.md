@@ -14,7 +14,7 @@ Install R with the packages `digest` and `lpSolve`, and Python 3 with NumPy and 
 python replication/clinical/reproduce.py data/trial.zip data/registry.zip
 ```
 
-The cohort readers use the designated baseline and week-26 central-laboratory measurements in the trial. For the registry they find the earliest eligible visit with baseline nonuse of continuous monitoring, and the HbA1c measurement closest to month 6 within months 5–7. All private patient-level processing takes place locally. The runner builds a temporary cohort cache once and removes it after the R analyses.
+The cohort readers use the designated baseline and week-26 central-laboratory measurements in the trial. For the registry they find the earliest eligible visit with baseline nonuse of continuous monitoring, then the HbA1c measurement closest to month 6 within months 5–7 inclusive. Measurements equally far from month 6 are resolved in favor of the earlier date. The [synthetic endpoint test](tests/registry-endpoint.R) exercises both boundaries, ties and assay priority. All private patient-level processing takes place locally. The runner builds a temporary cohort cache once and removes it after the R analyses.
 
 The scripts write aggregate CSVs under `replication/clinical/results/` and produce `replication/clinical/borrowing_sensitivity.pdf`. The table lists the principal outputs.
 

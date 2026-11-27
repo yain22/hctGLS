@@ -173,12 +173,16 @@ fractions = np.empty((len(shrinkage_rows),len(cells)))
 for col, (scenario,degree) in enumerate(cells):
     trial = np.array(sorted(groups[scenario,degree,"trial_gls"]))[:,1]
     full = np.array(sorted(groups[scenario,degree,"design_gls"]))[:,1]
-    assert np.all(np.abs(full-trial) > 1e-12)
+    change = full-trial
+    defined = np.abs(change) > 1e-12
+    if not np.all(defined):
+        print(f"{scenario}, degree {degree}: retention undefined for "
+              f"{np.count_nonzero(~defined)} of {len(defined)} replicates")
     for j,(key,label) in enumerate(shrinkage_rows):
         est = np.array(sorted(groups[scenario,degree,key]))[:,1]
-        ratio = (est-trial)/(full-trial)
-        assert ratio.min() >= -1e-7 and ratio.max() <= 1+1e-7
-        fractions[j,col] = ratio.mean()
+        ratio = (est-trial)[defined]/change[defined]
+        assert np.all((ratio >= -1e-7) & (ratio <= 1+1e-7))
+        fractions[j,col] = ratio.mean() if ratio.size else np.nan
 
 fig, ax = plt.subplots(figsize=(6.6,2.9))
 ax.imshow(fractions, cmap="Blues", vmin=0, vmax=1, aspect="auto", interpolation="none")
@@ -188,7 +192,8 @@ ax.xaxis.tick_top()
 ax.tick_params(axis="both", length=0, pad=5)
 for row,col in np.ndindex(fractions.shape):
     v=fractions[row,col]
-    ax.text(col,row,f"{100*v:.0f}%",ha="center",va="center",color="white" if v>.64 else "#141f2b")
+    label = f"{100*v:.0f}%" if np.isfinite(v) else "N/A"
+    ax.text(col,row,label,ha="center",va="center",color="white" if v>.64 else "#141f2b")
 ax.spines[:].set_visible(False)
 fig.subplots_adjust(left=.224, right=.99, top=.88, bottom=.02)
 fig.savefig(here/"adjustment_retained.pdf",

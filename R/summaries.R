@@ -81,7 +81,7 @@ trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov
     if (is.null(trial_cov)) {
         if (min(nT, nC) < 2) stop("need at least two records per arm or a supplied trial_cov")
         arm_cov <- function(rows) {
-            n <- nrow(rows)
+            n <- as.double(nrow(rows))
             crossprod(sweep(rows, 2, colMeans(rows))) /
                 (n * (n - as.integer(arm_divisor == "unbiased")))
         }

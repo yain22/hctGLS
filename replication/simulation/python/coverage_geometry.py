@@ -3,6 +3,7 @@ from pathlib import Path
 import csv
 import numpy as np
 import matplotlib.pyplot as plt
+from scipy.optimize import brentq, minimize_scalar
 from scipy.special import ndtr, ndtri
 from numpy.polynomial.legendre import leggauss
 
@@ -18,18 +19,21 @@ bound = .5 / s
 z = ndtri(.975)
 t = np.linspace(0, bound, 301)
 
-def coverage(c):
+def coverage(c, standardized_gaps=None):
     # Integrate against N(t,1), breaking at the jumps of the thresholded rule.
-    result = np.zeros_like(t)
+    if standardized_gaps is None:
+        standardized_gaps = t
+    t_grid = np.atleast_1d(standardized_gaps)
+    result = np.zeros_like(t_grid, dtype=float)
     nodes, weights = leggauss(96)
     for left, right in [(-14., -z), (-z, z), (z, bound+14.)]:
         v = (right-left)/2 * nodes + (right+left)/2
         g = np.zeros_like(v)
         outside = np.abs(v) > z
         g[outside] = v[outside] - 1/v[outside]
-        shift = r*(t[:, None]-g)
+        shift = r*(t_grid[:, None]-g)
         probability = ndtr(c-shift) - ndtr(-c-shift)
-        density = np.exp(-.5*(v-t[:, None])**2)/np.sqrt(2*np.pi)
+        density = np.exp(-.5*(v-t_grid[:, None])**2)/np.sqrt(2*np.pi)
         result += (right-left)/2 * ((density*probability) @ weights)
     return result
 
@@ -67,3 +71,29 @@ cov.legend(frameon=False, fontsize=7.3, loc="lower left")
 fig.tight_layout(w_pad=2.0)
 fig.savefig(root/"coverage_geometry.pdf", metadata={"CreationDate": None, "ModDate": None})
 assert abs(protected[worst] - float(inputs["integral_threshold_reml"])) < 2e-6
+plt.close(fig)
+
+# Figure 2 in the article. Panel (a) allows a standardized bias up to one.
+bias = np.linspace(0, 1, 201)
+def fixed_coverage(c, v):
+    return ndtr(c-v) - ndtr(-c-v)
+
+folded = brentq(lambda c: fixed_coverage(c, 1) - .95, z, z+1)
+fig, (fixed, thresholded) = plt.subplots(1, 2, figsize=(7.3, 3.0))
+fixed.plot(bias, 100*fixed_coverage(z, bias), "k--")
+fixed.plot(bias, 100*fixed_coverage(folded, bias), "k-")
+fixed.set(title="(a) Fixed external weight", xlabel=r"Absolute standardized bias $|v|$",
+          ylabel="Coverage (%)", xlim=(0, 1), ylim=(80, 100), xticks=[0, .5, 1])
+
+# Panel (b) uses the gap in outcome units. Refine the minimum between grid points.
+minimum = minimize_scalar(lambda u: coverage(critical, u)[0],
+                          bounds=(t[worst-1], t[worst+1]), method="bounded")
+thresholded.plot(s*t, 100*protected, "k-")
+thresholded.plot(s*minimum.x, 100*minimum.fun, "ko", markersize=4)
+thresholded.set(title="(b) Thresholded borrowing", xlabel=r"Absolute gap $|\delta|$",
+                xlim=(0, .5), ylim=(94, 100), xticks=[0, .25, .5])
+for panel in (fixed, thresholded):
+    panel.axhline(95, color=".4", linestyle=":", linewidth=.8)
+    panel.spines[["top", "right"]].set_visible(False)
+fig.tight_layout()
+fig.savefig(root/"figure2.pdf", metadata={"CreationDate": None, "ModDate": None})
