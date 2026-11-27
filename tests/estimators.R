@@ -205,6 +205,53 @@ near(c(invariant$estimate,invariant$se,invariant$external_coefficient),c(2,sqrt(
 stopifnot(is.na(invariant$D),is.na(invariant$T))
 fails(gls_fit(c(7,5), diag(2), diag(2), c(1,0), rep(1,2), method="trial"))
 
+# A singular external coordinate can remove a nuisance parameter while
+# leaving the trial contrast estimable. The zero-variance limit is continuous.
+for (v in c(1,1e-32,0)) for (i in list(1:2,2:1)) {
+    fit <- gls_fit(c(7,5)[i],diag(2)[i,],diag(c(1,v))[i,i],c(1,0),
+                   c(0,1)[i],method="trial")
+    near(c(fit$estimate,fit$se),c(7,1))
+    near(fit$weights,c(1,0)[i])
+}
+fails(gls_fit(c(7,5),diag(2),diag(c(1,0)),c(0,1),c(0,1),method="trial"))
+
+# Here the third column equals the intercept plus twice the slope in the trial.
+# The fitted intercept is estimable regardless of the choice of independent columns.
+x0 <- -1:1
+redundant <- cbind(1,x0,1+2*x0)
+for (p in list(1:3,c(3,1,2))) {
+    intercept <- c(1,0,1)[p]
+    design <- redundant[,p]
+    marginal <- gls_fit(5+2*x0,design,diag(3),intercept,rep(0,3),method="trial")
+    near(c(marginal$estimate,marginal$se),c(5,1/sqrt(3)))
+    joint <- rbind(design,c(0,0,1)[p])
+    fit <- gls_fit(c(5+2*x0,100),joint,diag(c(1,1,1,0)),intercept,
+                   c(0,0,0,1),method="trial")
+    near(fit$weights,c(marginal$weights,0))
+    fails(gls_fit(5+2*x0,design,diag(3),c(0,0,1)[p],rep(0,3),method="trial"))
+}
+
+# A common shift of both arm means changes neither the treatment contrast
+# nor the residualized gap, including when borrowing is partly retained.
+for (direction in list(c(0,0,1),c(.5,-.5,.75))) {
+    for (base in list(c(1,0,0),c(1,0,.75))) {
+        for (m in c("full","trial","fixed","reml","threshold_reml","l1","l1_eb","clip_gap")) {
+            B <- if (m %in% c("fixed","clip_gap")) .5 else 0
+            fit_shift <- function(z) gls_fit(z,H,diag(c(.01,.03,.06)),f,direction,method=m,B=B)
+            centered <- fit_shift(base)
+            for (offset in c(2^27,-1e15,1e15)) {
+                shifted <- fit_shift(base+offset)
+                fields <- c("estimate","trial_estimate","full_estimate","D","T","retained","se")
+                # The empirical-Bayes retained rate is numerically optimized.
+                near(unlist(shifted[fields]),unlist(centered[fields]),
+                     tol=if (m == "l1_eb") 3e-8 else 1e-10)
+                if (!is.null(centered$weights))
+                    near(fixed_interval(shifted),fixed_interval(centered))
+            }
+        }
+    }
+}
+
 # Nearly identical controls with equal variances have exactly equal weight.
 for (p in c(40,48,52)) {
     v <- 1.2
