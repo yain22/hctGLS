@@ -1,0 +1,9 @@
+package,version
+R,4.5.1
+glmnet,4.1.10
+MASS,7.3.65
+nleqslv,3.3.5
+caret,7.0.1
+Python,3.11.9
+NumPy,2.4.6
+SciPy,1.17.1

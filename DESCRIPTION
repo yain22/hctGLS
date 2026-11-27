@@ -1,0 +1,15 @@
+Package: hctBorrow
+Type: Package
+Title: Design-Based External-Control Borrowing in Hybrid Randomized Trials
+Version: 0.1.0
+Authors@R: person("Se Yoon", "Lee", role = c("aut", "cre"),
+    email = "seyoonlee.stat.math@gmail.com")
+Description: Estimate a treatment effect in a randomized trial using concurrent
+    controls and a design-weighted regression summary from an external control
+    sample. Propagate the joint covariance of the trial statistics and the
+    transported prediction, fit generalized least squares borrowing rules, and
+    calibrate fixed-linear confidence intervals under a specified bound on the
+    external discrepancy.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.2.0)
