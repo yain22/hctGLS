@@ -74,6 +74,77 @@ near(gls_fit(mom, method="l1", cutoff=1.345)$estimate,
 near(fixed_interval(gls_fit(mom, method="trial"), B=100)["critical"], qnorm(.975))
 fails(fixed_interval(gls_fit(mom, method="reml")))
 
+# The full least-squares fit is precise even when the marginal fit is huge.
+one <- matrix(c(1e-17,1e-17,1), ncol=1)
+direct <- gls_fit(rep(1,3), one, diag(3), 1)
+near(direct$weights/drop(one), rep(1,3))
+near(c(direct$estimate, direct$se), c(1,1))
+
+# In the three-mean stack, a very noisy concurrent control yields nearly
+# full external weight. Small fixed allowances can still change the estimate.
+noisy_sd <- 1.2e16
+noisy <- diag(c(1,noisy_sd^2,1))
+z_noisy <- c(1,noisy_sd/2,0)
+for (m in c("full","fixed","reml","threshold_reml","l1","l1_eb","clip_gap")) {
+    fit <- gls_fit(z_noisy, H, noisy, f, method=m)
+    near(fit$estimate, 1)
+    near(fit$full_se, sqrt(2))
+}
+full <- gls_fit(z_noisy, H, noisy, f)
+near(full$weights[2]*noisy_sd^2, -1)
+near(fixed_interval(full)["halfwidth"], qnorm(.975)*sqrt(2))
+allowance <- 1e8
+fixed <- gls_fit(z_noisy, H, noisy, f, method="fixed", B=allowance)
+fraction <- (1+allowance^2)/(noisy_sd^2+1+allowance^2)
+near(fixed$estimate, 1-fraction*z_noisy[2])
+near(fixed$se, sqrt(1+(noisy_sd*fraction)^2+(1-fraction)^2))
+near(gls_fit(z_noisy, H, noisy, f, method="clip_gap", B=.25)$estimate, .75)
+near(gls_fit(z_noisy, H, noisy, f, method="l1", cutoff=.25)$estimate,
+     1-z_noisy[2]/2)
+
+# Correlation and very different measurement units preserve exact calibration.
+correlation <- rbind(c(1,.23,-.16), c(.23,1,.44), c(-.16,.44,1))
+for (scale in list(c(1,1,1e-16), c(1,1e-16,1))) {
+    covariance <- outer(scale, scale)*correlation
+    fit <- gls_fit(c(1,-.5,0), H, covariance, f)
+    gap <- c(0,-1,1)
+    trial <- c(1,-1,0)
+    ext_weight <- -sum(trial*(covariance %*% gap))/sum(gap*(covariance %*% gap))
+    near(crossprod(H, fit$weights), f)
+    near(fit$external_coefficient, ext_weight)
+    near(c(fit$trial_estimate, fit$D), c(1.5,.5))
+    near(gls_fit(c(1,-.5,0), H, covariance, f, method="clip_gap", B=.15)$estimate,
+         fit$estimate-ext_weight*.15)
+}
+
+# A baseline covariate makes the trial stack overidentified. The two arm
+# covariate means still have a common mean when one arm is extremely precise.
+H_cov <- rbind(c(1,0,0), c(0,1,0), c(1,0,0), c(0,0,1), c(0,0,1))
+f_cov <- c(0,1,-1)
+z_cov <- c(.4,1,.4,-.5,0)
+for (st in c(1e-16,1e16)) {
+    A <- matrix(0,4,4)
+    A[1:2,1:2] <- matrix(c(1,.23*st,.23*st,st^2),2)
+    A[3:4,3:4] <- matrix(c(1,.44,.44,1),2)
+    gradient <- c(.2,0,.2,0)
+    cross <- drop(A %*% gradient)
+    V_cov <- rbind(cbind(A,cross), c(cross,1+sum(gradient*cross)))
+    fit <- gls_fit(z_cov, H_cov, V_cov, f_cov)
+    near(crossprod(H_cov, fit$weights), f_cov)
+    # Only the two differences Z1-Z3 and Z5-Z4 can adjust Z2-Z4.
+    N <- cbind(c(1,0,-1,0,0), c(0,0,0,-1,1))
+    base <- c(0,1,0,-1,0)
+    coefficients <- -solve(crossprod(N,V_cov %*% N), crossprod(N,V_cov %*% base))
+    near(fit$estimate, 1.5+.5*coefficients[2])
+    near(c(fit$trial_estimate, fit$D), c(1.5,.5))
+}
+
+# A finite external outcome can overflow an optional standardized diagnostic.
+unscaled <- gls_fit(c(7,5,1e308), H, diag(rep(.01,3)), f, method="trial")
+omit <- gls_fit(c(7,5), diag(2), diag(rep(.01,2)), f, b=c(0,0), method="trial")
+near(c(unscaled$estimate, unscaled$se), c(omit$estimate, omit$se))
+stopifnot(unscaled$weights[3] == 0, unscaled$D == 1e308, is.na(unscaled$T))
+
 # Independent quadrature of the normal-Laplace marginal and endpoint rule.
 tval <- gls_fit(mom)$T
 dens <- function(c)
