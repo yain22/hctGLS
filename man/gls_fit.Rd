@@ -10,7 +10,7 @@ gls_fit(z, H = NULL, V = NULL, f = NULL, b = NULL,
 }
 \arguments{
 \item{z}{A list returned by \code{trial_moments}, or a finite vector of observed moments. When using a list, supply the design and covariance inside the list.}
-\item{H}{Full-column-rank mean design, one row per moment.}
+\item{H}{Mean design with one row per moment. For \code{"trial"}, redundant columns are permitted if the requested contrast is estimable with a free discrepancy. Other methods require full column rank.}
 \item{V}{Full joint sampling covariance of the moments. Positive definiteness is required for full, fixed and adaptive fits. With a single external coordinate, trial-only fitting requires only a positive-definite trial block.}
 \item{f}{Nonzero vector specifying the contrast of model parameters.}
 \item{b}{Direction of a unit external discrepancy. The vector-input default selects the final coordinate.}

@@ -24,11 +24,25 @@ whitened_weights <- function(H, U, target) {
 # Its point estimate requires only the original mean design to be identifiable.
 numeric_geometry <- function(z, H, V, U, f, b, B) {
     if (rcond(U) <= .Machine$double.eps^.25) return(NULL)
-    summarize <- function(w) list(weights=drop(w), estimate=sum(w*z),
-        se=norm(U %*% w, "F"), coefficient=sum(w*b))
+    # Nearly cancelling products can lose a contrast even with a well-conditioned
+    # design. Their absolute sum sets the rounding scale of the weighted contrast.
+    cancelled <- function(terms, total) {
+        scale <- max(abs(terms))
+        if (!is.finite(scale) || !is.finite(total)) return(TRUE)
+        scale > 0 && abs(total)/scale <= .Machine$double.eps^.25*sum(abs(terms)/scale)
+    }
+    summarize <- function(w, trial=FALSE) {
+        outcome <- w*z
+        estimate <- sum(outcome)
+        gap <- w*b
+        coefficient <- if (trial) 0 else sum(gap)
+        if (cancelled(outcome, estimate) || (!trial && cancelled(gap, coefficient))) return(NULL)
+        list(weights=drop(w), estimate=estimate, se=norm(U %*% w, "F"), coefficient=coefficient)
+    }
     a0 <- whitened_weights(H, U, as.matrix(f))
     if (is.null(a0)) return(NULL)
     full <- summarize(a0)
+    if (is.null(full)) return(NULL)
     fixed <- full
     active <- which(b != 0)
     if (!length(active)) return(list(full=full, fixed=fixed, trial=full))
@@ -40,6 +54,7 @@ numeric_geometry <- function(z, H, V, U, f, b, B) {
         w <- whitened_weights(H, root, as.matrix(f))
         if (is.null(w)) return(NULL)
         fixed <- summarize(w)
+        if (is.null(fixed)) return(NULL)
     }
     if (length(active) == 1L) {
         # The external coordinate is exactly zero for the trial contrast and
@@ -63,9 +78,11 @@ numeric_geometry <- function(z, H, V, U, f, b, B) {
         wt <- free[, 1]
         d <- free[, 2]
     }
-    trial <- summarize(wt)
-    trial$coefficient <- 0
-    list(full=full, fixed=fixed, trial=trial, D=sum(d*z), s=norm(U %*% d, "F"))
+    trial <- summarize(wt, trial=TRUE)
+    terms <- d*z
+    D <- sum(terms)
+    if (is.null(trial) || cancelled(terms,D)) return(NULL)
+    list(full=full, fixed=fixed, trial=trial, D=D, s=norm(U %*% d, "F"))
 }
 
 # Scale before conversion so a representable standard deviation survives if
@@ -91,10 +108,36 @@ exact_positive <- function(V) {
     block[1, 1] > 0
 }
 
+# Reduce H'w=f to independent equations. Apply every column elimination
+# to f as well: a zero column with a nonzero target is not estimable.
+trial_columns <- function(H, f) {
+    keep <- integer()
+    basis <- list()
+    for (j in seq_len(ncol(H))) {
+        column <- H[, j, drop=FALSE]
+        target <- f[j]
+        for (v in basis) {
+            scale <- column[v$pivot]
+            column <- column-v$column*scale
+            target <- target-v$target*scale
+        }
+        nonzero <- which(column != 0)
+        if (!length(nonzero)) {
+            if (target != 0) stop("the trial contrast is not estimable")
+        } else {
+            pivot <- nonzero[1]
+            scale <- column[pivot]
+            basis[[length(basis)+1L]] <- list(pivot=pivot, column=column/scale, target=target/scale)
+            keep <- c(keep, j)
+        }
+    }
+    keep
+}
+
 # On unresolved geometries, solve the same equations over the exact rationals
 # represented by the input doubles. Removing H from b gives r and J below.
 # The fixed-bound update has denominator 1+B^2 J, even when J is exactly zero.
-exact_geometry <- function(z, H, V, f, b, B) {
+exact_geometry <- function(z, H, V, f, b, B, trial_only=FALSE) {
     product <- gmp::crossprod
     `%*%` <- gmp::`%*%`
     H <- gmp::as.bigq(H)
@@ -103,6 +146,11 @@ exact_geometry <- function(z, H, V, f, b, B) {
     b <- gmp::as.bigq(as.matrix(b))
     z <- gmp::as.bigq(as.matrix(z))
     B <- gmp::as.bigq(B)
+    if (trial_only) {
+        keep <- trial_columns(H, f)
+        H <- H[, keep, drop=FALSE]
+        f <- f[keep, , drop=FALSE]
+    }
     vh <- gmp::solve.bigq(V, H)
     information <- product(H, vh)
     a0 <- tryCatch(vh %*% gmp::solve.bigq(information, f),
@@ -182,7 +230,7 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
     if (!is.numeric(b) || !is.null(dim(b)) || length(b) != length(z) ||
         any(!is.finite(b))) stop("b must give a finite gap direction for every moment")
     V <- covariance_matrix(V, length(z), "V")
-    if (nrow(H) < ncol(H)) stop("H must have full column rank")
+    if (nrow(H) < ncol(H) && method != "trial") stop("H must have full column rank")
     U <- tryCatch(chol(V), error=function(e) NULL)
     scale <- sqrt(diag(V))
     positive <- all(scale > 0)
@@ -192,8 +240,9 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
         used <- which(b != 0)
         if (method == "trial" && length(used) == 1L) {
             keep <- seq_along(z) != used
+            if (!any(keep)) stop("the trial contrast is not estimable")
             marginal <- gls_fit(z[keep], H[keep, , drop=FALSE], V[keep, keep, drop=FALSE],
-                                f, rep(0, sum(keep)), method="full")
+                                f, rep(0, sum(keep)), method="trial")
             weights <- numeric(length(z))
             weights[keep] <- marginal$weights
             marginal$method <- "trial"
@@ -206,7 +255,7 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
     }
     bound <- if (method == "fixed") B else 0
     fit <- if (!is.null(U)) numeric_geometry(z, H, V, U, f, b, bound) else NULL
-    if (is.null(fit)) fit <- exact_geometry(z, H, V, f, b, bound)
+    if (is.null(fit)) fit <- exact_geometry(z, H, V, f, b, bound, method == "trial")
     full <- fit$full
     trial <- fit$trial
     linear <- method %in% c("full", "fixed", "trial")
