@@ -46,19 +46,35 @@ regression_summary <- function(external, degree, design) {
 moment_stack <- function(trial, external, degree=1L, design=TRUE) {
   h <- as.matrix(trial['X'])
   if (degree == 2L) h <- cbind(h, X2=trial$X^2)
+  summary <- regression_summary(external, degree, design)
+  moment_stack_from_summary(trial$Y, trial$A, h, summary$gamma, summary$Vgamma)
+}
+
+# The external study supplies its fitted intercept and slopes and their sampling
+# covariance, in that order. Each column of h is the same baseline term, on the
+# same scale and in the same order, as the corresponding external slope.
+# The sources are independent. A matrix with zero columns gives an intercept-only fit.
+moment_stack_from_summary <- function(Y, A, h, gamma, Vgamma) {
+  h <- as.matrix(h)
+  Vgamma <- as.matrix(Vgamma)
   p <- ncol(h)
   n <- nrow(h)
-  t <- trial$A == 1L
+  stopifnot(is.numeric(h), all(is.finite(h)), is.numeric(Y), length(Y) == n,
+            all(is.finite(Y)), length(A) == n, all(A %in% c(0, 1)),
+            is.numeric(gamma), length(gamma) == p+1L, all(is.finite(gamma)),
+            is.numeric(Vgamma), identical(dim(Vgamma), c(p+1L,p+1L)),
+            all(is.finite(Vgamma)), isSymmetric(unname(Vgamma), tol=1e-8))
+  t <- A == 1L
   c <- !t
   nt <- sum(t); nc <- sum(c)
+  stopifnot(nt > 0L, nc > 0L)
   ht <- colMeans(h[t,,drop=FALSE]); hc <- colMeans(h[c,,drop=FALSE])
   tr <- colMeans(h)
-  summary <- regression_summary(external, degree, design)
-  beta <- summary$gamma[-1]
+  beta <- gamma[-1]
   ze <- c(1,tr)
-  eta <- sum(ze*summary$gamma)
-  ve <- drop(t(ze) %*% summary$Vgamma %*% ze)
-  Z <- c(ht, mean(trial$Y[t]), hc, mean(trial$Y[c]), eta)
+  eta <- sum(ze*gamma)
+  ve <- drop(t(ze) %*% Vgamma %*% ze)
+  Z <- c(ht, mean(Y[t]), hc, mean(Y[c]), eta)
   H <- matrix(0, 2*p+3, p+2)
   H[seq_len(p),seq_len(p)] <- diag(p)
   H[p+1,p+1] <- 1
@@ -66,12 +82,16 @@ moment_stack <- function(trial, external, degree=1L, design=TRUE) {
   H[2*p+2,p+2] <- 1
   H[2*p+3,p+2] <- 1
   pt <- matrix(0,nt,2*p+3); pc <- matrix(0,nc,2*p+3)
-  pt[,seq_len(p)] <- sweep(h[t,,drop=FALSE],2,ht)
-  pt[,p+1] <- trial$Y[t]-mean(trial$Y[t])
-  pc[,p+1+seq_len(p)] <- sweep(h[c,,drop=FALSE],2,hc)
-  pc[,2*p+2] <- trial$Y[c]-mean(trial$Y[c])
-  pt[,2*p+3] <- (nt/n)*drop(sweep(h[t,,drop=FALSE],2,ht) %*% beta)
-  pc[,2*p+3] <- (nc/n)*drop(sweep(h[c,,drop=FALSE],2,hc) %*% beta)
+  if (p) {
+    centered_t <- sweep(h[t,,drop=FALSE],2,ht)
+    centered_c <- sweep(h[c,,drop=FALSE],2,hc)
+    pt[,seq_len(p)] <- centered_t
+    pc[,p+1+seq_len(p)] <- centered_c
+    pt[,2*p+3] <- (nt/n)*drop(centered_t %*% beta)
+    pc[,2*p+3] <- (nc/n)*drop(centered_c %*% beta)
+  }
+  pt[,p+1] <- Y[t]-mean(Y[t])
+  pc[,2*p+2] <- Y[c]-mean(Y[c])
   V <- crossprod(pt)/nt^2 + crossprod(pc)/nc^2
   V[2*p+3,2*p+3] <- V[2*p+3,2*p+3] + ve
   f <- c(rep(0,p),1,-1)

@@ -15,6 +15,8 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
       - name: Check bounded GLS interval on synthetic trials
         run: Rscript replication/simulation/tests/bounded-interval.R
+      - name: Check aggregate clinical intervals on a synthetic cohort
+        run: Rscript replication/clinical/tests/full-trial.R
       - name: Build the source package
         run: R CMD build --no-manual .
       - name: Check documentation, examples and tests

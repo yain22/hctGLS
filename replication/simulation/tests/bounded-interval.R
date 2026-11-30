@@ -15,6 +15,11 @@ stopifnot(gls_interval_halfwidth(0, .3) == .3)
 
 sample <- strata_samples(1)
 m <- moment_stack(sample$trials$one_stratum, sample$external, degree=2L)
+tr <- sample$trials$one_stratum
+h <- cbind(X=tr$X, X2=tr$X2)
+ext <- regression_summary(sample$external, degree=2L, design=TRUE)
+from_summary <- moment_stack_from_summary(tr$Y,tr$A,h,ext$gamma,ext$Vgamma)
+stopifnot(isTRUE(all.equal(from_summary,m,tolerance=1e-14)))
 fit <- gls_estimate(m, B=.1)
 se <- unname(fit["se"])
 c <- unname(fit["halfwidth"]) / se
