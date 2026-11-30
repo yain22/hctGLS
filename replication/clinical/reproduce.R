@@ -17,6 +17,7 @@ run_analysis <- function(args) {
   run("cohort/build_cache.R", c(archives, cache))
   for (entry in c("fit_cgm.R", "selection_sensitivity.R", "stratified_trial.R", "subsample_registry.R"))
     run(entry, cache)
+  run("full_trial.R", c(cache, file.path(clinical, "results", "full_trial.csv")))
   for (entry in c("calibrate_cgm.R", "calibrate_strata.R", "check_calibration.R", "plot_borrowing.R"))
     run(entry)
 }

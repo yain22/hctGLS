@@ -26,6 +26,7 @@ The scripts write aggregate CSVs under `replication/clinical/results/` and produ
 | `arm_retention.csv`, `cohort_arm_retention.csv` | Eligibility and follow-up in the randomized arms |
 | `nonresponse_shift.csv` | Fixed-weight sensitivity to a difference in mean response between measured and unmeasured registry outcomes |
 | `stratified_gls.csv`, `stratified_intervals.csv` | Working sensitivity analyses using approximate trial randomization strata |
+| Full trial and eligible subset | Running the R driver also writes full_trial.csv, containing aggregate effect estimates and working intervals for all complete trial patients and for patients meeting the common eligibility criteria. |
 | `known_sampling_experiment.csv` | Bias and root mean squared error over 3000 imposed probability samples of the 273 measured registry controls |
 | `adaptive_points.csv`, `calibration_check.csv` | Inputs and checks for the complete adaptive borrowing rules |
 
