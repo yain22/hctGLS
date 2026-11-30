@@ -1,4 +1,4 @@
-# Regenerate the main and supplementary paired comparisons from the R simulation results.
+# Write the paired performance summary and the supplementary interval comparison.
 script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])
 here <- dirname(normalizePath(script))
 results <- file.path(here, "strata_results")
@@ -26,14 +26,14 @@ rows <- sprintf("%s & %.2f & %.1f & %.1f & %.1f & %.3f & %.3f & %.3f & %.3f \\\\
                 gls$width, lasso$width, gls$rmse, lasso$rmse)
 writeLines(rows, file.path(source_dir, "paired_results.tex"))
 
-trial <- subset(metrics, method == "trial_GLS")
-trial <- trial[match(setting, trial$setting), ]
 scale_check <- read.csv(file.path(results, "strata_lasso_intervals.csv"))
 scale_check <- scale_check[match(setting, scale_check$setting), ]
-stopifnot(identical(trial$setting, setting), identical(scale_check$setting, setting),
-          all(trial$complete == scale_check$n),
-          max(abs(scale_check$lasso_coverage - lasso$coverage)) < 1e-8)
-rows <- sprintf("%s & %.1f & %.3f & %.3f & %.1f & %.3f & %.1f & %.3f \\\\",
-                labels, trial$coverage, trial$width, trial$rmse, intervals$ordinary_coverage,
-                intervals$ordinary_width, scale_check$aipw_se_coverage, scale_check$aipw_se_mean_width)
+stopifnot(identical(scale_check$setting, setting), all(intervals$n == scale_check$n),
+          max(abs(scale_check$lasso_coverage - lasso$coverage)) < 1e-8,
+          max(abs(scale_check$lasso_mean_width - lasso$width)) < 1e-8)
+rows <- sprintf("%s & %.2f & %.1f & %.3f & %.1f & %.3f & %.1f & %.3f & %.1f & %.3f \\\\",
+                labels, delta, intervals$calibrated_coverage, intervals$calibrated_width,
+                intervals$ordinary_coverage, intervals$ordinary_width,
+                scale_check$lasso_coverage, scale_check$lasso_mean_width,
+                scale_check$aipw_se_coverage, scale_check$aipw_se_mean_width)
 writeLines(rows, file.path(source_dir, "paired_diagnostics.tex"))
