@@ -20,6 +20,17 @@ h <- cbind(X=tr$X, X2=tr$X2)
 ext <- regression_summary(sample$external, degree=2L, design=TRUE)
 from_summary <- moment_stack_from_summary(tr$Y,tr$A,h,ext$gamma,ext$Vgamma)
 stopifnot(isTRUE(all.equal(from_summary,m,tolerance=1e-14)))
+release <- function(gamma,V,htrial=h) moment_stack_from_summary(tr$Y,tr$A,htrial,gamma,V)
+swapped <- c(1L,3L,2L)
+is_error <- function(expr) inherits(try(expr,silent=TRUE),"try-error")
+stopifnot(is_error(release(ext$gamma[swapped],ext$Vgamma[swapped,swapped])),
+          is_error(release(ext$gamma,ext$Vgamma[swapped,swapped])),
+          is_error(release(ext$gamma,ext$Vgamma[swapped,swapped],unname(h))),
+          is_error(release(setNames(ext$gamma,c("1","X","")),ext$Vgamma)),
+          isTRUE(all.equal(release(unname(ext$gamma),unname(ext$Vgamma)),m)))
+permuted <- release(ext$gamma[swapped],ext$Vgamma[swapped,swapped],h[,2:1])
+stopifnot(abs(permuted$eta-m$eta) < 1e-12,
+          abs(gls_estimate(permuted)[1]-gls_estimate(m)[1]) < 1e-12)
 fit <- gls_estimate(m, B=.1)
 se <- unname(fit["se"])
 c <- unname(fit["halfwidth"]) / se

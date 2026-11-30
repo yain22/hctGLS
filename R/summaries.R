@@ -5,8 +5,25 @@ basis_matrix <- function(h, n) {
     if (!is.numeric(h) || nrow(h) != n || any(!is.finite(h)))
         stop("h must have one finite numeric row per outcome")
     if (ncol(h) && is.null(colnames(h))) colnames(h) <- paste0("h", seq_len(ncol(h)))
-    if (anyDuplicated(colnames(h))) stop("h must have distinct column names")
+    if (anyNA(colnames(h)) || any(!nzchar(colnames(h))) || anyDuplicated(colnames(h)))
+        stop("h column names must be complete and distinct, or omitted")
     h
+}
+
+# A missing axis is positional. Once an axis identifies terms, verify its order.
+coordinate_names <- function(actual, expected, label, intercept=FALSE) {
+    if (is.null(actual) || (!anyNA(actual) && all(actual == ""))) return(expected)
+    if (intercept && tolower(actual[1L]) %in%
+        c("", "1", "(intercept)", "intercept", "const", "constant", "alpha", "beta0"))
+        actual[1L] <- "(Intercept)"
+    if (anyNA(actual) || any(!nzchar(actual)) || anyDuplicated(actual))
+        stop(label, " names must be complete and distinct, or omitted")
+    if (intercept && actual[1L] != "(Intercept)")
+        stop(label, " must name the intercept first")
+    if (!is.null(expected) && !identical(unname(actual), unname(expected)))
+        stop(label, " names do not match the required term order: ",
+             paste(expected, collapse=", "))
+    unname(actual)
 }
 
 numeric_outcomes <- function(y) {
@@ -81,6 +98,7 @@ trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov
     if (!(is.numeric(a) || is.logical(a)) || !is.null(dim(a)) ||
         length(a) != length(y) || anyNA(a) || any(!a %in% c(0, 1)) ||
         !all(c(0, 1) %in% a)) stop("a must identify both randomized arms using 0 and 1")
+    named_basis <- !is.null(colnames(h))
     h <- basis_matrix(h, length(y))
     p <- ncol(h)
     trial <- cbind(h, Y=y)
@@ -104,6 +122,8 @@ trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov
         trial_cov[indices + p + 1L, indices + p + 1L] <- arm_cov(control)
     } else {
         trial_cov <- covariance_matrix(trial_cov, size, "trial_cov")
+        coordinate_names(rownames(trial_cov), names(W), "trial_cov row")
+        coordinate_names(colnames(trial_cov), names(W), "trial_cov column")
     }
 
     H <- matrix(0, size, p + 2L,
@@ -126,6 +146,11 @@ trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov
     if ("basis" %in% names(external) && !identical(external$basis, colnames(h)))
         stop("external and trial basis columns must have matching names and order")
     Vgamma <- covariance_matrix(external[["Vgamma"]], p + 1L, "Vgamma")
+    expected <- if (named_basis || "basis" %in% names(external) || !p)
+        c("(Intercept)", colnames(h))
+    expected <- coordinate_names(names(gamma), expected, "gamma", intercept=TRUE)
+    expected <- coordinate_names(rownames(Vgamma), expected, "Vgamma row", intercept=TRUE)
+    expected <- coordinate_names(colnames(Vgamma), expected, "Vgamma column", intercept=TRUE)
 
     if (is.null(cross_cov)) {
         cross_cov <- matrix(0, size, p + 1L)
@@ -133,6 +158,8 @@ trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov
         cross_cov <- as.matrix(cross_cov)
         if (!is.numeric(cross_cov) || !identical(dim(cross_cov), c(size, p + 1L)) ||
             any(!is.finite(cross_cov))) stop("cross_cov must be Cov(W, gamma) in stack order")
+        coordinate_names(rownames(cross_cov), names(W), "cross_cov row")
+        coordinate_names(colnames(cross_cov), expected, "cross_cov column", intercept=TRUE)
         joint <- rbind(cbind(trial_cov, cross_cov), cbind(t(cross_cov), Vgamma))
         covariance_matrix(joint, nrow(joint), "joint covariance of W and gamma")
     }
