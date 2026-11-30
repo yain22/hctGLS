@@ -59,4 +59,17 @@ The two covariance experiments use the same R seed. Their finite Monte Carlo dra
 
 See [the matched GLS and adaptive-lasso comparison](paired/README.md) for the study with 200 treated patients, 80 concurrent controls and 120 external controls.
 
-The informative-sampling study can be reproduced with Rscript design_study.R. It writes population gaps, confidence interval coverage, mean width and paired uncertainty to results/informative_sampling/. Both settings use the original study seeds.
+## Six-cell comparison
+
+Run the following commands from this directory.
+
+    Rscript recruitment_table.R
+    Rscript refit_recruitment.R 1000 4
+    Rscript recruitment_table.R results/informative_sampling/refitted.csv.gz
+    Rscript design_study.R
+
+The first command rebuilds the seven-method table from the archived paired estimates. The second regenerates those 42,000 estimates and half-widths from the seeds. The third rebuilds the same table from the regenerated file.
+
+The seven methods are trial-only GLS, unweighted full GLS, Li et al.'s full-data hybrid AIPW estimator, Gao et al.'s nonselective augmented calibration weighting estimator, their direct adaptive-lasso software fit, full design-weighted GLS and bounded design-weighted GLS. The hybrid AIPW fit uses a pooled control regression and a unit working variance ratio. The nonselective ACW fit uses entropy calibration and a constant estimated variance ratio. The two augmented estimators use normal intervals with fixed-group score variances. The direct lasso uses the software standard error with no matching cap. [Li et al., Section 2.4](https://doi.org/10.1111/biom.13583), [Gao et al., equation (1) and Remark 1](https://doi.org/10.1093/biomet/asae069).
+
+The last command refits both augmented estimators and three GLS rules in the two informative-sampling settings. It calculates population prediction gaps by quadrature and the paired change in coverage when design weights are introduced. Outputs are under results/informative_sampling/.
