@@ -6,7 +6,7 @@ complete_intervals <- function(fits, critical, out) {
   stopifnot(!anyDuplicated(key(critical)))
   rows <- match(key(fits[active, ]), key(critical))
   if (anyNA(rows))
-    stop("New critical cells found. Run python/calibration.py and then finalize.R as in the README.")
+    stop("New critical cells found. Run Rscript calibration.R and then finalize.R as in the README.")
   fits$halfwidth[active] <- fits$sigma0[active] * critical$critical_value[rows]
   stopifnot(all(is.finite(fits$estimate)), all(is.finite(fits$halfwidth)), all(fits$halfwidth > 0))
   cols <- c("scenario", "degree", "rep", "method", "estimate", "halfwidth", "retention")

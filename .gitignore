@@ -9,3 +9,5 @@ __pycache__/
 /data/
 replication/simulation/results/
 replication/clinical/private/
+replication/simulation/paired/strata_results/
+replication/clinical/results/

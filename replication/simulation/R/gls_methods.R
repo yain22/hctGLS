@@ -78,26 +78,45 @@ moment_stack <- function(trial, external, degree=1L, design=TRUE) {
   list(Z=Z,H=H,V=V,f=f,eta=eta,eta_variance=V[2*p+3,2*p+3],ve=ve)
 }
 
-gls_estimate <- function(moments, B=0, trial_only=FALSE) {
+gls_interval_halfwidth <- function(se, max_bias, alpha = .05) {
+  stopifnot(length(alpha) == 1L, is.finite(alpha), alpha > 0, alpha < 1,
+            length(se) == 1L, is.finite(se), se >= 0,
+            length(max_bias) == 1L, is.finite(max_bias), max_bias >= 0)
+  if (se == 0) return(max_bias)
+  upper <- qnorm(log(alpha) - log(2), lower.tail = FALSE, log.p = TRUE)
+  if (max_bias == 0) return(se * upper)
+  # Solve for the distance from the worst-case mean to the upper endpoint.
+  # On this scale even a very large standardized bias has finite brackets.
+  shift <- max_bias / se
+  lower <- qnorm(alpha, lower.tail = FALSE)
+  for (i in seq_len(55)) {
+    mid <- (lower + upper) / 2
+    misses <- pnorm(mid, lower.tail = FALSE) + pnorm(mid + 2*shift, lower.tail = FALSE)
+    if (misses > alpha) lower <- mid else upper <- mid
+  }
+  max_bias + se * upper
+}
+
+gls_estimate <- function(moments, B=0, trial_only=FALSE, alpha=.05) {
+  stopifnot(length(B) == 1L, is.finite(B), B >= 0)
   Z <- moments$Z; H <- moments$H; V <- moments$V
   if (trial_only) {
     rows <- seq_len(length(Z)-1L)
     Z <- Z[rows]; H <- H[rows,,drop=FALSE]; V <- V[rows,rows,drop=FALSE]
   }
-  omega <- V
-  if (!trial_only) omega[nrow(V),ncol(V)] <- omega[nrow(V),ncol(V)] + B^2
-  wh <- solve(omega,H)
-  a <- drop(wh %*% solve(crossprod(H,wh),moments$f))
+  # Rescaling the external row is algebraically neutral and avoids overflow in B^2.
+  scale <- rep(1, length(Z))
+  if (!trial_only && B > 1) scale[length(Z)] <- 1/B
+  design <- H*scale
+  omega <- V*tcrossprod(scale)
+  if (!trial_only) omega[nrow(V),ncol(V)] <- omega[nrow(V),ncol(V)] + (B*tail(scale,1L))^2
+  wh <- solve(omega,design)
+  a <- scale * drop(wh %*% solve(crossprod(design,wh),moments$f))
   stopifnot(max(abs(drop(crossprod(H,a))-moments$f)) < 1e-7)
   estimate <- sum(a*Z)
   variance <- drop(t(a) %*% V %*% a)
   external_coefficient <- if (trial_only) 0 else tail(a,1)
-  se <- sqrt(variance)
-  bias_ratio <- B * abs(external_coefficient) / se
-  critical <- if (bias_ratio == 0) qnorm(.975) else
-    uniroot(function(c) pnorm(c - bias_ratio) - pnorm(-c - bias_ratio) - .95,
-            c(0, bias_ratio + 9), tol = 1e-12)$root
-  halfwidth <- critical * se
+  halfwidth <- gls_interval_halfwidth(sqrt(variance), B*abs(external_coefficient), alpha)
   c(estimate=estimate,se=sqrt(variance),halfwidth=halfwidth,
     external_coefficient=external_coefficient,retention=NA_real_,
     eta=moments$eta,eta_variance=moments$eta_variance)

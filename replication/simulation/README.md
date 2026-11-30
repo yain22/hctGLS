@@ -38,37 +38,25 @@ Fixed-bound GLS uses the folded-normal critical value with $B=0.5$. The REML, th
 
 The `Gao_paper_ACW` comparator implements the baseline equation (1), using the article's working variance ratio and within-source influence-function variance. The `Gao_official_acw.lasso` comparator reports the authors' direct postselection software output. The upstream implementation uses its own variance ratio, zero-bias indicators and tuning criterion. With no selected external controls the adapter returns its trial AIPW fit. All 6,000 reported fits selected some external controls. The published selective algorithm includes a matching cap that would select zero controls in this balanced trial. These two comparator labels distinguish the implementations used. See the [article](https://doi.org/10.1093/biomet/asae069) and [pinned upstream release](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c).
 
-## Optional Python calculations
+## Additional R calculations
 
-Install NumPy, SciPy and Matplotlib in the Python environment used for these commands. Python 3.11 or later is required for the exhibit script. Versions used for the archived fits are in `reference/software_versions.csv`.
+From this directory, use the archived replicate file or supply a fresh simulation output file. Exhibits use paired replicates from all six study cells. To regenerate the critical values, install the R package `jsonlite`.
 
 ```sh
-python -m pip install numpy scipy matplotlib
-
-# Main simulation plot, adjustment plot and simulation tables from the archived fits
-python python/exhibits.py reference/replicates.csv.gz results/exhibits
-
-# Or generate these exhibits from the new R run
-python python/exhibits.py results/study/replicates.csv results/study/exhibits
-
-# Population expectations, projection coefficients and transported gaps
-python python/population_truth.py results/truth
-
-# Regenerate the adaptive critical values and apply them to the saved point fits
-python python/calibration.py results/study 4
+Rscript exhibits.R reference/replicates.csv.gz results/exhibits
+Rscript population_truth.R results/truth
+Rscript calibration.R results/study 4
 Rscript finalize.R results/study
-
-# Separate 20,000-replicate Gaussian experiments, followed by Figure 2
-python python/covariance_stress.py results/gaussian
-python python/covariance_unbiased.py results/gaussian
-python python/coverage_geometry.py results/gaussian
-
-# Width and coverage for the bound-dependent clipped-gap example
-python python/clipped_gap.py
+Rscript covariance_stress.R results/gaussian
+Rscript covariance_unbiased.R results/gaussian
+Rscript coverage_geometry.R results/gaussian
+Rscript clipped_gap.R
 ```
 
-`results/gaussian/figure2.pdf` reproduces both panels of Figure 2. `coverage_geometry.pdf` is a companion display of the borrowing rules and calibrated and uncalibrated coverage.
+The two covariance experiments use the same R seed. Their finite Monte Carlo draws can differ from older releases generated with another random-number stream. The population and Gaussian calibration calculations are deterministic. The source package uses stored method-specific critical values for the archived simulation, while the calibration command can calculate new cells. The Gaussian diagnostics compare a quadrature rule against a refined rule at the least favourable grid point. The direct Gao implementation is vendored under its original licence.
 
-The R pipeline reads 1,100 stored method-specific critical values covering the paper's seeds. Python calibration regenerates values from the used grid cells, including the empirical-Bayes cutoff, quadrature and guard against between-grid gaps. The integration starts at order 16 and checks each bound at double the order. A failed check triggers recalibration of the whole rule/ratio group at successively finer orders through 128. New settings can require new cells. In that case the R driver saves its fits and cell list before requesting recalibration. Use the calibration and finalization commands above with that output directory. Slight differences at roughly the last few numerical digits can arise when a subset of replicates changes a quadrature integration endpoint. The clipped-gap calculation prints its results to standard output.
+## Four-setting comparison
 
-The `vendor/SelectiveIntegrative` directory contains the authors' R sources, package description and original licence declaration for version 0.5, with the corresponding MIT text in `vendor/LICENSE-MIT.txt`. The study sources these functions locally. The R package dependencies are resolved by the R installation.
+See [the matched GLS and adaptive-lasso comparison](paired/README.md) for the study with 200 treated patients, 80 concurrent controls and 120 external controls.
+
+The informative-sampling study can be reproduced with Rscript design_study.R. It writes population gaps, confidence interval coverage, mean width and paired uncertainty to results/informative_sampling/. Both settings use the original study seeds.

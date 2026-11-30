@@ -1,0 +1,57 @@
+script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])
+here <- dirname(normalizePath(script))
+
+source(file.path(here,"R/gaussian_calibration.R"))
+args <- commandArgs(TRUE)
+folder <- if (length(args)) args[1] else file.path("results", "gaussian")
+input <- file.path(folder, "covariance_stress.csv")
+dir.create(folder,showWarnings=FALSE,recursive=TRUE)
+d <- read.csv(input)[1,]
+r <- d$oracle_r
+critical <- d$oracle_critical_threshold_reml
+s <- .5*sqrt(1/25+1/50)
+b <- .5/s
+z <- qnorm(.975)
+t <- seq(0,b,length.out=301)
+coverage <- function(c,t) gaussian_coverage("design_REML_95",r,b,t,48)(c)
+full <- normal_mass(z,r*t)
+unguarded <- coverage(z,t)
+protected <- coverage(critical,t)
+j <- which.min(protected)
+stopifnot(abs(protected[j]-d$integral_threshold_reml)<2e-6)
+minimum <- optimize(function(t) coverage(critical,t),t[c(j-1,j+1)],tol=1e-12)
+cols <- c("#343b45","#007d7d","#9c355d","#976514")
+grDevices::cairo_pdf(file.path(folder,"coverage_geometry.pdf"),width=8.1,height=3.5)
+par(mfrow=c(1,2),mar=c(3.7,3.9,2,0.8),mgp=c(2.25,.6,0),bty="l",las=1,cex=.83)
+u <- seq(0,4.1,length.out=420)
+plot(u,u,type="l",lwd=1.5,col=cols[1],xlab="Observed discrepancy T",ylab=expression("Retained adjustment "*psi(T)),
+     xlim=c(0,4.1),ylim=c(-.06,4.1),main="A   How much is borrowed?")
+lines(u,ifelse(u<=1,u,1/u),col=cols[2],lwd=1.5)
+segments(0,0,z,z,col=cols[3],lwd=1.5)
+tail <- seq(z,4.1,length.out=200)
+lines(tail,1/tail,col=cols[3],lwd=1.5)
+points(z,z,pch=16,col=cols[3],cex=.6)
+points(z,1/z,pch=21,col=cols[3],bg="white",cex=.65)
+lines(u,pmin(u,1.345),col=cols[4],lty=2,lwd=1.5)
+legend("topleft",c("Full GLS","REML","Thresholded REML","L1, cutoff 1.345"),col=cols,lty=c(1,1,1,2),lwd=1.4,bty="n",cex=.78)
+plot(t,100*full,type="l",col=cols[1],lwd=1.5,xlab=expression("True discrepancy "*abs(delta)/s["*"]),
+     ylab="Coverage (%)",ylim=c(0,101),main="B   Which gaps are protected?")
+lines(t,100*unguarded,col=cols[3],lty=2,lwd=1.5)
+lines(t,100*protected,col=cols[2],lwd=1.5)
+abline(h=95,col="grey55",lty=3)
+points(t[j],100*protected[j],pch=16,col=cols[2],cex=.7)
+legend("bottomleft",c("Full GLS, zero-gap interval","Thresholded, uncalibrated","Thresholded, calibrated"),
+       col=cols[c(1,3,2)],lty=c(1,2,1),lwd=1.4,bty="n",cex=.78)
+invisible(dev.off())
+grDevices::cairo_pdf(file.path(folder,"figure2.pdf"),width=7.3,height=3)
+par(mfrow=c(1,2),mar=c(3.4,3.7,1.8,.8),mgp=c(2.05,.6,0),bty="l",las=1,cex=.82)
+bias <- seq(0,1,length.out=201)
+plot(bias,100*normal_mass(z,bias),type="l",lty=2,xlab=expression("Absolute standardized bias "*abs(v)),
+     ylab="Coverage (%)",ylim=c(80,100),main="(a) Fixed external weight")
+lines(bias,100*normal_mass(folded_critical(1),bias))
+abline(h=95,lty=3,col="grey45")
+plot(s*t,100*protected,type="l",xlab=expression("Absolute gap "*abs(delta)),ylab="Coverage (%)",
+     ylim=c(94,100), main="(b) Thresholded borrowing")
+abline(h=95,lty=3,col="grey45")
+points(s*minimum$minimum,100*minimum$objective,pch=16,cex=.7)
+invisible(dev.off())
