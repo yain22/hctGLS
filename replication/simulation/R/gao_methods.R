@@ -1,6 +1,15 @@
 # Gao et al. comparators. All input paths are relative to the project.
 # Official-code output is kept separate from the paper's baseline Eq. (1).
 
+gao_treatment <- function(arm) {
+  if (is.factor(arm)) arm <- as.character(arm)
+  if (!(is.numeric(arm) || is.character(arm) || is.logical(arm)) ||
+      !is.null(dim(arm)) || !all(arm %in% 0:1) || !all(0:1 %in% arm)) {
+    stop("Trial treatment must contain both 0 and 1, with no other or missing values.")
+  }
+  as.integer(arm)
+}
+
 gao_load_official <- function(directory) {
   env <- new.env(parent = globalenv())
   files <- c("cvLasso.R", "stopTests.R", "dataInput.R", "dataToy.R",
@@ -14,7 +23,7 @@ gao_load_official <- function(directory) {
 gao_official <- function(rct, external, official, basis = "X", e = 0.5) {
   # Required columns: rct has Y,A and each basis column; external has Y and basis.
   # Treatment-by-basis terms allow separate regression coefficients in both arms.
-  rct$A <- as.numeric(rct$A)
+  rct$A <- gao_treatment(rct$A)
   external$A <- 0
   formula <- as.formula(paste("Y ~ A * (", paste(basis, collapse = " + "), ")"))
   dr <- official$dataInput(rct, formula, A ~ 1)
@@ -47,7 +56,7 @@ gao_paper_acw <- function(rct, external, basis = "X", e = 0.5) {
   # the constant variance-ratio estimate in Remark 1 of the article.
   Zr <- cbind(1, as.matrix(rct[, basis, drop = FALSE]))
   Ze <- cbind(1, as.matrix(external[, basis, drop = FALSE]))
-  A <- rct$A
+  A <- gao_treatment(rct$A)
   Y <- rct$Y
   ye <- external$Y
   n <- nrow(Zr)

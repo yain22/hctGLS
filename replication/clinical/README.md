@@ -8,10 +8,10 @@ Obtain the two study archives directly from the Jaeb Center for Health Research 
 
 ## Reproduce the analysis
 
-Install R with the packages `digest` and `lpSolve`, and Python 3 with NumPy and SciPy. The verified run used R 4.5.1, digest 0.6.39, lpSolve 5.6.23, Python 3.11.9, NumPy 2.4.6 and SciPy 1.17.1. From the repository root, run the command below with the locations of the two locally obtained archives, in trial and registry order.
+Install R with the packages `digest` and `lpSolve`. From the repository root, supply the trial and registry ZIP files to the R driver.
 
 ```sh
-python replication/clinical/reproduce.py data/trial.zip data/registry.zip
+Rscript replication/clinical/reproduce.R data/trial.zip data/registry.zip
 ```
 
 The cohort readers use the designated baseline and week-26 central-laboratory measurements in the trial. For the registry they find the earliest eligible visit with baseline nonuse of continuous monitoring, then the HbA1c measurement closest to month 6 within months 5–7 inclusive. Measurements equally far from month 6 are resolved in favor of the earlier date. The [synthetic endpoint test](tests/registry-endpoint.R) exercises both boundaries, ties and assay priority. All private patient-level processing takes place locally. The runner builds a temporary cohort cache once and removes it after the R analyses.

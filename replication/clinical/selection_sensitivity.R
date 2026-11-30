@@ -13,7 +13,8 @@ if (length(args) == 1) {
 }
 
 out <- file.path(here, "results")
-randomized <- if (is.null(cohort$trial_all)) cohort$trial else cohort$trial_all
+source(file.path(here, "cohort", "randomized_trial_frame.R"))
+randomized <- randomized_trial_frame(cohort)
 eligible <- with(randomized, age >= 8 & duration >= 1 & hba1c0 < 10)
 retention <- do.call(rbind, lapply(c(1L, 0L), function(a) {
   assigned <- randomized$A == a

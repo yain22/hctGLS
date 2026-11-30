@@ -58,6 +58,8 @@ Both allowances are in outcome units. In `gls_fit()`, `B` determines the externa
 
 ## Run the example, simulations and clinical analysis
 
+The [paired GLS and adaptive-lasso comparison](replication/simulation/paired/README.md) uses shared synthetic trial records for estimation and both standard-error diagnostics. The [informative-sampling study](replication/simulation/README.md) reproduces the two designs with outcome-dependent selection.
+
 | Analysis | Entry point | Data |
 | --- | --- | --- |
 | Toy example | `Rscript inst/reproduce/toy_example.R` | Six illustrative trial observations and four external controls defined in the script. |

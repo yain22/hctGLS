@@ -13,10 +13,15 @@ if (length(args) == 1L) {
   stop("Supply a local cohort RDS, or the JDRF and T1D Exchange archives.")
 }
 out <- file.path(here, "results")
-all_trial <- if (is.null(cohort$trial_all)) cohort$trial else cohort$trial_all
+source(file.path(here, "cohort", "randomized_trial_frame.R"))
+all_trial <- randomized_trial_frame(cohort)
+release_group <- as.character(all_trial$substudy_raw)
+if (length(release_group) != nrow(all_trial) || !all(release_group %in% c("Primary", "Secondary")))
+  stop("Every randomized patient must have a Primary or Secondary release study-group label.")
 eligible <- with(all_trial, age >= 8 & duration >= 1 & hba1c0 < 10)
 retained <- all_trial$model_complete & !is.na(eligible) & eligible
 t <- all_trial[retained, ]
+if (anyNA(t$age) || any(t$age < 8)) stop("A retained patient has no eligible age for stratification.")
 features <- c("hba1c0", "age", "duration", "male", "pump")
 y <- cbind(as.matrix(t[features]), Y = t$Y)
 zbar <- c(1, colMeans(y[, features]))
@@ -34,19 +39,21 @@ cohort_retention <- function(label, groups) {
   }))
 }
 central <- ifelse(is.na(all_trial$hba1c0), "Missing", ifelse(all_trial$hba1c0 >= 7, "At least 7", "Below 7"))
-ret <- rbind(cohort_retention("Release study group", as.character(all_trial$substudy_raw)),
+ret <- rbind(cohort_retention("Release study group", release_group),
              cohort_retention("Measured central HbA1c", central))
-write.csv(ret, file.path(out, "cohort_arm_retention.csv"), row.names = FALSE)
 
 # Retain all three age groups and both measured HbA1c categories in the
 # primary proxy. The low-HbA1c protocol stratified only by unavailable site.
 proxy <- function(primary) {
-  ifelse(primary, paste("Primary", t$age_group, ifelse(t$hba1c0 <= 8, "low", "high")), "Secondary")
+  age_group <- cut(t$age, c(8, 15, 25, Inf), right = FALSE, labels = c("8-14", "15-24", "25+"))
+  ifelse(primary, paste("Primary", age_group, ifelse(t$hba1c0 <= 8, "low", "high")), "Secondary")
 }
 run <- function(label, s, standardize) {
   k <- ncol(y)
   size <- nrow(y)
+  if (length(s) != size || anyNA(s)) stop("Every retained patient needs a proxy stratum.")
   mix <- table(s) / size
+  stopifnot(abs(sum(mix) - 1) < 1e-12)
   means <- matrix(0, 2, k)
   scores <- matrix(0, size, 2*k+1L)
   for (a in c(1L, 0L)) {
@@ -80,9 +87,10 @@ run <- function(label, s, standardize) {
              thresholded = th$estimate, retained_fraction = th$psi_rule/th$T, sigma0 = q$sigma0,
              critical_r_upper = th$critical_r_upper, critical_b_upper = th$critical_b_upper)
 }
-release_proxy <- proxy(t$substudy_raw == "Primary")
+release_proxy <- proxy(release_group[retained] == "Primary")
 results <- rbind(run("Pooled primary analysis", rep("All", nrow(t)), FALSE),
                  run("Release-label covariance only", release_proxy, FALSE),
                  run("Release-label standardized", release_proxy, TRUE),
                  run("Central-HbA1c standardized", proxy(t$hba1c0 >= 7), TRUE))
+write.csv(ret, file.path(out, "cohort_arm_retention.csv"), row.names = FALSE)
 write.csv(results, file.path(out, "stratified_gls.csv"), row.names = FALSE)

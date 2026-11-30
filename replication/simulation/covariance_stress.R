@@ -1,0 +1,5 @@
+script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])
+here <- dirname(normalizePath(script))
+source(file.path(here,"R/gaussian_calibration.R"))
+source(file.path(here,"R/covariance_experiment.R"))
+run_covariance_experiment(here, commandArgs(TRUE), unbiased = FALSE)
