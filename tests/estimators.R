@@ -34,6 +34,37 @@ d <- c(.5*E$gamma[2], 0, .5*E$gamma[2], 0)
 near(joint$V[1:4, 5]-stack$V[1:4, 5], cross)
 near(joint$V[5,5]-stack$V[5,5], 2*sum(d*cross))
 
+# Hand-built summaries can have a different term order even when dimensions agree.
+basis <- cbind(age=xt, score=xt^2)
+co <- c("(Intercept)"=.6, age=-.3, score=.4)
+vc <- diag(c(.20,.14,.05))
+dimnames(vc) <- list(names(co),names(co))
+release <- list(gamma=co,Vgamma=vc)
+using <- function(rel=release, h=basis, ...) trial_moments(yt,a,h,rel,...)
+original <- using()
+reorder <- c(1L,3L,2L)
+reordered <- list(gamma=co[reorder],Vgamma=vc[reorder,reorder])
+fails(using(reordered))
+fails(using(c(reordered,list(basis=colnames(basis)))))
+fails(using(list(gamma=co,Vgamma=vc[reorder,reorder])))
+fails(using(list(gamma=co,Vgamma=vc[reorder,reorder]), unname(basis)))
+fails(using(list(gamma=co,Vgamma=matrix(vc,3,dimnames=list(NULL,names(co)[reorder])))))
+fails(using(list(gamma=setNames(co,c("intercept","age","age")),Vgamma=vc)))
+fails(using(list(gamma=setNames(co,c("intercept",NA,"score")),Vgamma=vc)))
+fails(using(list(gamma=setNames(co,c("intercept","age","")),Vgamma=vc)))
+aligned <- using(reordered,basis[,2:1])
+near(tail(aligned$Z,1),tail(original$Z,1))
+near(gls_fit(aligned,method="fixed",B=.3)$estimate,
+     gls_fit(original,method="fixed",B=.3)$estimate)
+near(using(list(gamma=setNames(co,c("", "age","score")),Vgamma=vc))$V,original$V)
+near(using(list(gamma=unname(co),Vgamma=unname(vc)))$V,original$V)
+tw <- original$V[1:6,1:6]
+cc <- matrix(0,6,3,dimnames=list(rownames(tw), names(co)))
+near(using(trial_cov=tw,cross_cov=cc)$V,original$V)
+fails(using(trial_cov=tw[6:1,6:1]))
+fails(using(cross_cov=cc[6:1,]))
+fails(using(cross_cov=cc[,reorder]))
+
 # A generic, non-diagonal joint covariance has the same rank-one update.
 w <- function(H, V, f) {
     s <- solve(V, H)

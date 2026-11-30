@@ -56,14 +56,31 @@ moment_stack <- function(trial, external, degree=1L, design=TRUE) {
 # The sources are independent. A matrix with zero columns gives an intercept-only fit.
 moment_stack_from_summary <- function(Y, A, h, gamma, Vgamma) {
   h <- as.matrix(h)
+  if (is.matrix(gamma) && any(dim(gamma) == 1L)) gamma <- drop(gamma)
   Vgamma <- as.matrix(Vgamma)
   p <- ncol(h)
   n <- nrow(h)
   stopifnot(is.numeric(h), all(is.finite(h)), is.numeric(Y), length(Y) == n,
             all(is.finite(Y)), length(A) == n, all(A %in% c(0, 1)),
-            is.numeric(gamma), length(gamma) == p+1L, all(is.finite(gamma)),
+            is.numeric(gamma), is.null(dim(gamma)), length(gamma) == p+1L, all(is.finite(gamma)),
             is.numeric(Vgamma), identical(dim(Vgamma), c(p+1L,p+1L)),
             all(is.finite(Vgamma)), isSymmetric(unname(Vgamma), tol=1e-8))
+  # A release may be positional. Verify all available term labels before multiplying.
+  basis <- colnames(h)
+  if (!is.null(basis) && (anyNA(basis) || any(!nzchar(basis)) || anyDuplicated(basis)))
+    stop("Trial basis names must be complete and distinct, or omitted.")
+  expected <- if (!is.null(basis) || !p) c("(Intercept)", basis)
+  for (labels in list(names(gamma), rownames(Vgamma), colnames(Vgamma))) {
+    if (is.null(labels) || (!anyNA(labels) && all(labels == ""))) next
+    if (tolower(labels[1L]) %in%
+        c("", "1", "(intercept)", "intercept", "const", "constant", "alpha", "beta0"))
+      labels[1L] <- "(Intercept)"
+    if (anyNA(labels) || any(!nzchar(labels)) || anyDuplicated(labels) ||
+        labels[1L] != "(Intercept)" ||
+        (!is.null(expected) && !identical(unname(labels), unname(expected))))
+      stop("External coefficient and covariance labels must match the trial basis in order, with the intercept first.")
+    expected <- unname(labels)
+  }
   t <- A == 1L
   c <- !t
   nt <- sum(t); nc <- sum(c)
