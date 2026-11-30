@@ -4,13 +4,15 @@ here <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs()
 fits <- file.path(here, "R")
 source(file.path(fits, "gls_methods.R"))
 source(file.path(fits, "gaussian_calibration.R"))
+source(file.path(fits, "aipwr_methods.R"))
+source(file.path(fits, "gao_methods.R"))
 out <- file.path(here, "results", "informative_sampling")
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 RNGkind("Mersenne-Twister", "Inversion", "Rejection")
 
 settings <- c("S1_external_selection", "S4_shared_selection")
 design <- c("External selection", "Shared selection")
-methods <- c("Unweighted, full", "Design-weighted, full", "Design-weighted, bounded")
+methods <- c("Unweighted, full", "Design-weighted, full", "Design-weighted, bounded", "Hybrid AIPW", "Gao ACW")
 # Seed offsets match the archived external and shared selection experiments.
 seed <- c(20461119L, 20761119L)
 pop <- vector("list", 2)
@@ -51,12 +53,14 @@ for (k in seq_along(settings)) {
     raw <- moment_stack(trial, external, degree = 1L, design = FALSE)
     weighted <- moment_stack(trial, external, degree = 1L, design = TRUE)
     fit <- rbind(gls_estimate(raw), gls_estimate(weighted), gls_estimate(weighted, B = .5))
-    estimate[j, ] <- fit[, "estimate"]
-    half[j, ] <- fit[, "halfwidth"]
+    aipw <- fit_aipwr(trial, external)
+    acw <- gao_paper_acw(trial, external)
+    estimate[j, ] <- c(fit[, "estimate"], aipw[["estimate"]], acw$estimate)
+    half[j, ] <- c(fit[, "halfwidth"], aipw[["halfwidth"]], qnorm(.975)*acw$se)
   }
   covers <- abs(estimate) <= half
   performance[[k]] <- data.frame(setting = design[k], method = methods,
-    discrepancy = c(raw_gap, weighted_gap, weighted_gap), bias = colMeans(estimate),
+    discrepancy = c(raw_gap, weighted_gap, weighted_gap, NA_real_, NA_real_), bias = colMeans(estimate),
     rmse = sqrt(colMeans(estimate^2)), coverage = 100*colMeans(covers),
     mean_width = 2*colMeans(half))
   change <- 100*(as.integer(covers[, 2]) - as.integer(covers[, 1]))
@@ -64,11 +68,6 @@ for (k in seq_along(settings)) {
                                paired_mcse = sd(change)/sqrt(length(change)))
 }
 results <- do.call(rbind, performance)
-rows <- sprintf("%s & %s & %.3f & %.3f & %.3f & %.1f & %.3f \\\\",
-                c(design[1], "", "", design[2], "", ""),
-                results$method, round(results$discrepancy,3)+0, results$bias,
-                results$rmse, results$coverage, results$mean_width)
 write.csv(do.call(rbind, pop), file.path(out, "population.csv"), row.names = FALSE)
 write.csv(results, file.path(out, "performance.csv"), row.names = FALSE)
 write.csv(do.call(rbind, contrasts), file.path(out, "paired_coverage.csv"), row.names = FALSE)
-writeLines(rows, file.path(out, "design_results.tex"))
