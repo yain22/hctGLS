@@ -31,6 +31,12 @@ stopifnot(is_error(release(ext$gamma[swapped],ext$Vgamma[swapped,swapped])),
 permuted <- release(ext$gamma[swapped],ext$Vgamma[swapped,swapped],h[,2:1])
 stopifnot(abs(permuted$eta-m$eta) < 1e-12,
           abs(gls_estimate(permuted)[1]-gls_estimate(m)[1]) < 1e-12)
+if (requireNamespace("gmp",quietly=TRUE)) {
+  large_cov <- 2^46 * matrix(c(9,-3,-3,1+2^-52),2)
+  small_variance <- moment_stack_from_summary(c(0,1,1,-1), c(1,1,0,0),
+                                              cbind(x=c(2,4,2,4)),c(0,0),large_cov)
+  stopifnot(small_variance$ve == 9/64)
+}
 fit <- gls_estimate(m, B=.1)
 se <- unname(fit["se"])
 c <- unname(fit["halfwidth"]) / se

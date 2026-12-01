@@ -10,6 +10,8 @@ From this directory, install the four R dependencies once.
 install.packages(c("glmnet", "MASS", "nleqslv", "caret"))
 ```
 
+The standalone summary helper also uses the R package `gmp` for a supplied covariance whose large terms nearly cancel in the trial prediction. The packaged estimator installs this dependency automatically.
+
 ```sh
 # Quick check with two datasets per setting
 Rscript run_simulation.R 2 1 results/smoke

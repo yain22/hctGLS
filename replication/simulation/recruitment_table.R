@@ -2,6 +2,8 @@
 here <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(), value=TRUE)[1])))
 args <- commandArgs(trailingOnly=TRUE)
 input <- if (length(args)) args[1L] else file.path(here, "reference", "replicates.csv.gz")
+if (length(args)) message("Tabulating supplied simulation file: ", basename(input)) else
+  message("Tabulating archived replicates. To tabulate a refit, supply its CSV or CSV.gz file as the first argument.")
 out <- file.path(here, "results", "informative_sampling")
 tex <- file.path(out, "design_results.tex")
 dir.create(out, recursive=TRUE, showWarnings=FALSE)
