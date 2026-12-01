@@ -30,6 +30,8 @@ Installation includes the `gmp` dependency. The solver uses rational arithmetic 
 
 The [implementation guide](docs/implementation.md) follows the same quantities from the control regression to the treatment contrast.
 
+If outcomes or covariates share a large offset relative to the differences of interest, subtract a common reference value from the original observations before fitting the external regression or forming trial summaries. Use the same reference and units in both sources. The external coefficients and their covariance must correspond to that centred regression. Once rounding has erased a difference from a supplied summary, subsequent centring cannot recover it.
+
 ## Toy analysis
 
 The concurrent controls have mean 3 and the treated participants have mean 6. External controls with outcomes 1 and 2 were half as likely to be sampled as those with outcomes 3 and 5. Inverse inclusion weighting gives an external mean of 2.33. The amount by which this estimate moves the trial contrast depends on its precision and on the allowance for disagreement.
@@ -74,7 +76,7 @@ Li, X., Miao, W., Lu, F. and Zhou, X.-H. (2023). Improving efficiency of inferen
 
 Gao, C., Yang, S., Shan, M., Ye, W., Lipkovich, I. and Faries, D. (2025). Improving randomized controlled trial analysis via data-adaptive borrowing. *Biometrika*. [DOI](https://doi.org/10.1093/biomet/asae069)
 
-Armstrong, T. B. and Kolesár, M. (2020). Simple and honest confidence intervals in nonparametric regression. *Quantitative Economics*. [DOI](https://doi.org/10.3982/QE1199)
+Armstrong, T. B. and KolesC!r, M. (2020). Simple and honest confidence intervals in nonparametric regression. *Quantitative Economics*. [DOI](https://doi.org/10.3982/QE1199)
 
 ## License
 
