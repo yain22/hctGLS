@@ -20,6 +20,22 @@ h <- cbind(X=tr$X, X2=tr$X2)
 ext <- regression_summary(sample$external, degree=2L, design=TRUE)
 from_summary <- moment_stack_from_summary(tr$Y,tr$A,h,ext$gamma,ext$Vgamma)
 stopifnot(isTRUE(all.equal(from_summary,m,tolerance=1e-14)))
+stopifnot(!anyDuplicated(names(m$Z)),identical(names(m$Z),rownames(m$H)),
+          identical(rownames(m$V),names(m$Z)),identical(colnames(m$V),names(m$Z)),
+          identical(m$b,c(rep(0,nrow(m$H)-1L),1)))
+if (requireNamespace("hctGLS",quietly=TRUE)) {
+  direct <- hctGLS::gls_fit(m,method="fixed",B=.1)
+  stand <- gls_estimate(m,B=.1)
+  stopifnot(all.equal(unname(stand[c("estimate","se")]),c(direct$estimate,direct$se),tolerance=1e-10))
+}
+K <- 2^54
+three <- list(Z=rep(K,3),H=rbind(c(1,0),c(0,1),c(0,1)),V=diag(c(.08,.08,.16)),f=c(1,-1))
+for (B in c(0,.4,2)) {
+  full <- gls_estimate(three,B=B)
+  w <- .08/(.24+B^2)
+  expected_se <- sqrt(.08+(1-w)^2*.08+w^2*.16)
+  stopifnot(full["estimate"] == 0,abs(full["se"]-expected_se) < 1e-14)
+}
 release <- function(gamma,V,htrial=h) moment_stack_from_summary(tr$Y,tr$A,htrial,gamma,V)
 swapped <- c(1L,3L,2L)
 is_error <- function(expr) inherits(try(expr,silent=TRUE),"try-error")
@@ -47,6 +63,16 @@ if (requireNamespace("gmp",quietly=TRUE)) {
   recovered <- gls_estimate(summary8)
   stopifnot(summary8$V[5,5] == 2, abs(recovered["estimate"]-7/3)<1e-12,
             abs(recovered["se"]-sqrt(5/3))<1e-12)
+  xx <- c(0,0,4,4,0,4,4,4)
+  base <- moment_stack_from_summary(y8,arm8,cbind(x=xx),c(0,1),diag(c(0,1)))
+  shifted <- moment_stack_from_summary(y8,arm8,cbind(x=K+xx),c(-K,1),matrix(c(K^2,-K,-K,1),2))
+  stopifnot(shifted$V[1,1]==1,abs(shifted$eta-mean(xx))<1e-14,
+            max(abs(shifted$V-base$V))<1e-14)
+  for (B in c(0,.3,2)) {
+    ref <- gls_estimate(base,B=B)
+    high <- gls_estimate(shifted,B=B)
+    stopifnot(max(abs(ref[c("estimate","se")]-high[c("estimate","se")]))<1e-12)
+  }
 }
 fit <- gls_estimate(m, B=.1)
 se <- unname(fit["se"])

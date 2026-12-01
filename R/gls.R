@@ -234,6 +234,8 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
     }
     if (!is.numeric(z) || !is.null(dim(z)) || !length(z) || any(!is.finite(z)))
         stop("z must be a nonempty finite moment vector")
+    precise_z <- attr(z,"mean_precision",exact=TRUE)
+    if (!is.null(precise_z) && !identical(as.numeric(z),precise_z$snapshot)) precise_z <- NULL
     if (is.null(b)) b <- c(rep(0, length(z)-1L), 1)
     if (is.null(H) || is.null(V) || is.null(f)) stop("H, V and f are required")
     H <- as.matrix(H)
@@ -262,7 +264,10 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
         if (method == "trial" && length(used) == 1L) {
             keep <- seq_along(z) != used
             if (!any(keep)) stop("the trial contrast is not estimable")
-            marginal <- gls_fit(z[keep], H[keep, , drop=FALSE], V[keep, keep, drop=FALSE],
+            zk <- z[keep]
+            if (!is.null(precise_z))
+                attr(zk,"mean_precision") <- list(exact=precise_z$exact[keep],snapshot=as.numeric(zk))
+            marginal <- gls_fit(zk, H[keep, , drop=FALSE], V[keep, keep, drop=FALSE],
                                 f, rep(0, sum(keep)), method="trial")
             weights <- numeric(length(z))
             weights[keep] <- marginal$weights
@@ -275,10 +280,11 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
         stop("V must be positive definite for this fit")
     }
     bound <- if (method == "fixed") B else 0
-    fit <- if (!is.null(U)) numeric_geometry(z, H, V, U, f, b, bound) else NULL
+    fit <- if (!is.null(U) && is.null(precise_z)) numeric_geometry(z, H, V, U, f, b, bound) else NULL
     if (is.null(fit)) {
         exact_V <- if (is.null(preserved)) V else preserved$exact
-        fit <- exact_geometry(z, H, exact_V, f, b, bound, method == "trial")
+        exact_z <- if (is.null(precise_z)) z else precise_z$exact
+        fit <- exact_geometry(exact_z, H, exact_V, f, b, bound, method == "trial")
     }
     full <- fit$full
     trial <- fit$trial

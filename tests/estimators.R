@@ -132,6 +132,27 @@ fails(gls_fit(z_named,design_named,cov_named,f_named,b_named[flip]))
 near(gls_fit(z_named[flip],design_named[flip,],cov_named[flip,flip],f_named,
              b_named[flip])$estimate,fit_named$estimate)
 
+# An arm mean can fall between adjacent represented values at a large origin.
+# Its within-arm variance and the trial-standardized prediction remain estimable.
+K <- 2^54
+arm8 <- rep(c(1,0),each=4)
+base8 <- c(0,0,4,4,0,4,4,4)
+out8 <- rep(c(-2,2,-2,2),2)+1+2*arm8
+base_fit <- trial_moments(out8,arm8,base8,list(gamma=c(0,1),Vgamma=diag(c(0,1))))
+shift_fit <- trial_moments(out8,arm8,K+base8,
+                           list(gamma=c(-K,1),Vgamma=matrix(c(K^2,-K,-K,1),2)))
+near(shift_fit$V,base_fit$V)
+stopifnot(shift_fit$V[1,1] == 1, shift_fit$Z["external"] == mean(base8))
+for (B in c(0,.5,5)) {
+    ref <- gls_fit(base_fit,method="fixed",B=B)
+    val <- gls_fit(shift_fit,method="fixed",B=B)
+    near(c(val$estimate,val$se),c(ref$estimate,ref$se))
+}
+raw_y <- c(0,0,4,4,4,4,8,8)
+ordinary <- gls_fit(trial_moments(raw_y,arm8),method="trial")
+translated_y <- gls_fit(trial_moments(K+raw_y,arm8),method="trial")
+near(c(translated_y$estimate,translated_y$se),c(ordinary$estimate,ordinary$se))
+
 # A generic, non-diagonal joint covariance has the same rank-one update.
 w <- function(H, V, f) {
     s <- solve(V, H)

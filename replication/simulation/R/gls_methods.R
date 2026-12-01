@@ -50,6 +50,25 @@ moment_stack <- function(trial, external, degree=1L, design=TRUE) {
   moment_stack_from_summary(trial$Y, trial$A, h, summary$gamma, summary$Vgamma)
 }
 
+# When a column varies little around a large location, form differences to an
+# observed reference first. Keep any part of the empirical mean lost on rounding.
+sample_location <- function(x) {
+  location <- colMeans(x)
+  centred <- sweep(x, 2L, location)
+  correction <- numeric(ncol(x))
+  if (ncol(x)) {
+    width <- apply(abs(centred), 2L, max)
+    for (j in which(width > 0 & width < sqrt(.Machine$double.eps)*abs(location))) {
+      origin <- x[1L,j]
+      delta <- x[,j]-origin
+      average <- mean(delta)
+      centred[,j] <- delta-average
+      correction[j] <- (origin-location[j])+average
+    }
+  }
+  list(mean=location, centred=centred, correction=correction)
+}
+
 # The external study supplies its fitted intercept and slopes and their sampling
 # covariance, in that order. Each column of h is the same baseline term, on the
 # same scale and in the same order, as the corresponding external slope.
@@ -85,47 +104,63 @@ moment_stack_from_summary <- function(Y, A, h, gamma, Vgamma) {
   c <- !t
   nt <- sum(t); nc <- sum(c)
   stopifnot(nt > 0L, nc > 0L)
-  ht <- colMeans(h[t,,drop=FALSE]); hc <- colMeans(h[c,,drop=FALSE])
-  tr <- colMeans(h)
+  cols <- seq_len(p)
+  trial <- cbind(h,Y=Y)
+  arm_t <- sample_location(trial[t,,drop=FALSE])
+  arm_c <- sample_location(trial[c,,drop=FALSE])
+  pooled <- sample_location(h)
+  tr <- pooled$mean
   beta <- gamma[-1]
   ze <- c(1,tr)
   eta <- sum(ze*gamma)
   scale_eta <- sum(abs(ze*gamma))
-  if (!is.finite(scale_eta) || (scale_eta > 0 && abs(eta) <= sqrt(.Machine$double.eps)*scale_eta)) {
+  low <- c(arm_t$correction,arm_c$correction)
+  refined <- any(c(low,pooled$correction) != 0)
+  if (refined || !is.finite(scale_eta) || (scale_eta > 0 && abs(eta) <= sqrt(.Machine$double.eps)*scale_eta)) {
     if (!requireNamespace("gmp", quietly=TRUE))
       stop("Install the R package gmp to evaluate this nearly cancelling prediction.")
-    eta <- as.numeric(gmp::crossprod(gmp::as.bigq(as.matrix(ze)), gmp::as.bigq(as.matrix(gamma))))
+    zq <- gmp::as.bigq(as.matrix(ze))+gmp::as.bigq(as.matrix(c(0,pooled$correction)))
+    exact_eta <- gmp::crossprod(zq,gmp::as.bigq(as.matrix(gamma)))[1L]
+    eta <- as.numeric(exact_eta)
   }
   ve <- drop(t(ze) %*% Vgamma %*% ze)
   magnitude <- sum(abs(ze) * drop(abs(Vgamma) %*% abs(ze)))
-  if (!is.finite(ve) || !is.finite(magnitude) ||
+  if (refined || !is.finite(ve) || !is.finite(magnitude) ||
       (magnitude > 0 && abs(ve) <= sqrt(.Machine$double.eps)*magnitude)) {
     if (!requireNamespace("gmp", quietly=TRUE))
       stop("Install the R package gmp to evaluate this nearly cancelling covariance.")
-    zq <- gmp::as.bigq(as.matrix(ze))
+    zq <- gmp::as.bigq(as.matrix(ze))+gmp::as.bigq(as.matrix(c(0,pooled$correction)))
     ve <- as.numeric(gmp::crossprod(zq, gmp::`%*%`(gmp::as.bigq(Vgamma), zq)))
   }
   if (!is.finite(ve) || ve < 0) stop("Invalid variance of the external prediction.")
-  Z <- c(ht, mean(Y[t]), hc, mean(Y[c]), eta)
+  W <- c(arm_t$mean,arm_c$mean)
+  Z <- c(W,eta)
+  terms <- if (is.null(basis) && p) paste0("h",cols) else basis
+  arm_labels <- c(terms,"Y")
+  names(Z) <- make.unique(c(paste0("T.",arm_labels),paste0("C.",arm_labels),"external"))
+  if (refined)
+    attr(Z,"mean_precision") <- list(exact=c(gmp::as.bigq(W)+gmp::as.bigq(low),exact_eta),snapshot=as.numeric(Z))
   H <- matrix(0, 2*p+3, p+2)
   H[seq_len(p),seq_len(p)] <- diag(p)
   H[p+1,p+1] <- 1
   H[p+1+seq_len(p),seq_len(p)] <- diag(p)
   H[2*p+2,p+2] <- 1
   H[2*p+3,p+2] <- 1
+  dimnames(H) <- list(names(Z),make.unique(c(terms,"mu1","mu0")))
   pt <- matrix(0,nt,2*p+3); pc <- matrix(0,nc,2*p+3)
   if (p) {
-    centered_t <- sweep(h[t,,drop=FALSE],2,ht)
-    centered_c <- sweep(h[c,,drop=FALSE],2,hc)
+    centered_t <- arm_t$centred[,cols,drop=FALSE]
+    centered_c <- arm_c$centred[,cols,drop=FALSE]
     pt[,seq_len(p)] <- centered_t
     pc[,p+1+seq_len(p)] <- centered_c
     pt[,2*p+3] <- (nt/n)*drop(centered_t %*% beta)
     pc[,2*p+3] <- (nc/n)*drop(centered_c %*% beta)
   }
-  pt[,p+1] <- Y[t]-mean(Y[t])
-  pc[,2*p+2] <- Y[c]-mean(Y[c])
+  pt[,p+1] <- arm_t$centred[,p+1L]
+  pc[,2*p+2] <- arm_c$centred[,p+1L]
   V <- crossprod(pt)/nt^2 + crossprod(pc)/nc^2
   V[2*p+3,2*p+3] <- V[2*p+3,2*p+3] + ve
+  dimnames(V) <- list(names(Z),names(Z))
   last <- nrow(V)
   if (ve > 0 && ve <= sqrt(.Machine$double.eps)*V[last,last]) {
     # Preserve independent external noise before adding it to the trial contribution.
@@ -133,7 +168,7 @@ moment_stack_from_summary <- function(Y, A, h, gamma, Vgamma) {
       stop("Install the R package gmp to retain this small external variance.")
     rows <- seq_len(last-1L)
     d <- gmp::as.bigq(as.matrix(c((nt/n)*beta,0,(nc/n)*beta,0)))
-    zq <- gmp::as.bigq(as.matrix(ze))
+    zq <- gmp::as.bigq(as.matrix(ze))+gmp::as.bigq(as.matrix(c(0,pooled$correction)))
     exact <- gmp::as.bigq(V)
     ad <- gmp::`%*%`(exact[rows,rows,drop=FALSE],d)
     exact[rows,last] <- exact[last,rows] <- ad
@@ -142,7 +177,9 @@ moment_stack_from_summary <- function(Y, A, h, gamma, Vgamma) {
     attr(V,"transport_precision") <- list(exact=exact,snapshot=as.numeric(V))
   }
   f <- c(rep(0,p),1,-1)
-  list(Z=Z,H=H,V=V,f=f,eta=eta,eta_variance=V[2*p+3,2*p+3],ve=ve)
+  b <- rep(0,length(Z))
+  b[length(Z)] <- 1
+  list(Z=Z,H=H,V=V,f=f,b=b,eta=eta,eta_variance=V[2*p+3,2*p+3],ve=ve)
 }
 
 gls_interval_halfwidth <- function(se, max_bias, alpha = .05) {
@@ -167,23 +204,18 @@ gls_interval_halfwidth <- function(se, max_bias, alpha = .05) {
 gls_estimate <- function(moments, B=0, trial_only=FALSE, alpha=.05) {
   stopifnot(length(B) == 1L, is.finite(B), B >= 0)
   Z <- moments$Z; H <- moments$H; V <- moments$V
+  precise_z <- attr(Z,"mean_precision",exact=TRUE)
+  if (!is.null(precise_z) && !identical(as.numeric(Z),precise_z$snapshot)) precise_z <- NULL
   if (trial_only) {
     rows <- seq_len(length(Z)-1L)
     Z <- Z[rows]; H <- H[rows,,drop=FALSE]; V <- V[rows,rows,drop=FALSE]
+    if (!is.null(precise_z)) precise_z$exact <- precise_z$exact[rows]
   }
   # Rescaling the external row is algebraically neutral and avoids overflow in B^2.
   precise <- attr(V,"transport_precision",exact=TRUE)
-  if (!trial_only && !is.null(precise) && identical(as.numeric(V),precise$snapshot)) {
-    omega <- precise$exact
-    last <- nrow(V)
-    omega[last,last] <- omega[last,last] + gmp::as.bigq(B)^2
-    hq <- gmp::as.bigq(H)
-    wh <- gmp::solve.bigq(omega,hq)
-    aq <- gmp::`%*%`(wh,gmp::solve.bigq(gmp::crossprod(hq,wh),gmp::as.bigq(as.matrix(moments$f))))
-    a <- as.numeric(aq)
-    estimate <- as.numeric(gmp::crossprod(aq,gmp::as.bigq(as.matrix(Z))))
-    variance <- as.numeric(gmp::crossprod(aq,gmp::`%*%`(precise$exact,aq)))
-  } else {
+  if (!is.null(precise) && !identical(as.numeric(V),precise$snapshot)) precise <- NULL
+  use_exact <- !is.null(precise_z) || !is.null(precise)
+  if (!use_exact) {
     scale <- rep(1, length(Z))
     if (!trial_only && B > 1) scale[length(Z)] <- 1/B
     design <- H*scale
@@ -192,8 +224,40 @@ gls_estimate <- function(moments, B=0, trial_only=FALSE, alpha=.05) {
     wh <- solve(omega,design)
     a <- scale * drop(wh %*% solve(crossprod(design,wh),moments$f))
     estimate <- sum(a*Z)
+    magnitude <- sum(abs(a*Z))
+    if (!is.finite(magnitude) || (magnitude > 0 && abs(estimate) <= sqrt(.Machine$double.eps)*magnitude)) {
+      # Adding a common location to both outcome means leaves the contrast
+      # unchanged. Remove it before combining the estimated weights.
+      location <- as.numeric(seq_len(ncol(H)) > ncol(H)-2L)
+      active <- drop(H %*% location)
+      if (sum(location*moments$f) == 0 && all(active %in% 0:1) && any(active == 1)) {
+        shifted <- Z
+        outcome <- which(active == 1)
+        shifted[outcome] <- Z[outcome]-Z[outcome[1L]]
+        estimate <- sum(a*shifted)
+        magnitude <- sum(abs(a*shifted))
+      }
+      use_exact <- !is.finite(magnitude) ||
+        (magnitude > 0 && abs(estimate) <= sqrt(.Machine$double.eps)*magnitude)
+    }
     variance <- drop(t(a) %*% V %*% a)
   }
+  if (use_exact) {
+    if (!requireNamespace("gmp",quietly=TRUE))
+      stop("Install the R package gmp for this nearly cancelling GLS contrast.")
+    vq <- if (is.null(precise)) gmp::as.bigq(V) else precise$exact
+    zq <- if (is.null(precise_z)) gmp::as.bigq(as.matrix(Z)) else gmp::as.bigq(as.matrix(precise_z$exact))
+    omega <- vq
+    last <- nrow(V)
+    if (!trial_only) omega[last,last] <- omega[last,last] + gmp::as.bigq(B)^2
+    hq <- gmp::as.bigq(H)
+    wh <- gmp::solve.bigq(omega,hq)
+    aq <- gmp::`%*%`(wh,gmp::solve.bigq(gmp::crossprod(hq,wh),gmp::as.bigq(as.matrix(moments$f))))
+    a <- as.numeric(aq)
+    estimate <- as.numeric(gmp::crossprod(aq,zq))
+    variance <- as.numeric(gmp::crossprod(aq,gmp::`%*%`(vq,aq)))
+  }
+  a <- unname(a)
   stopifnot(max(abs(drop(crossprod(H,a))-moments$f)) < 1e-7)
   external_coefficient <- if (trial_only) 0 else tail(a,1)
   halfwidth <- gls_interval_halfwidth(sqrt(variance), B*abs(external_coefficient), alpha)

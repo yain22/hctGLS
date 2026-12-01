@@ -38,7 +38,7 @@ stable_dot <- function(x, y) {
 }
 
 # Propagate a linearized scalar through the joint trial/coefficient covariance.
-transport_covariance <- function(joint, gradient, trial_size) {
+transport_covariance <- function(joint, gradient, trial_size, correction) {
     trial_rows <- seq_len(trial_size)
     image <- drop(joint %*% gradient)
     cross <- image[trial_rows]
@@ -46,11 +46,11 @@ transport_covariance <- function(joint, gradient, trial_size) {
     absolute <- drop(abs(joint) %*% abs(gradient))
     terms <- c(absolute[trial_rows], sum(abs(gradient) * absolute))
     values <- c(cross, variance)
-    if (any(!is.finite(terms)) || any(!is.finite(values)) ||
+    if (any(correction != 0) || any(!is.finite(terms)) || any(!is.finite(values)) ||
         any(terms > 0 & abs(values) <= sqrt(.Machine$double.eps) * terms)) {
         # Exact products of the input doubles retain small residual covariances,
         # including those formed by cancellation between the two source blocks.
-        g <- gmp::as.bigq(as.matrix(gradient))
+        g <- gmp::as.bigq(as.matrix(gradient)) + gmp::as.bigq(as.matrix(correction))
         image <- gmp::`%*%`(gmp::as.bigq(joint), g)
         cross <- as.numeric(image[trial_rows, , drop=FALSE])
         variance <- as.numeric(gmp::crossprod(g, image))
@@ -58,6 +58,25 @@ transport_covariance <- function(joint, gradient, trial_size) {
     if (!is.finite(variance) || any(!is.finite(cross)) || variance < 0)
         stop("the joint covariance gives an invalid transported covariance")
     list(cross=cross, variance=variance)
+}
+
+# When a column varies little around a large location, form differences to an
+# observed reference first. Keep any part of the empirical mean lost on rounding.
+sample_location <- function(x) {
+  location <- colMeans(x)
+  centred <- sweep(x, 2L, location)
+  correction <- numeric(ncol(x))
+  if (ncol(x)) {
+    width <- apply(abs(centred), 2L, max)
+    for (j in which(width > 0 & width < sqrt(.Machine$double.eps)*abs(location))) {
+      origin <- x[1L,j]
+      delta <- x[,j]-origin
+      average <- mean(delta)
+      centred[,j] <- delta-average
+      correction[j] <- (origin-location[j])+average
+    }
+  }
+  list(mean=location, centred=centred, correction=correction)
 }
 
 numeric_outcomes <- function(y) {
@@ -140,20 +159,23 @@ trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov
     control <- trial[a == 0, , drop=FALSE]
     nT <- nrow(treated)
     nC <- nrow(control)
-    W <- c(colMeans(treated), colMeans(control))
+    stats_T <- sample_location(treated)
+    stats_C <- sample_location(control)
+    W <- c(stats_T$mean, stats_C$mean)
+    correction_W <- c(stats_T$correction,stats_C$correction)
     names(W) <- make.unique(c(paste0("T.", colnames(trial)), paste0("C.", colnames(trial))))
     indices <- seq_len(p + 1L)
     size <- length(W)
     if (is.null(trial_cov)) {
         if (min(nT, nC) < 2) stop("need at least two records per arm or a supplied trial_cov")
-        arm_cov <- function(rows) {
-            n <- as.double(nrow(rows))
-            crossprod(sweep(rows, 2, colMeans(rows))) /
+        arm_cov <- function(centred) {
+            n <- as.double(nrow(centred))
+            crossprod(centred) /
                 (n * (n - as.integer(arm_divisor == "unbiased")))
         }
         trial_cov <- matrix(0, size, size)
-        trial_cov[indices, indices] <- arm_cov(treated)
-        trial_cov[indices + p + 1L, indices + p + 1L] <- arm_cov(control)
+        trial_cov[indices, indices] <- arm_cov(stats_T$centred)
+        trial_cov[indices + p + 1L, indices + p + 1L] <- arm_cov(stats_C$centred)
     } else {
         trial_cov <- covariance_matrix(trial_cov, size, "trial_cov")
         coordinate_names(rownames(trial_cov), names(W), "trial_cov row")
@@ -171,6 +193,9 @@ trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov
     if (is.null(external)) {
         if (!is.null(cross_cov)) stop("cross_cov requires an external summary")
         dimnames(trial_cov) <- list(names(W), names(W))
+        if (any(correction_W != 0))
+            attr(W,"mean_precision") <- list(exact=gmp::as.bigq(W)+gmp::as.bigq(correction_W),
+                                             snapshot=as.numeric(W))
         return(list(Z=W, H=H, V=trial_cov, f=c(rep(0, p), 1, -1), b=rep(0, size)))
     }
     if (!is.list(external)) stop("external must contain gamma and Vgamma")
@@ -199,17 +224,26 @@ trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov
     if (any(cross_cov != 0)) covariance_matrix(joint, nrow(joint), "joint covariance of W and gamma")
 
     r <- nT / (nT + nC)
-    zbar <- c(1, if (p) colMeans(h) else numeric())
+    pooled <- sample_location(h)
+    zbar <- c(1, pooled$mean)
+    correction_z <- c(0,pooled$correction)
     d <- c(r * gamma[-1L], 0, (1 - r) * gamma[-1L], 0)
-    transported <- transport_covariance(joint, c(d,zbar), size)
+    gradient_correction <- c(numeric(size),correction_z)
+    transported <- transport_covariance(joint, c(d,zbar), size, gradient_correction)
     V <- rbind(cbind(trial_cov, transported$cross), c(transported$cross, transported$variance))
-    Z <- c(W, external=stable_dot(zbar, gamma))
+    if (any(c(correction_z,correction_W) != 0)) {
+        ze <- gmp::as.bigq(as.matrix(zbar))+gmp::as.bigq(as.matrix(correction_z))
+        M <- gmp::crossprod(ze,gmp::as.bigq(as.matrix(gamma)))[1L]
+        Z <- c(W,external=as.numeric(M))
+        attr(Z,"mean_precision") <- list(exact=c(gmp::as.bigq(W)+gmp::as.bigq(correction_W),M),
+                                         snapshot=as.numeric(Z))
+    } else Z <- c(W, external=stable_dot(zbar, gamma))
     dimnames(V) <- list(names(Z), names(Z))
     scale <- sqrt(diag(V))
     if (all(scale > 0) && rcond(V/outer(scale,scale)) <= sqrt(.Machine$double.eps)) {
         # A small independent variance can disappear when added to the shared
         # trial variance. Keep the unrounded covariance only for a delicate stack.
-        g <- gmp::as.bigq(as.matrix(c(d,zbar)))
+        g <- gmp::as.bigq(as.matrix(c(d,zbar)))+gmp::as.bigq(as.matrix(gradient_correction))
         image <- gmp::`%*%`(gmp::as.bigq(joint), g)
         precise <- gmp::as.bigq(V)
         last <- size+1L
