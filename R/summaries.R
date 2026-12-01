@@ -26,6 +26,17 @@ coordinate_names <- function(actual, expected, label, intercept=FALSE) {
     unname(actual)
 }
 
+stable_dot <- function(x, y) {
+    products <- x*y
+    estimate <- sum(products)
+    magnitude <- sum(abs(products))
+    if (!is.finite(magnitude) || (magnitude > 0 &&
+        abs(estimate) <= sqrt(.Machine$double.eps)*magnitude))
+        estimate <- as.numeric(gmp::crossprod(gmp::as.bigq(as.matrix(x)),
+                                             gmp::as.bigq(as.matrix(y))))
+    estimate
+}
+
 # Propagate a linearized scalar through the joint trial/coefficient covariance.
 transport_covariance <- function(joint, gradient, trial_size) {
     trial_rows <- seq_len(trial_size)
@@ -130,7 +141,7 @@ trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov
     nT <- nrow(treated)
     nC <- nrow(control)
     W <- c(colMeans(treated), colMeans(control))
-    names(W) <- c(paste0("T.", colnames(trial)), paste0("C.", colnames(trial)))
+    names(W) <- make.unique(c(paste0("T.", colnames(trial)), paste0("C.", colnames(trial))))
     indices <- seq_len(p + 1L)
     size <- length(W)
     if (is.null(trial_cov)) {
@@ -150,7 +161,7 @@ trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov
     }
 
     H <- matrix(0, size, p + 2L,
-                dimnames=list(names(W), c(colnames(h), "mu1", "mu0")))
+                dimnames=list(names(W), make.unique(c(colnames(h), "mu1", "mu0"))))
     if (p) {
         H[seq_len(p), seq_len(p)] <- diag(p)
         H[p + 1L + seq_len(p), seq_len(p)] <- diag(p)
@@ -192,8 +203,22 @@ trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov
     d <- c(r * gamma[-1L], 0, (1 - r) * gamma[-1L], 0)
     transported <- transport_covariance(joint, c(d,zbar), size)
     V <- rbind(cbind(trial_cov, transported$cross), c(transported$cross, transported$variance))
-    Z <- c(W, external=sum(zbar * gamma))
+    Z <- c(W, external=stable_dot(zbar, gamma))
     dimnames(V) <- list(names(Z), names(Z))
+    scale <- sqrt(diag(V))
+    if (all(scale > 0) && rcond(V/outer(scale,scale)) <= sqrt(.Machine$double.eps)) {
+        # A small independent variance can disappear when added to the shared
+        # trial variance. Keep the unrounded covariance only for a delicate stack.
+        g <- gmp::as.bigq(as.matrix(c(d,zbar)))
+        image <- gmp::`%*%`(gmp::as.bigq(joint), g)
+        precise <- gmp::as.bigq(V)
+        last <- size+1L
+        rows <- seq_len(size)
+        precise[rows,last] <- precise[last,rows] <- image[rows, , drop=FALSE]
+        precise[last,last] <- gmp::crossprod(g,image)[1L]
+        if (any(precise != gmp::as.bigq(V)))
+            attr(V,"transport_precision") <- list(exact=precise, snapshot=as.numeric(V))
+    }
     H <- rbind(H, external=H[size, ])
     list(Z=Z, H=H, V=V, f=c(rep(0, p), 1, -1), b=c(rep(0, size), 1))
 }

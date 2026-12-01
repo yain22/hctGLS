@@ -90,6 +90,12 @@ moment_stack_from_summary <- function(Y, A, h, gamma, Vgamma) {
   beta <- gamma[-1]
   ze <- c(1,tr)
   eta <- sum(ze*gamma)
+  scale_eta <- sum(abs(ze*gamma))
+  if (!is.finite(scale_eta) || (scale_eta > 0 && abs(eta) <= sqrt(.Machine$double.eps)*scale_eta)) {
+    if (!requireNamespace("gmp", quietly=TRUE))
+      stop("Install the R package gmp to evaluate this nearly cancelling prediction.")
+    eta <- as.numeric(gmp::crossprod(gmp::as.bigq(as.matrix(ze)), gmp::as.bigq(as.matrix(gamma))))
+  }
   ve <- drop(t(ze) %*% Vgamma %*% ze)
   magnitude <- sum(abs(ze) * drop(abs(Vgamma) %*% abs(ze)))
   if (!is.finite(ve) || !is.finite(magnitude) ||
@@ -120,6 +126,21 @@ moment_stack_from_summary <- function(Y, A, h, gamma, Vgamma) {
   pc[,2*p+2] <- Y[c]-mean(Y[c])
   V <- crossprod(pt)/nt^2 + crossprod(pc)/nc^2
   V[2*p+3,2*p+3] <- V[2*p+3,2*p+3] + ve
+  last <- nrow(V)
+  if (ve > 0 && ve <= sqrt(.Machine$double.eps)*V[last,last]) {
+    # Preserve independent external noise before adding it to the trial contribution.
+    if (!requireNamespace("gmp", quietly=TRUE))
+      stop("Install the R package gmp to retain this small external variance.")
+    rows <- seq_len(last-1L)
+    d <- gmp::as.bigq(as.matrix(c((nt/n)*beta,0,(nc/n)*beta,0)))
+    zq <- gmp::as.bigq(as.matrix(ze))
+    exact <- gmp::as.bigq(V)
+    ad <- gmp::`%*%`(exact[rows,rows,drop=FALSE],d)
+    exact[rows,last] <- exact[last,rows] <- ad
+    exact[last,last] <- gmp::crossprod(d,ad)[1L] +
+      gmp::crossprod(zq,gmp::`%*%`(gmp::as.bigq(Vgamma),zq))[1L]
+    attr(V,"transport_precision") <- list(exact=exact,snapshot=as.numeric(V))
+  }
   f <- c(rep(0,p),1,-1)
   list(Z=Z,H=H,V=V,f=f,eta=eta,eta_variance=V[2*p+3,2*p+3],ve=ve)
 }
@@ -151,16 +172,29 @@ gls_estimate <- function(moments, B=0, trial_only=FALSE, alpha=.05) {
     Z <- Z[rows]; H <- H[rows,,drop=FALSE]; V <- V[rows,rows,drop=FALSE]
   }
   # Rescaling the external row is algebraically neutral and avoids overflow in B^2.
-  scale <- rep(1, length(Z))
-  if (!trial_only && B > 1) scale[length(Z)] <- 1/B
-  design <- H*scale
-  omega <- V*tcrossprod(scale)
-  if (!trial_only) omega[nrow(V),ncol(V)] <- omega[nrow(V),ncol(V)] + (B*tail(scale,1L))^2
-  wh <- solve(omega,design)
-  a <- scale * drop(wh %*% solve(crossprod(design,wh),moments$f))
+  precise <- attr(V,"transport_precision",exact=TRUE)
+  if (!trial_only && !is.null(precise) && identical(as.numeric(V),precise$snapshot)) {
+    omega <- precise$exact
+    last <- nrow(V)
+    omega[last,last] <- omega[last,last] + gmp::as.bigq(B)^2
+    hq <- gmp::as.bigq(H)
+    wh <- gmp::solve.bigq(omega,hq)
+    aq <- gmp::`%*%`(wh,gmp::solve.bigq(gmp::crossprod(hq,wh),gmp::as.bigq(as.matrix(moments$f))))
+    a <- as.numeric(aq)
+    estimate <- as.numeric(gmp::crossprod(aq,gmp::as.bigq(as.matrix(Z))))
+    variance <- as.numeric(gmp::crossprod(aq,gmp::`%*%`(precise$exact,aq)))
+  } else {
+    scale <- rep(1, length(Z))
+    if (!trial_only && B > 1) scale[length(Z)] <- 1/B
+    design <- H*scale
+    omega <- V*tcrossprod(scale)
+    if (!trial_only) omega[nrow(V),ncol(V)] <- omega[nrow(V),ncol(V)] + (B*tail(scale,1L))^2
+    wh <- solve(omega,design)
+    a <- scale * drop(wh %*% solve(crossprod(design,wh),moments$f))
+    estimate <- sum(a*Z)
+    variance <- drop(t(a) %*% V %*% a)
+  }
   stopifnot(max(abs(drop(crossprod(H,a))-moments$f)) < 1e-7)
-  estimate <- sum(a*Z)
-  variance <- drop(t(a) %*% V %*% a)
   external_coefficient <- if (trial_only) 0 else tail(a,1)
   halfwidth <- gls_interval_halfwidth(sqrt(variance), B*abs(external_coefficient), alpha)
   c(estimate=estimate,se=sqrt(variance),halfwidth=halfwidth,

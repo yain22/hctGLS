@@ -36,6 +36,17 @@ if (requireNamespace("gmp",quietly=TRUE)) {
   small_variance <- moment_stack_from_summary(c(0,1,1,-1), c(1,1,0,0),
                                               cbind(x=c(2,4,2,4)),c(0,0),large_cov)
   stopifnot(small_variance$ve == 9/64)
+  K <- 2^54
+  shifted <- moment_stack_from_summary(c(0,1,1,-1), c(1,1,0,0), cbind(x=rep(K+4,4)),
+                                       c(-(.75*K+4),.75),diag(2))
+  stopifnot(shifted$eta == -1)
+  arm8 <- rep(c(1,0),each=4)
+  h8 <- cbind(x=rep(c(-2,-2,2,2),2))
+  y8 <- rep(c(-2,2,-2,2),2)+1+2*arm8
+  summary8 <- moment_stack_from_summary(y8,arm8,h8,c(0,2),diag(c(2^-55,1)))
+  recovered <- gls_estimate(summary8)
+  stopifnot(summary8$V[5,5] == 2, abs(recovered["estimate"]-7/3)<1e-12,
+            abs(recovered["se"]-sqrt(5/3))<1e-12)
 }
 fit <- gls_estimate(m, B=.1)
 se <- unname(fit["se"])
