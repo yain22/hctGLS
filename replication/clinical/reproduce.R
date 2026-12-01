@@ -7,9 +7,10 @@ run_analysis <- function(args) {
   clinical <- dirname(normalizePath(script, winslash = "/"))
   cache <- tempfile("cohorts-", fileext = ".rds")
   on.exit(if (file.exists(cache)) file.remove(cache))
-  run <- function(entry, inputs = character()) {
+  run <- function(entry, inputs = character(), output = "") {
     status <- system2(file.path(R.home("bin"), "Rscript"),
-                      c("--vanilla", shQuote(file.path(clinical, entry)), vapply(inputs, shQuote, "")))
+                      c("--vanilla", shQuote(file.path(clinical, entry)), vapply(inputs, shQuote, "")),
+                      stdout = output)
     if (status != 0L) stop("Clinical analysis stopped in ", entry, call. = FALSE)
   }
   previous <- setwd(dirname(clinical))
@@ -18,6 +19,11 @@ run_analysis <- function(args) {
   for (entry in c("fit_cgm.R", "selection_sensitivity.R", "stratified_trial.R", "subsample_registry.R"))
     run(entry, cache)
   run("full_trial.R", c(cache, file.path(clinical, "results", "full_trial.csv")))
+  results <- file.path(clinical, "results")
+  run("check_projections.R", c(cache, results))
+  run("retained_slopes.R", c(cache, file.path(results, "retained_slopes.csv")))
+  run("bootstrap.R", cache, output = file.path(results, "bootstrap.csv"))
+  run("figure.R")
   for (entry in c("calibrate_cgm.R", "calibrate_strata.R", "check_calibration.R", "plot_borrowing.R"))
     run(entry)
 }
