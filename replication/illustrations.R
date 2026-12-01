@@ -30,9 +30,9 @@ draw_sampling <- function() {
   rect(51,34,99,73,col="#F1F7F6",border=NA)
   segments(c(1,51),73,c(49,99),73,col=c(trial,external),lwd=2)
   label(25,66.5,"Randomized controlled trial",1.19,2,trial)
-  label(75,66.5,"External probability sample",1.19,2,external)
+  label(75,66.5,"External controls",1.19,2,external)
   label(25,58.8,"Randomize after trial entry",0.96)
-  label(75,58.8,"Observe controls under standard care",0.94)
+  label(75,58.8,"Record each sampled patient's data",0.94)
   label(5,51.5,"Arm",0.85,2,adj=0)
   label(29,51.5,"Baseline",0.85,2)
   label(42,51.5,"Outcome",0.85,2)
@@ -44,14 +44,19 @@ draw_sampling <- function() {
   label(42,44.4,expression(italic(Y)^{(1)}),1)
   label(42,37.7,expression(italic(Y)^{(0)}),1)
 
-  label(75,50.5,expression("Observe"~~italic(X)~~"and"~~italic(Y)^{(0)}),1)
-  label(75,42.5,"Weight by inverse inclusion probability",0.93)
+  label(58,51.5,"Baseline",0.85,2)
+  label(73,51.5,"Outcome",0.85,2)
+  label(89,51.5,"Design weight",0.85,2)
+  segments(53,48.7,97,48.7,col=rule,lwd=0.7)
+  label(58,41.5,expression(italic(X)[j]),1)
+  label(73,41.5,expression(italic(Y)[j]^{(0)}),1)
+  label(89,41.5,expression(1/pi[italic(E)*","*j]),1)
 
   down(25,33,28,trial); down(75,33,28,external)
   label(25,22.5,"Trial baseline means",1.05,2,trial)
-  label(75,22.5,"External regression",1.05,2,external)
-  label(25,16,"Average the fitted terms across both arms",0.90)
-  label(75,16,"Coefficients and their covariance",0.92)
+  label(75,22.5,"Design-weighted regression",1.05,2,external)
+  label(25,16,"Average the baseline terms over both arms",0.88)
+  label(75,16,"Fit coefficients and estimate their covariance",0.86)
   segments(c(25,75),12.3,c(25,75),10,col=rule,lwd=1.15)
   segments(25,10,75,10,col=rule,lwd=1.15)
   down(50,10,7.1)
@@ -132,7 +137,7 @@ draw_gls <- function() {
   axis(1,at=c(4.5,5,5.5,6),cex.axis=0.87,col=ink)
   axis(2,at=c(5,5.5,6,6.5),cex.axis=0.87,col=ink)
   mtext("Trial control mean",1,1.9,cex=.91)
-  mtext("External control mean",2,2.42,las=0,cex=.91)
+  mtext("External prediction",2,2.42,las=0,cex=.91)
 
   phi <- seq(0,2*pi,length.out=501)
   for (radius in distance*c(0.5,1)) {
@@ -159,14 +164,14 @@ draw_gls <- function() {
   }
   axis(1,at=0:3,cex.axis=.87,col=ink)
   axis(2,at=c(0,20,50,100),cex.axis=.87,col=ink)
-  mtext(expression("Allowance / gap SE"~~(kappa/s["*"])),1,1.9,cex=.91)
+  mtext(expression("Working SD / gap SE"~~(kappa/s["*"])),1,1.9,cex=.91)
   mtext("Full adjustment retained (%)",2,2.15,las=0,cex=.91)
   lines(ratio,retained(ratio),col=teal,lwd=2.1)
   points(0:2,retained(0:2),pch=c(15,16,17),col=teal,cex=1.03)
   text(0.11,102,"100%",adj=0,cex=.83,col=ink)
   text(1.14,53.4,"50%",adj=0,cex=.83,col=ink)
   text(2.12,24.4,"20%",adj=0,cex=.83,col=ink)
-  mtext("(b) Allowing a discrepancy",3,line=.65,adj=0,font=2,cex=.94,col=ink)
+  mtext("(b) Weight on the full adjustment",3,line=.65,adj=0,font=2,cex=.94,col=ink)
 }
 
 
