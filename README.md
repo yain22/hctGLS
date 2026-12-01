@@ -76,7 +76,7 @@ Li, X., Miao, W., Lu, F. and Zhou, X.-H. (2023). Improving efficiency of inferen
 
 Gao, C., Yang, S., Shan, M., Ye, W., Lipkovich, I. and Faries, D. (2025). Improving randomized controlled trial analysis via data-adaptive borrowing. *Biometrika*. [DOI](https://doi.org/10.1093/biomet/asae069)
 
-Armstrong, T. B. and KolesC!r, M. (2020). Simple and honest confidence intervals in nonparametric regression. *Quantitative Economics*. [DOI](https://doi.org/10.3982/QE1199)
+Armstrong, T. B. and Kolesár, M. (2020). Simple and honest confidence intervals in nonparametric regression. *Quantitative Economics*. [DOI](https://doi.org/10.3982/QE1199)
 
 ## License
 
