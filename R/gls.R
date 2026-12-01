@@ -204,6 +204,20 @@ laplace_retained <- function(t) {
     sign(t) * min(retained, x)
 }
 
+# Matrix constructors can leave some axis positions blank. Check the labels
+# that were actually supplied, including repeated labels at different positions.
+agree_coordinates <- function(axes, size, label) {
+    seen <- rep("",size)
+    for (axis in axes) {
+        if (is.null(axis)) next
+        if (anyNA(axis)) stop(label," names cannot contain NA")
+        present <- nzchar(axis)
+        if (any(present & nzchar(seen) & seen != axis)) stop(label," names disagree in order")
+        seen[present] <- axis[present]
+        if (anyDuplicated(seen[nzchar(seen)])) stop(label," names disagree or are duplicated")
+    }
+}
+
 gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
                     method=c("full", "trial", "fixed", "reml", "threshold_reml",
                              "l1", "l1_eb", "clip_gap"), B=0, cutoff=1.345) {
@@ -229,12 +243,19 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
         any(!is.finite(f)) || all(f == 0)) stop("f must be a nonzero finite contrast")
     if (!is.numeric(b) || !is.null(dim(b)) || length(b) != length(z) ||
         any(!is.finite(b))) stop("b must give a finite gap direction for every moment")
+    agree_coordinates(list(names(z), rownames(H), rownames(V), colnames(V), names(b)),
+                      length(z),"moment coordinate")
+    agree_coordinates(list(colnames(H), names(f)), ncol(H),"parameter coordinate")
+    preserved <- attr(V, "transport_precision", exact=TRUE)
+    if (!is.null(preserved) && !identical(as.numeric(V), preserved$snapshot))
+        preserved <- NULL
     V <- covariance_matrix(V, length(z), "V")
     if (nrow(H) < ncol(H) && method != "trial") stop("H must have full column rank")
-    U <- tryCatch(chol(V), error=function(e) NULL)
+    U <- if (is.null(preserved)) tryCatch(chol(V), error=function(e) NULL)
     scale <- sqrt(diag(V))
     positive <- all(scale > 0)
-    if (positive && (is.null(U) || rcond(V/outer(scale,scale)) <= sqrt(.Machine$double.eps)))
+    if (!is.null(preserved)) positive <- exact_positive(preserved$exact)
+    else if (positive && (is.null(U) || rcond(V/outer(scale,scale)) <= sqrt(.Machine$double.eps)))
         positive <- exact_positive(V)
     if (!positive) {
         used <- which(b != 0)
@@ -255,7 +276,10 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
     }
     bound <- if (method == "fixed") B else 0
     fit <- if (!is.null(U)) numeric_geometry(z, H, V, U, f, b, bound) else NULL
-    if (is.null(fit)) fit <- exact_geometry(z, H, V, f, b, bound, method == "trial")
+    if (is.null(fit)) {
+        exact_V <- if (is.null(preserved)) V else preserved$exact
+        fit <- exact_geometry(z, H, exact_V, f, b, bound, method == "trial")
+    }
     full <- fit$full
     trial <- fit$trial
     linear <- method %in% c("full", "fixed", "trial")

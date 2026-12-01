@@ -43,6 +43,8 @@ fit_study <- function(j) {
     selected <- fit$subset.idx
     stopifnot(length(selected) <= nt-nc)
     lasso <- if (length(selected)) fit$acw.lasso else fit$aipw
+    # Preserve the upstream combined fit for the historical archive. Both paper tables use acw.lasso.
+    # In this one-source design acw.final reuses the lasso score variance as its cross-covariance.
     combined <- if (length(selected)) fit$acw.final else fit$aipw
     count <- tabulate(external$X[selected] + 2L, nbins = 3L)
     available <- tabulate(external$X + 2L, nbins = 3L)

@@ -9,7 +9,7 @@ gls_fit(z, H = NULL, V = NULL, f = NULL, b = NULL,
                    "l1", "l1_eb", "clip_gap"), B = 0, cutoff = 1.345)
 }
 \arguments{
-\item{z}{A list returned by \code{trial_moments}, or a finite vector of observed moments. When using a list, supply the design and covariance inside the list.}
+\item{z}{A list returned by \code{trial_moments}, or a finite vector of observed moments. When using a list, supply the design and covariance inside the list. Supplied moment labels on \code{z}, rows of \code{H}, axes of \code{V} and entries of \code{b} must agree in order. Supplied parameter labels on columns of \code{H} and entries of \code{f} must also agree. Unlabelled coordinates use positional order.}
 \item{H}{Mean design with one row per moment. For \code{"trial"}, redundant columns are permitted if the requested contrast is estimable with a free discrepancy. Other methods require full column rank.}
 \item{V}{Full joint sampling covariance of the moments. Positive definiteness is required for full, fixed and adaptive fits. With a single external coordinate, trial-only fitting requires only a positive-definite trial block.}
 \item{f}{Nonzero vector specifying the contrast of model parameters.}

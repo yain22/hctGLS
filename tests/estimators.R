@@ -92,6 +92,46 @@ named <- fixed_interval(gls_fit(stack,method="fixed",B=c(bound=.5)),level=c(conf
 overridden <- fixed_interval(gls_fit(stack,method="fixed",B=.5),B=c(bound=.5))
 stopifnot(identical(ordinary,named),identical(ordinary,overridden),is.finite(named["lower"]))
 
+# Products must keep their low-order bits until after cancellation.
+K <- 2^54
+translated <- trial_moments(yy,aa,rep(K+4,4),
+                            list(gamma=c(-(.75*K+4),.75),Vgamma=diag(2)))
+stopifnot(unname(tail(translated$Z,1)) == -1)
+
+# The observable stack rounds 2+2^-55 to 2. Its independent external summary
+# still has positive variance and determines a nonsingular GLS experiment.
+arm8 <- rep(c(1,0),each=4)
+base8 <- rep(c(-2,-2,2,2),2)
+out8 <- rep(c(-2,2,-2,2),2)+1+2*arm8
+vext <- 2^-55
+precise <- trial_moments(out8,arm8,base8,list(gamma=c(0,2),Vgamma=diag(c(vext,1))))
+stopifnot(precise$V[5,5] == 2)
+for (B in c(0,.3,1)) {
+    w <- -1/(3+vext+B^2)
+    oracle_se <- sqrt(2 + 2*w + w*w*(3+vext))
+    supplied <- gls_fit(precise,method="fixed",B=B)
+    near(c(supplied$estimate,supplied$se),c(2-w,oracle_se))
+}
+precise$V[5,5] <- 3
+near(gls_fit(precise)$estimate,2.25)
+
+coords <- c("treated","control","external")
+z_named <- setNames(c(7,5,6),coords)
+design_named <- cbind(treated=c(1,0,0),control=c(0,1,1))
+rownames(design_named) <- coords
+cov_named <- diag(c(1,4,1))
+dimnames(cov_named) <- list(coords,coords)
+f_named <- c(treated=1,control=-1)
+b_named <- setNames(c(0,0,1),coords)
+fit_named <- gls_fit(z_named,design_named,cov_named,f_named,b_named)
+near(fit_named$estimate,1.2)
+flip <- c(1L,3L,2L)
+fails(gls_fit(z_named,design_named,cov_named[flip,flip],f_named,b_named))
+fails(gls_fit(z_named,design_named,cov_named,rev(f_named),b_named))
+fails(gls_fit(z_named,design_named,cov_named,f_named,b_named[flip]))
+near(gls_fit(z_named[flip],design_named[flip,],cov_named[flip,flip],f_named,
+             b_named[flip])$estimate,fit_named$estimate)
+
 # A generic, non-diagonal joint covariance has the same rank-one update.
 w <- function(H, V, f) {
     s <- solve(V, H)
