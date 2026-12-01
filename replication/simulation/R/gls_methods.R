@@ -91,6 +91,15 @@ moment_stack_from_summary <- function(Y, A, h, gamma, Vgamma) {
   ze <- c(1,tr)
   eta <- sum(ze*gamma)
   ve <- drop(t(ze) %*% Vgamma %*% ze)
+  magnitude <- sum(abs(ze) * drop(abs(Vgamma) %*% abs(ze)))
+  if (!is.finite(ve) || !is.finite(magnitude) ||
+      (magnitude > 0 && abs(ve) <= sqrt(.Machine$double.eps)*magnitude)) {
+    if (!requireNamespace("gmp", quietly=TRUE))
+      stop("Install the R package gmp to evaluate this nearly cancelling covariance.")
+    zq <- gmp::as.bigq(as.matrix(ze))
+    ve <- as.numeric(gmp::crossprod(zq, gmp::`%*%`(gmp::as.bigq(Vgamma), zq)))
+  }
+  if (!is.finite(ve) || ve < 0) stop("Invalid variance of the external prediction.")
   Z <- c(ht, mean(Y[t]), hc, mean(Y[c]), eta)
   H <- matrix(0, 2*p+3, p+2)
   H[seq_len(p),seq_len(p)] <- diag(p)

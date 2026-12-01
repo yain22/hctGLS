@@ -1,7 +1,7 @@
 nonnegative_number <- function(x, name) {
     if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 0)
         stop(name, " must be a finite nonnegative number")
-    x
+    as.numeric(x)
 }
 
 # Direct whitened GLS for a well-conditioned covariance root and scaled design.
@@ -208,7 +208,7 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
                     method=c("full", "trial", "fixed", "reml", "threshold_reml",
                              "l1", "l1_eb", "clip_gap"), B=0, cutoff=1.345) {
     method <- match.arg(method)
-    nonnegative_number(B, "B")
+    B <- nonnegative_number(B, "B")
     if (B != 0 && !method %in% c("fixed", "clip_gap"))
         stop("B controls the point fit only for methods fixed and clip_gap")
     if (is.list(z)) {
@@ -313,9 +313,10 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
 fixed_interval <- function(fit, B=fit$B, level=0.95) {
     if (!inherits(fit, "hct_gls") || is.null(fit$weights))
         stop("fixed_interval requires a fixed linear GLS fit")
-    nonnegative_number(B, "B")
+    B <- nonnegative_number(B, "B")
     if (!is.numeric(level) || length(level) != 1L ||
         !is.finite(level) || level <= 0 || level >= 1) stop("level must lie in (0, 1)")
+    level <- as.numeric(level)
     bias <- B*abs(fit$external_coefficient)
     se <- fit$se
     if (!is.finite(se) || se <= 0 || !is.finite(bias)) stop("invalid standard error or bias bound")

@@ -26,6 +26,29 @@ coordinate_names <- function(actual, expected, label, intercept=FALSE) {
     unname(actual)
 }
 
+# Propagate a linearized scalar through the joint trial/coefficient covariance.
+transport_covariance <- function(joint, gradient, trial_size) {
+    trial_rows <- seq_len(trial_size)
+    image <- drop(joint %*% gradient)
+    cross <- image[trial_rows]
+    variance <- sum(gradient * image)
+    absolute <- drop(abs(joint) %*% abs(gradient))
+    terms <- c(absolute[trial_rows], sum(abs(gradient) * absolute))
+    values <- c(cross, variance)
+    if (any(!is.finite(terms)) || any(!is.finite(values)) ||
+        any(terms > 0 & abs(values) <= sqrt(.Machine$double.eps) * terms)) {
+        # Exact products of the input doubles retain small residual covariances,
+        # including those formed by cancellation between the two source blocks.
+        g <- gmp::as.bigq(as.matrix(gradient))
+        image <- gmp::`%*%`(gmp::as.bigq(joint), g)
+        cross <- as.numeric(image[trial_rows, , drop=FALSE])
+        variance <- as.numeric(gmp::crossprod(g, image))
+    }
+    if (!is.finite(variance) || any(!is.finite(cross)) || variance < 0)
+        stop("the joint covariance gives an invalid transported covariance")
+    list(cross=cross, variance=variance)
+}
+
 numeric_outcomes <- function(y) {
     if (!is.numeric(y) || !is.null(dim(y)) || !length(y) || any(!is.finite(y)))
         stop("y must be a nonempty finite numeric vector")
@@ -160,17 +183,15 @@ trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov
             any(!is.finite(cross_cov))) stop("cross_cov must be Cov(W, gamma) in stack order")
         coordinate_names(rownames(cross_cov), names(W), "cross_cov row")
         coordinate_names(colnames(cross_cov), expected, "cross_cov column", intercept=TRUE)
-        joint <- rbind(cbind(trial_cov, cross_cov), cbind(t(cross_cov), Vgamma))
-        covariance_matrix(joint, nrow(joint), "joint covariance of W and gamma")
     }
+    joint <- rbind(cbind(trial_cov, cross_cov), cbind(t(cross_cov), Vgamma))
+    if (any(cross_cov != 0)) covariance_matrix(joint, nrow(joint), "joint covariance of W and gamma")
 
     r <- nT / (nT + nC)
     zbar <- c(1, if (p) colMeans(h) else numeric())
     d <- c(r * gamma[-1L], 0, (1 - r) * gamma[-1L], 0)
-    cross <- drop(cross_cov %*% zbar)
-    Vwe <- drop(trial_cov %*% d) + cross
-    vee <- sum(d * (Vwe + cross)) + sum(zbar * (Vgamma %*% zbar))
-    V <- rbind(cbind(trial_cov, Vwe), c(Vwe, vee))
+    transported <- transport_covariance(joint, c(d,zbar), size)
+    V <- rbind(cbind(trial_cov, transported$cross), c(transported$cross, transported$variance))
     Z <- c(W, external=sum(zbar * gamma))
     dimnames(V) <- list(names(Z), names(Z))
     H <- rbind(H, external=H[size, ])

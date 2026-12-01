@@ -40,6 +40,7 @@ refit <- function(j) {
           method=c(rownames(gls),"AIPW_R",acw$method,lasso$method),
           estimate=c(gls[,"estimate"],aipw[["estimate"]],acw$estimate,lasso$estimate),
           halfwidth=c(gls[,"halfwidth"],aipw[["halfwidth"]],qnorm(.975)*c(acw$se,lasso$se)),
+          selected_external=c(rep(NA_integer_,6L),as.integer(round(nrow(external)*lasso$retained))),
           row.names=NULL)
     })
     do.call(rbind,rows)

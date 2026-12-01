@@ -65,6 +65,33 @@ fails(using(trial_cov=tw[6:1,6:1]))
 fails(using(cross_cov=cc[6:1,]))
 fails(using(cross_cov=cc[,reorder]))
 
+# The exact transported variance is the remainder after two much larger terms cancel.
+scale46 <- 2^46
+release_cov <- scale46 * matrix(c(9, -3, -3, 1+2^-52),2)
+aa <- c(1,1,0,0)
+xx <- c(2,4,2,4)
+yy <- c(0,1,1,-1)
+release <- list(gamma=c(0,0),Vgamma=release_cov)
+native <- trial_moments(yy,aa,xx,release)
+stopifnot(native$V[5,5] == 9/64)
+cv <- matrix(0,4,2)
+cv[4,] <- release_cov[2,]
+armV <- diag(c(1,1,1,release_cov[2,2]+1))
+linked <- trial_moments(yy,aa,xx,release,trial_cov=armV,cross_cov=cv)
+stopifnot(linked$V[5,5] == 9/64, linked$V[4,5] == 3/64)
+# Now the cancellation is between the trial-standardization term and the external term.
+armV <- diag(c(9*scale46,1,0,1))
+cv <- matrix(0,4,2)
+cv[1,2] <- -3*scale46
+joint_risk <- trial_moments(yy,aa,xx,list(gamma=c(0,2),Vgamma=diag(c(0,release_cov[2,2]))),
+                            trial_cov=armV,cross_cov=cv)
+stopifnot(joint_risk$V[5,5] == 9/64)
+
+ordinary <- fixed_interval(gls_fit(stack,method="fixed",B=.5))
+named <- fixed_interval(gls_fit(stack,method="fixed",B=c(bound=.5)),level=c(confidence=.95))
+overridden <- fixed_interval(gls_fit(stack,method="fixed",B=.5),B=c(bound=.5))
+stopifnot(identical(ordinary,named),identical(ordinary,overridden),is.finite(named["lower"]))
+
 # A generic, non-diagonal joint covariance has the same rank-one update.
 w <- function(H, V, f) {
     s <- solve(V, H)
