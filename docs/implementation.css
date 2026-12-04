@@ -4,3 +4,9 @@ body{max-width:960px;margin:auto;padding:36px clamp(18px,5vw,66px) 64px;backgrou
 h1,h2,h3{line-height:1.23;letter-spacing:-.026em}h1{font:700 clamp(35px,6vw,58px)/1.12 Georgia,serif;margin:12px 0 25px}h2{font-size:clamp(24px,4vw,32px);margin:2em 0 .75em;border-bottom:1px solid var(--rule);padding-bottom:.35em}h3{font-size:1.2em;margin:1.6em 0 .45em}a{color:var(--accent);text-underline-offset:.17em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 #TOC{padding:12px 20px;background:#f0f5f5;border-left:3px solid var(--accent);margin-bottom:24px}#TOC ul{list-style:none;padding-left:0;margin:.3em 0}#TOC a{font-weight:600}table{width:100%;border-collapse:collapse;margin:1em 0 1.3em;font-size:.93em}th,td{vertical-align:top;padding:.6em .55em;border-bottom:1px solid var(--rule)}th{background:#f0f5f5;color:var(--muted)}p{margin:.7em 0 1em}code{font: .88em ui-monospace,Consolas,monospace;color:#174959}pre{background:#f2f5f6;padding:15px 18px;border:1px solid var(--rule);border-radius:4px;overflow:auto;line-height:1.5}pre code{color:var(--ink);white-space:pre}.equation{font:italic 1.15em Georgia,serif;text-align:center;padding:.8em;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}@media(max-width:660px){body{padding:20px 16px 40px}table{display:block;overflow-x:auto}body{font-size:16px}}@media print{body,body{background:white}#TOC{display:none}h2,h3{break-after:avoid}table,pre{break-inside:avoid}}
 html{background:#eef2f1}table col{width:auto!important}th:first-child,td:first-child{min-width:6em}
+
+/* Keep equations, code and the sensitivity curve legible in narrow layouts and print. */
+#TOC ul ul{padding-left:1.1em;font-size:.9em}#TOC ul ul a{font-weight:400}
+math[display="block"]{display:block;overflow-x:auto;padding:.65em .15em;font-size:1.06em}
+.figure img,figure img{display:block;max-width:100%;height:auto;margin:1.2em auto .5em}
+.caption,figcaption{font-size:.9em;color:var(--muted)}
