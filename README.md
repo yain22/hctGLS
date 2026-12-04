@@ -71,7 +71,9 @@ The command uses base R to calculate the tables from saved simulation replicates
 
 To refit all nine columns of Tables 1 and S3 from their simulation seeds, follow the [five-setting simulation instructions](replication/simulation/README.md). The [unequal-randomization instructions](replication/simulation/paired/README.md) give the refit commands for Table S4.
 
-For Table S5, `Rscript replication/clinical/paper_results.R` formats the published aggregate estimates. With the two study archives, [reproduce.R](replication/clinical/reproduce.R) fits the methods using 442 trial participants and 273 external controls. The [clinical instructions](replication/clinical/README.md) give the data-access links and commands.
+The paper used an **analytic plug-in variance** for Design-weighted Borrowing GLS and calibrated its 95% intervals to the specified bias bound. All results in the paper and supplement were obtained **without bootstrapping**. The extended clinical workflow includes a patient bootstrap solely as an optional diagnostic.
+
+For Table S5, `Rscript replication/clinical/paper_results.R` formats the published aggregate estimates. With the two study archives, run [reproduce.R](replication/clinical/reproduce.R) with `--paper-only` to refit the nine methods using 442 trial participants and 273 external controls. The [clinical instructions](replication/clinical/README.md) give the data-access links and commands.
 
 The installed package also includes the toy analysis. Run it in R or RStudio with the following command.
 

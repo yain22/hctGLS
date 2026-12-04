@@ -4,6 +4,8 @@ The paper compares six-month change in glycated haemoglobin (HbA1c) between the 
 
 ## Table S5 and the clinical forest plots
 
+For Design-weighted Borrowing GLS, the paper used an **analytic plug-in variance**. We combined the estimated variances of the RCT-only treatment contrast and the external-minus-trial control gap with their estimated covariance, then used a critical value calibrated to the bias bound `B`. All results in the paper and supplement were obtained **without bootstrapping**.
+
 Run the following command from the repository root to format the reported aggregate estimates into Table S5 and the plotted values for main Figure 2 and supplementary Figure S11. This public replay uses base R.
 
 ```sh
@@ -30,7 +32,7 @@ Rscript replication/clinical/full_trial.R --no-upper-limit data/trial.zip data/r
 
 ## Additional clinical analyses
 
-The full run also requires `lpSolve` and includes the bootstrap and sensitivity analyses.
+The full run also requires `lpSolve` and includes additional sensitivity analyses and an optional patient bootstrap. The `--paper-only` command above skips the bootstrap.
 
 ```sh
 Rscript replication/clinical/reproduce.R data/trial.zip data/registry.zip
@@ -38,7 +40,7 @@ Rscript replication/clinical/reproduce.R data/trial.zip data/registry.zip
 
 The cohort readers use the designated baseline and week-26 central-laboratory measurements in the trial. For the registry they find the earliest eligible visit with baseline nonuse of continuous monitoring, then the HbA1c measurement closest to month 6 within months 5–7 inclusive. Measurements equally far from month 6 are resolved in favor of the earlier date. The [synthetic endpoint test](tests/registry-endpoint.R) exercises both boundaries, ties and assay priority. All private patient-level processing takes place locally. The runner builds a temporary cohort cache once and removes it after the R analyses.
 
-The driver builds the cohorts, fits the trial and external regressions, and writes the treatment contrasts. It also computes the three clinical projections and checks their derivatives, estimates uncertainty in the fitted adjustment slopes, and runs 3,000 patient bootstrap refits. The final clinical projection figure uses the resulting aggregate tables. Outputs are in `replication/clinical/results/`, apart from `replication/clinical/borrowing_sensitivity.pdf`.
+The driver builds the cohorts, fits the trial and external regressions, and writes the treatment contrasts. It also computes the three clinical projections, checks their derivatives and estimates uncertainty in the fitted adjustment slopes. The optional bootstrap resamples patients 3,000 times to assess sampling variability in quantities such as the adjusted external-minus-trial control gap. Its results are written separately to `bootstrap.csv`. Outputs are in `replication/clinical/results/`, apart from `replication/clinical/borrowing_sensitivity.pdf`.
 
 | Files in `results/` | Contents |
 | --- | --- |
@@ -52,7 +54,8 @@ The driver builds the cohorts, fits the trial and external regressions, and writ
 | `full_trial_unweighted.csv`, `clinical_comparators.csv` | Unit-weight full GLS and the three augmented or selective comparators. The adaptive-lasso fit selected 15 registry controls. |
 | `projections.csv`, `paired_changes.csv`, `curvature_decomposition.csv` | Raw, response-weighted and quadratic predictions, paired changes and their standard errors |
 | `missing_outcome_envelope.csv`, `clinical_projection.pdf` | Sensitivity to missing registry outcomes and the clinical projection figure |
-| `retained_slopes.csv`, `bootstrap.csv` | Uncertainty from estimating the adjustment slopes and patient bootstrap intervals |
+| `retained_slopes.csv` | Uncertainty from estimating the adjustment slopes |
+| `bootstrap.csv` | Optional diagnostic only. Patient-bootstrap standard errors and percentile intervals |
 | `known_sampling_experiment.csv` | Bias and root mean squared error over 3000 imposed probability samples of the 273 measured registry controls |
 | `adaptive_points.csv`, `calibration_check.csv` | Inputs and checks for the complete adaptive borrowing rules |
 
