@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+
+<html lang="en" xml:lang="en">
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>hctGLS implementation</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+
+
+
+
+
+
+
+<style type="text/css">:root{color-scheme:light;--ink:#202f3b;--muted:#36576a;--rule:#cedbe0;--accent:#125a66}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#fafbfa;color:var(--ink);font:17px/1.64 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:break-word}
+body{max-width:960px;margin:auto;padding:36px clamp(18px,5vw,66px) 64px;background:white;border-top:5px solid var(--accent)}
+h1,h2,h3{line-height:1.23;letter-spacing:-.026em}h1{font:700 clamp(35px,6vw,58px)/1.12 Georgia,serif;margin:12px 0 25px}h2{font-size:clamp(24px,4vw,32px);margin:2em 0 .75em;border-bottom:1px solid var(--rule);padding-bottom:.35em}h3{font-size:1.2em;margin:1.6em 0 .45em}a{color:var(--accent);text-underline-offset:.17em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+#TOC{padding:12px 20px;background:#f0f5f5;border-left:3px solid var(--accent);margin-bottom:24px}#TOC ul{list-style:none;padding-left:0;margin:.3em 0}#TOC a{font-weight:600}table{width:100%;border-collapse:collapse;margin:1em 0 1.3em;font-size:.93em}th,td{vertical-align:top;padding:.6em .55em;border-bottom:1px solid var(--rule)}th{background:#f0f5f5;color:var(--muted)}p{margin:.7em 0 1em}code{font: .88em ui-monospace,Consolas,monospace;color:#174959}pre{background:#f2f5f6;padding:15px 18px;border:1px solid var(--rule);border-radius:4px;overflow:auto;line-height:1.5}pre code{color:var(--ink);white-space:pre}.equation{font:italic 1.15em Georgia,serif;text-align:center;padding:.8em;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}@media(max-width:660px){body{padding:20px 16px 40px}table{display:block;overflow-x:auto}body{font-size:16px}}@media print{body,body{background:white}#TOC{display:none}h2,h3{break-after:avoid}table,pre{break-inside:avoid}}html{background:#eef2f1}table col{width:auto!important}th:first-child,td:first-child{min-width:6em}</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">hctGLS implementation</h1>
+
+
+<div id="TOC">
+<ul>
+<li><a href="#data-and-notation" id="toc-data-and-notation">1. Data and
+notation</a></li>
+<li><a href="#implementation-steps" id="toc-implementation-steps">2.
+Implementation steps</a></li>
+<li><a href="#algorithm-summary" id="toc-algorithm-summary">3. Algorithm
+summary</a></li>
+<li><a href="#more-technical-details" id="toc-more-technical-details">4.
+More technical details</a></li>
+</ul>
+</div>
+
+<p>This guide follows one treatment-effect estimate from the external
+control regression to a bias-adjusted confidence interval. The target is
+the mean outcome under treatment minus the mean under control among
+trial entrants. Concurrent controls anchor the comparison. External
+controls supply a second prediction of the trial control mean.</p>
+<div id="data-and-notation" class="section level2">
+<h2>1. Data and notation</h2>
+<table>
+<colgroup>
+<col width="50%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Input</th>
+<th align="left">Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><code>y</code>, <code>a</code></td>
+<td align="left">Trial outcome and randomized assignment. Code treatment
+as 1 and concurrent control as 0.</td>
+</tr>
+<tr class="even">
+<td align="left"><code>h</code></td>
+<td align="left">Numeric baseline terms, with identical coding, units
+and column order in both sources. The package adds the intercept. Omit
+<code>h</code> for a comparison of means.</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>inclusion_prob</code></td>
+<td align="left">One positive external inclusion probability per
+observed external control. Regression weights are proportional to its
+inverse.</td>
+</tr>
+<tr class="even">
+<td align="left"><code>B</code></td>
+<td align="left">Prespecified upper bound on the absolute population
+prediction error, in outcome units. For HbA1c measured in percentage
+points, <code>B = 0.10</code> means 0.10 percentage points.</td>
+</tr>
+</tbody>
+</table>
+<p>Write <em>M</em> for the estimated external prediction averaged over
+trial participants. Write δ for its population target minus the true
+trial control mean. A positive δ means the external prediction is too
+high. The observed difference between external and concurrent means
+contains sampling error, so choosing <em>B</em> requires information or
+judgment beyond that observed difference.</p>
+</div>
+<div id="implementation-steps" class="section level2">
+<h2>2. Implementation steps</h2>
+<div id="fit-the-external-control-regression" class="section level3">
+<h3>Fit the external control regression</h3>
+<p><code>external_regression(y, h, inclusion_prob)</code> fits weighted
+least squares. Design weighting recovers the eligible-population
+projection when the inclusion weights describe the external sampling
+design and the basis has full rank. Even then, its average prediction
+can miss the trial control mean if trial recruitment depends on
+regression residuals.</p>
+<table>
+<colgroup>
+<col width="50%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">External design or input</th>
+<th align="left">What to supply</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Independent records, equal inclusion</td>
+<td align="left">Omit <code>inclusion_prob</code> for unit weights. Use
+the default <code>variance = &quot;sandwich&quot;</code> for an independent-record
+score covariance.</td>
+</tr>
+<tr class="even">
+<td align="left">Independent records, unequal inclusion</td>
+<td align="left">Supply inclusion probabilities in (0, 1]. A common
+rescaling that keeps them in this range leaves the coefficients and
+independent-record sandwich covariance unchanged.</td>
+</tr>
+<tr class="odd">
+<td align="left">Fixed finite frame with independent Poisson
+inclusion</td>
+<td align="left">Supply the actual inclusion probabilities and
+<code>variance = &quot;finite_frame&quot;</code>. The variance uses the factors 1
+− πᵢ, so absolute probabilities matter.</td>
+</tr>
+<tr class="even">
+<td align="left">Clustered or other complex sampling, or a custodian’s
+summary</td>
+<td align="left">Supply
+<code>external = list(gamma = ..., Vgamma = ...)</code> to
+<code>trial_moments()</code>. Obtain the joint coefficient covariance
+from the actual design and retain the intercept first.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="average-the-prediction-over-the-trial-and-form-its-covariance" class="section level3">
+<h3>Average the prediction over the trial and form its covariance</h3>
+<p><code>trial_moments(y, a, h, external)</code> averages the fitted
+regression over the baseline profiles of <strong>all randomized
+participants</strong>. Its trial vector <em>W</em> contains the treated
+baseline means and outcome mean, followed by the concurrent-control
+baseline means and outcome mean. Appending <em>M</em> gives the vector
+of observations <em>Z</em>.</p>
+<p>The same trial baseline means enter both <em>W</em> and <em>M</em>.
+They can covary even if the sources are independent. The function
+propagates trial and coefficient uncertainty through the prediction. By
+default it uses arm-specific covariance blocks. Set
+<code>arm_divisor = &quot;unbiased&quot;</code> to use each sample covariance
+divided by its arm size. Supply <code>trial_cov</code> when the trial
+design requires a different covariance of <em>W</em>. If patients
+overlap or the sources share sampling variation, supply
+<code>cross_cov = Cov(W, gamma_hat)</code>, with rows in trial-vector
+order and columns in coefficient order. Its default is zero.</p>
+</div>
+<div id="choose-the-borrowing-allowance" class="section level3">
+<h3>Choose the borrowing allowance</h3>
+<p><code>gls_fit(stack, method = &quot;trial&quot;)</code> gives the trial-only
+GLS contrast. <code>method = &quot;full&quot;</code> sets <em>B</em> = 0. With
+<code>method = &quot;fixed&quot;, B = ...</code>, the estimator minimizes the sum
+of its sampling variance and its largest squared bias over |δ| ≤
+<em>B</em>, among calibrated linear estimators. If the fitted
+coefficient of the external prediction is <em>a</em>, the largest
+absolute bias allowed in the treatment contrast is
+|<em>a</em>|<em>B</em>.</p>
+<p>With independent treated, concurrent and external means, let
+<em>C</em> and <em>E</em> denote the two control estimates with
+variances <em>v</em><sub>C</sub> and <em>v</em><sub>E</sub>. GLS uses
+the combined control mean <em>C</em> + <em>w</em>(<em>E</em> −
+<em>C</em>), where</p>
+<div class="equation">
+w = v<sub>C</sub> / (v<sub>C</sub> + v<sub>E</sub> + B²).
+</div>
+<p>Full borrowing still accounts for sampling uncertainty in <em>E</em>.
+Increasing <em>B</em> shrinks the external adjustment toward zero. With
+baseline covariates, the function uses the joint covariance of the full
+stack.</p>
+</div>
+<div id="calibrate-the-interval" class="section level3">
+<h3>Calibrate the interval</h3>
+<p><code>fixed_interval(fit)</code> uses the allowance stored in the
+fixed linear fit. If <em>s</em> is its sampling standard error, set
+<em>u</em> = |<em>a</em>|<em>B</em> / <em>s</em>. The two-sided critical
+value <em>c</em> for nominal level 1 − α solves Φ(<em>c</em> −
+<em>u</em>) − Φ(−<em>c</em> − <em>u</em>) = 1 − α, where Φ is the
+standard normal distribution function. The interval is the estimate plus
+or minus <em>cs</em>. When <em>B</em> = 0 this reduces to the ordinary
+normal interval.</p>
+<p>The finite-sample coverage guarantee requires Gaussian summaries, a
+known common sampling covariance, a prespecified allowance and |δ| ≤
+<em>B</em>. With estimated covariance the interval is approximate; the
+large-sample argument also requires a centered joint limit and
+consistent estimation of its covariance on the relevant scale. Selecting
+<em>B</em> from the analysis records requires its own calibration.</p>
+</div>
+</div>
+<div id="algorithm-summary" class="section level2">
+<h2>3. Algorithm summary</h2>
+<p>Fit the external control regression, average its predictions over
+trial participants, construct the joint covariance, and choose the
+prespecified allowance. Use the resulting fit to calculate the treatment
+contrast and its confidence interval.</p>
+<div id="worked-example-in-r" class="section level3">
+<h3>Worked example in R</h3>
+<p>With the package installed, the following example uses six randomized
+participants and four external controls. All outcomes are synthetic.</p>
+<pre class="r"><code>library(hctGLS)
+
+external &lt;- external_regression(
+  y = c(1, 2, 3, 5),
+  inclusion_prob = c(0.25, 0.25, 0.50, 0.50)
+)
+stack &lt;- trial_moments(
+  y = c(2, 4, 3, 6, 4, 8), a = c(0, 0, 0, 1, 1, 1),
+  external = external, arm_divisor = &quot;unbiased&quot;
+)
+
+trial &lt;- gls_fit(stack, method = &quot;trial&quot;)
+full  &lt;- gls_fit(stack, method = &quot;full&quot;)
+fixed &lt;- gls_fit(stack, method = &quot;fixed&quot;, B = 0.5)
+
+round(c(trial = trial$estimate, full = full$estimate, fixed = fixed$estimate), 3)</code></pre>
+<pre><code>#&gt; trial  full fixed
+#&gt; 3.000 3.295 3.222</code></pre>
+<pre class="r"><code>round(fixed_interval(fixed)[c(&quot;lower&quot;, &quot;upper&quot;, &quot;max_bias&quot;)], 3)</code></pre>
+<pre><code>#&gt;    lower    upper max_bias
+#&gt;    0.777    5.666    0.166</code></pre>
+<table>
+<colgroup>
+<col width="20%" />
+<col width="20%" />
+<col width="20%" />
+<col width="20%" />
+<col width="20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="right">Trial only</th>
+<th align="right">Full borrowing</th>
+<th align="right">Fixed, <em>B</em> = 0.5</th>
+<th align="left">Fixed 95% interval</th>
+<th align="right">Maximum contrast bias</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="right">3.000</td>
+<td align="right">3.295</td>
+<td align="right">3.222</td>
+<td align="left">[0.777, 5.666]</td>
+<td align="right">0.166</td>
+</tr>
+</tbody>
+</table>
+<p>The treated mean is 6.000 and the concurrent-control mean is 3.000.
+The external weighted mean is 2.333, so adding external information
+lowers the estimated control mean and increases the treatment contrast.
+Allowing a 0.5-unit discrepancy moves the estimate partway back toward
+3.000. The interval uses an estimated covariance in a small illustrative
+sample.</p>
+</div>
+</div>
+<div id="more-technical-details" class="section level2">
+<h2>4. More technical details</h2>
+<div id="check-the-role-of-the-bias-allowance" class="section level3">
+<h3>Check the role of the bias allowance</h3>
+<p>For the independent control means in the example, the concurrent
+variance is 1/3 and the external sandwich variance is 0.420. Adding 0.5²
+to their sum reduces the external fraction from about 0.443 to 0.332.
+Its signed coefficient in the treatment contrast is negative because the
+combined control mean is subtracted from the treated mean.</p>
+</div>
+<div id="reproduce-the-paper-tables" class="section level3">
+<h3>Reproduce the paper tables</h3>
+<p>From a checkout containing the reproduction scripts, run the
+following command in the repository root. It uses base R and the bundled
+simulation replicates.</p>
+<pre class="sh"><code>Rscript reproduce_tables.R</code></pre>
+<table>
+<colgroup>
+<col width="50%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">CSV under <code>results/tables/</code></th>
+<th align="left">Comparison</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><code>table_1.csv</code></td>
+<td align="left">Nine estimators across five sampling settings. Each
+setting reports bias, RMSE, coverage (%) and mean interval width.</td>
+</tr>
+<tr class="even">
+<td align="left"><code>table_s3.csv</code></td>
+<td align="left">The same S2 trials fitted with linear and quadratic
+baseline terms.</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>table_s4.csv</code></td>
+<td align="left">Coverage and width for four interval constructions
+across four patterns of group differences.</td>
+</tr>
+</tbody>
+</table>
+<p><a href="hctgls-implementation.Rmd">Editable R Markdown source</a> ·
+<a href="hctgls-implementation.html">Rendered implementation
+guide</a></p>
+</div>
+</div>
+
+
+
+<!-- code folding -->
+
+
+
+</body>
+</html>

@@ -1,14 +1,33 @@
-# Synthetic hybrid-trial study
+# Simulation tables
 
-The five settings compare 12 treatment-effect estimators on the same simulated trials. Four hundred participants are randomized in equal numbers to treatment and control. An independent sample contributes 800 external control outcomes. In S2 the same observations are analyzed with linear and quadratic bases, giving six analysis cells. The control outcome is generated under a zero treatment effect. Positive lower limits under additive treatment shifts use the paired estimates plus the specified shift.
+From the repository root, run `Rscript reproduce_tables.R`. Base R reads the saved simulated trials and writes `table_1.csv`, `table_s3.csv` and `table_s4.csv` to `results/tables/`.
 
-## Run from the seeds
+Tables 1 and S3 compare nine estimates on the same 1,000 simulated trials per setting. Each trial has 200 participants per randomized arm and 800 external controls. Table 1 uses a quadratic fit in S2. Table S3 compares it with the linear fit on the same trials. The nine columns cover RCT-only GLS, unweighted full GLS, AIPW, ACW, adaptive lasso and Design-weighted Borrowing GLS at four bias bounds (0, 0.10, 0.25 and 0.50). Table S4 uses a separate [unequal-randomization experiment](paired/README.md).
 
-From this directory, install the four R dependencies once.
+## Optional refits for Tables 1 and S3
+
+For a worked example of how the bias bound changes the GLS estimate, see the [implementation guide](https://yain22.github.io/hctGLS/hctgls-implementation.html).
+
+For the optional refits, install the R dependencies once.
 
 ```r
 install.packages(c("glmnet", "MASS", "nleqslv", "caret"))
 ```
+
+Run the commands below from `replication/simulation/`. The first refits seven of the nine columns from their seeds, including Design-weighted Borrowing GLS at 0 and 0.50. The second tabulates the supplied fits.
+
+```sh
+Rscript refit_recruitment.R 1000 4
+Rscript recruitment_table.R results/informative_sampling/refitted.csv.gz
+```
+
+A complete input file can supply all nine columns directly. If either 0.10 or 0.25 is missing, the script uses its saved fits only after matching the trial IDs and checking the RCT-only, full design-weighted and 0.50-bound estimates and interval half-widths against the archive. For new simulated trials, supply all nine fits for each replicate. The tabulator expects 1,000 replicates per setting and basis.
+
+The two augmented estimates use normal intervals. AIPW uses a pooled control regression and a unit working variance ratio. ACW uses entropy calibration and an estimated constant variance ratio. Adaptive lasso uses the software estimate and standard error before post-selection matching. [Li et al., Section 2.4](https://doi.org/10.1111/biom.13583) and [Gao et al., equation (1) and Remark 1](https://doi.org/10.1093/biomet/asae069).
+
+## Additional 12-method simulation study
+
+This earlier study compares 12 methods, including several adaptive borrowing rules, on the same five sampling settings. It also reports Monte Carlo standard errors and lower-limit probabilities under additive treatment shifts.
 
 The standalone summary helper also uses the R package `gmp` when large terms nearly cancel in a trial prediction or variance, or when summing variance components would erase the independent external contribution. The packaged estimator installs this dependency automatically.
 
@@ -16,7 +35,7 @@ The standalone summary helper also uses the R package `gmp` when large terms nea
 # Quick check with two datasets per setting
 Rscript run_simulation.R 2 1 results/smoke
 
-# Paper run with 1,000 datasets per setting and four workers
+# Full 12-method study with 1,000 datasets per setting and four workers
 Rscript run_simulation.R 1000 4 results/study
 ```
 
@@ -57,21 +76,4 @@ Rscript clipped_gap.R
 
 The two covariance experiments use the same R seed. Their finite Monte Carlo draws can differ from older releases generated with another random-number stream. The population and Gaussian calibration calculations are deterministic. The source package uses stored method-specific critical values for the archived simulation, while the calibration command can calculate new cells. The Gaussian diagnostics compare a quadrature rule against a refined rule at the least favourable grid point. The direct Gao implementation is vendored under its original licence.
 
-## Four-setting comparison
-
-See [the matched GLS and adaptive-lasso comparison](paired/README.md) for the study with 200 treated patients, 80 concurrent controls and 120 external controls.
-
-## Main simulation table and sensitivity to regression terms
-
-Run the following commands from this directory.
-
-    Rscript recruitment_table.R
-    Rscript refit_recruitment.R 1000 4
-    Rscript recruitment_table.R results/informative_sampling/refitted.csv.gz
-    Rscript design_study.R
-
-The first command rebuilds two tables from the archived paired estimates. Main Table 1 reports S0 through S4, with a quadratic fit for S2. The supplementary sensitivity table compares linear and quadratic fits for all seven methods on the same S2 trials. The output directory `results/informative_sampling/` contains their table rows in `design_results.tex` and `design_basis_results.tex`, respectively, and all 42 method-by-setting summaries in `six_cell_performance.csv`. The second command regenerates the 42,000 estimates and interval half-widths from the seeds. The third command rebuilds both tables from that file.
-
-The seven methods are trial-only GLS, unweighted full GLS, Li et al.'s full-data hybrid AIPW estimator, Gao et al.'s nonselective augmented calibration weighting estimator, their direct adaptive-lasso software fit, full design-weighted GLS and bounded design-weighted GLS. The hybrid AIPW fit uses a pooled control regression and a unit working variance ratio. The nonselective ACW fit uses entropy calibration and a constant estimated variance ratio. The two augmented estimators use normal intervals with fixed-group score variances. The direct lasso uses the software standard error with no matching cap. [Li et al., Section 2.4](https://doi.org/10.1111/biom.13583), [Gao et al., equation (1) and Remark 1](https://doi.org/10.1093/biomet/asae069).
-
-The last command refits both augmented estimators and three GLS rules in the two informative-sampling settings. It calculates population prediction gaps by quadrature and the paired change in coverage when design weights are introduced. Outputs are under results/informative_sampling/.
+`Rscript design_study.R` refits both augmented estimators and three GLS rules in the two informative-sampling settings. It calculates population prediction gaps by quadrature and the paired change in coverage when design weights are introduced. It writes to `results/informative_sampling/`.

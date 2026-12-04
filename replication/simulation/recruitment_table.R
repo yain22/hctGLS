@@ -1,54 +1,88 @@
-# Summarize the six paired scenario-by-basis combinations in the archived simulation.
-here <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(), value=TRUE)[1])))
-args <- commandArgs(trailingOnly=TRUE)
-input <- if (length(args)) args[1L] else file.path(here, "reference", "replicates.csv.gz")
-if (length(args)) message("Tabulating supplied simulation file: ", basename(input)) else
-  message("Tabulating archived replicates. To tabulate a refit, supply its CSV or CSV.gz file as the first argument.")
-out <- file.path(here, "results", "informative_sampling")
-tex_dir <- out
-dir.create(out, recursive=TRUE, showWarnings=FALSE)
-d <- read.csv(input)
-methods <- c("trial_gls","raw_gls","AIPW_R","Gao_paper_ACW","Gao_official_acw.lasso","design_gls","design_gls_B05")
-cells <- data.frame(setting=c("S0","S1","S2","S2","S3","S4"), degree=c(1,1,1,2,1,1),
-                    label=c("S0","S1","S2 linear","S2 quadratic","S3","S4"))
-d <- d[d$method %in% methods,]
-d$scenario <- substr(d$scenario,1,2)
-stopifnot(!anyDuplicated(d[c("scenario","degree","rep","method")]),
-          all(is.finite(d$estimate)),all(is.finite(d$halfwidth)),all(d$halfwidth>0))
-results <- vector("list",nrow(cells))
-metrics <- c("bias","rmse","coverage","mean_width")
-format_metric <- function(value, metric) {
-  if (metric != "coverage") value[abs(value) < .0005] <- 0
-  paste0("\\(", sprintf(if (metric == "coverage") "%.1f" else "%.3f", value), "\\)")
-}
-main_rows <- character()
-for (j in seq_len(nrow(cells))) {
-  cell <- d[d$scenario==cells$setting[j] & d$degree==cells$degree[j],]
-  results[[j]] <- do.call(rbind,lapply(methods,function(m) {
-    z <- cell[cell$method==m,]
-    stopifnot(identical(sort(z$rep),seq_len(1000L)))
-    data.frame(setting=cells$label[j],method=m,bias=mean(z$estimate),
-      rmse=sqrt(mean(z$estimate^2)),coverage=100*mean(abs(z$estimate)<=z$halfwidth),
-      mean_width=2*mean(z$halfwidth))
-  }))
-  if (cells$setting[j] == "S2" && cells$degree[j] == 1L) next
-  for (k in seq_along(metrics)) {
-    number <- format_metric(results[[j]][[metrics[k]]], metrics[k])
-    row <- c(if(k==1L)cells$setting[j] else "",c("Bias","RMSE","Coverage","Width")[k],number)
-    main_rows <- c(main_rows,paste0(paste(row,collapse=" & "),"\\\\",if(k==4L && j<nrow(cells))"[3pt]" else ""))
-  }
-}
-write.csv(do.call(rbind,results),file.path(out,"six_cell_performance.csv"),row.names=FALSE)
-writeLines(main_rows,file.path(tex_dir,"design_results.tex"))
+# Reproduce Table 1 and Table S3 from simulated estimates and interval half-widths.
+# Rscript recruitment_table.R [replicate CSV or CSV.gz] [output directory]
+script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])
+here <- dirname(normalizePath(script))
+args <- commandArgs(trailingOnly = TRUE)
+reference <- file.path(here, "reference")
+input <- if (length(args)) args[1] else file.path(reference, "replicates.csv.gz")
+out <- if (length(args) >= 2L) args[2] else file.path(here, "results", "informative_sampling")
 
-linear <- results[[which(cells$setting == "S2" & cells$degree == 1L)]]
-quadratic <- results[[which(cells$setting == "S2" & cells$degree == 2L)]]
-method_labels <- c("Trial-only GLS", "Unweighted full GLS", "Hybrid AIPW", "Gao ACW",
-                   "Uncapped lasso", "Design full GLS", "Design bounded GLS")
-sensitivity_rows <- character(length(methods))
-for (j in seq_along(methods)) {
-  values <- c(vapply(metrics, function(m) format_metric(linear[[m]][j],m), character(1)),
-              vapply(metrics, function(m) format_metric(quadratic[[m]][j],m), character(1)))
-  sensitivity_rows[j] <- paste0(paste(c(method_labels[j],values),collapse=" & "),"\\\\")
+methods <- c("trial_gls", "raw_gls", "AIPW_R", "Gao_paper_ACW", "Gao_official_acw.lasso",
+             "design_gls", "design_gls_B01", "design_gls_B025", "design_gls_B05")
+labels <- c("RCT-only GLS", "Unweighted full GLS", "AIPW", "ACW", "Adaptive lasso",
+            "Design-weighted B=0", "Design-weighted B=0.10", "Design-weighted B=0.25",
+            "Design-weighted B=0.50")
+metrics <- c("Bias", "RMSE", "Coverage", "Width")
+key <- c("scenario", "degree", "rep", "method")
+read_fits <- function(path) {
+  x <- read.csv(path)[c(key, "estimate", "halfwidth")]
+  x$scenario <- substr(x$scenario, 1, 2)
+  x[x$method %in% methods, ]
 }
-writeLines(sensitivity_rows,file.path(tex_dir,"design_basis_results.tex"))
+
+fits <- read_fits(input)
+missing <- setdiff(c("design_gls_B01", "design_gls_B025"), fits$method)
+if (length(missing)) {
+  # The earlier archive contains seven methods. Pair its fits with the two bounded fits.
+  if (length(args)) {
+    anchor <- function(x) {
+      x <- x[x$method %in% c("trial_gls", "design_gls", "design_gls_B05"), ]
+      x[order(x$scenario, x$degree, x$rep, x$method), ]
+    }
+    supplied <- anchor(fits)
+    original <- anchor(read_fits(file.path(reference, "replicates.csv.gz")))
+    if (!isTRUE(all.equal(supplied[key], original[key], check.attributes = FALSE)) ||
+        !isTRUE(all(abs(supplied$estimate - original$estimate) <= 1e-9)) ||
+        !isTRUE(all(abs(supplied$halfwidth - original$halfwidth) <= 1e-9)))
+      stop("The supplied fits do not match the archived bounded replicates.")
+  }
+  extra <- read_fits(file.path(reference, "bounded_replicates.csv.gz"))
+  fits <- rbind(fits, extra[extra$method %in% missing, ])
+}
+stopifnot(!anyDuplicated(fits[key]), all(is.finite(fits$estimate)),
+          all(is.finite(fits$halfwidth)), all(fits$halfwidth > 0))
+
+settings <- c("S0", "S1", "S2", "S2", "S3", "S4")
+degrees <- c(1, 1, 1, 2, 1, 1)
+groups <- c("S0", "S1", "S2 linear", "S2 quadratic", "S3", "S4")
+summaries <- tables <- vector("list", length(groups))
+for (i in seq_along(groups)) {
+  cell <- fits[fits$scenario == settings[i] & fits$degree == degrees[i], ]
+  values <- vapply(methods, function(method) {
+    z <- cell[cell$method == method, ]
+    stopifnot(identical(sort(z$rep), seq_len(1000L)))
+    # The true treatment effect is zero in all five settings.
+    c(mean(z$estimate), sqrt(mean(z$estimate^2)),
+      100 * mean(abs(z$estimate) <= z$halfwidth), 2 * mean(z$halfwidth))
+  }, numeric(4))
+  summaries[[i]] <- data.frame(setting = groups[i], method = methods, bias = values[1, ],
+                               rmse = values[2, ], coverage = values[3, ], mean_width = values[4, ])
+  display <- values
+  for (k in seq_along(metrics)) {
+    v <- values[k, ]
+    if (metrics[k] != "Coverage") v[abs(v) < 0.0005] <- 0
+    display[k, ] <- sprintf(if (metrics[k] == "Coverage") "%.1f" else "%.3f", v)
+  }
+  colnames(display) <- labels
+  tables[[i]] <- data.frame(Setting = settings[i], Metric = metrics, display, check.names = FALSE)
+}
+
+dir.create(out, recursive = TRUE, showWarnings = FALSE)
+write.csv(do.call(rbind, summaries), file.path(out, "six_cell_performance.csv"), row.names = FALSE)
+write_table <- function(table, csv, tex) {
+  write.csv(table, file.path(out, csv), row.names = FALSE)
+  rows <- character(nrow(table))
+  for (i in seq_along(rows)) {
+    group <- if (table$Metric[i] == "Bias") table[i, 1] else ""
+    numbers <- paste0("\\(", unlist(table[i, -(1:2)], use.names = FALSE), "\\)")
+    gap <- if (table$Metric[i] == "Width" && i < nrow(table)) "[3pt]" else ""
+    rows[i] <- paste0(paste(c(group, table$Metric[i], numbers), collapse = " & "), "\\\\", gap)
+  }
+  writeLines(rows, file.path(out, tex))
+}
+main <- do.call(rbind, tables[c(1, 2, 4, 5, 6)])
+write_table(main, "table_1.csv", "design_results.tex")
+basis <- do.call(rbind, tables[3:4])
+names(basis)[1] <- "Basis"
+basis$Basis <- rep(c("Linear", "Quadratic"), each = 4)
+write_table(basis, "table_s3.csv", "design_basis_results.tex")
