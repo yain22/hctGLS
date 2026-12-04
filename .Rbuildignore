@@ -7,3 +7,5 @@
 ^replication$
 ^docs$
 ^data$
+^reproduce_tables\.R$
+^results$

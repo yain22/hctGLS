@@ -8,6 +8,24 @@
 
 Estimate a treatment effect in a hybrid randomized trial using a regression summary from external controls. The randomized trial supplies both treatment arms and defines the target population. The external regression supplies an additional estimate of the control mean after averaging its predictions over trial participants. The package combines these summaries using their joint covariance and lets the analyst specify how far the transported mean may differ from the trial control mean.
 
+## Reproduce the simulation tables
+
+Run this command from the repository root.
+
+```sh
+Rscript reproduce_tables.R
+```
+
+The script uses base R and the saved simulated trials. It writes three CSV files to `results/tables/`.
+
+| File | Paper table |
+| --- | --- |
+| `table_1.csv` | Bias, RMSE, coverage and interval width across five sampling settings |
+| `table_s3.csv` | Sensitivity to linear or quadratic adjustment in S2 |
+| `table_s4.csv` | Coverage and width of four intervals under unequal randomization |
+
+The [HTML implementation guide](https://yain22.github.io/hctGLS/hctgls-implementation.html) works through the estimator and interval calculations. [R Markdown source](docs/hctgls-implementation.Rmd).
+
 ## Installation
 
 From R 4.2 or later, install the package from GitHub.
@@ -29,6 +47,8 @@ Installation includes the `gmp` dependency. The solver uses rational arithmetic 
 | `fixed_interval()` | Calibrates a two-sided interval for a fixed linear rule over a prespecified range of discrepancies. |
 
 The [implementation guide](docs/implementation.md) follows the same quantities from the control regression to the treatment contrast.
+
+If outcomes or covariates share a large offset relative to the differences of interest, subtract a common reference value from the original observations before fitting the external regression or forming trial summaries. Use the same reference and units in both sources. The external coefficients and their covariance must correspond to that centred regression. Once rounding has erased a difference from a supplied summary, subsequent centring cannot recover it.
 
 ## Toy analysis
 
@@ -61,7 +81,7 @@ Both allowances are in outcome units. In `gls_fit()`, `B` determines the externa
 | Analysis | Entry point | Data |
 | --- | --- | --- |
 | Toy example | `Rscript inst/reproduce/toy_example.R` | Six illustrative trial observations and four external controls defined in the script. |
-| Paired simulations | [Simulation instructions](replication/simulation/README.md) | Synthetic data generated from fixed seeds, with archived replicate results for rebuilding the tables. |
+| Simulation refits and additional studies | [Five sampling settings](replication/simulation/README.md) and [unequal randomization](replication/simulation/paired/README.md) | Synthetic data generated from fixed seeds. |
 | Continuous glucose monitoring | [Clinical instructions](replication/clinical/README.md) | Obtain the trial and registry files from the study custodian, then supply the two archives to the analysis script. |
 
 To run the toy analysis from an installed package, use `source(system.file("reproduce", "toy_example.R", package = "hctGLS"))`. The full replication scripts are in the repository checkout. For questions or reproducibility reports, [open an issue](https://github.com/yain22/hctGLS/issues).

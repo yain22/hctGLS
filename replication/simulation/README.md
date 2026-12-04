@@ -1,20 +1,41 @@
-# Synthetic hybrid-trial study
+# Simulation tables
 
-The five settings compare 12 treatment-effect estimators on the same simulated trials. Four hundred participants are randomized in equal numbers to treatment and control. An independent sample contributes 800 external control outcomes. In S2 the same observations are analyzed with linear and quadratic bases, giving six analysis cells. The control outcome is generated under a zero treatment effect. Positive lower limits under additive treatment shifts use the paired estimates plus the specified shift.
+From the repository root, run `Rscript reproduce_tables.R`. Base R reads the saved simulated trials and writes `table_1.csv`, `table_s3.csv` and `table_s4.csv` to `results/tables/`.
 
-## Run from the seeds
+Tables 1 and S3 compare nine estimates on the same 1,000 simulated trials per setting. Each trial has 200 participants per randomized arm and 800 external controls. Table 1 uses a quadratic fit in S2. Table S3 compares it with the linear fit on the same trials. The nine columns cover RCT-only GLS, unweighted full GLS, AIPW, ACW, adaptive lasso and Design-weighted Borrowing GLS at four bias bounds (0, 0.10, 0.25 and 0.50). Table S4 uses a separate [unequal-randomization experiment](paired/README.md).
 
-From this directory, install the four R dependencies once.
+## Optional refits for Tables 1 and S3
+
+For a worked example of how the bias bound changes the GLS estimate, see the [implementation guide](https://yain22.github.io/hctGLS/hctgls-implementation.html).
+
+For the optional refits, install the R dependencies once.
 
 ```r
 install.packages(c("glmnet", "MASS", "nleqslv", "caret"))
 ```
 
+Run the commands below from `replication/simulation/`. The first refits seven of the nine columns from their seeds, including Design-weighted Borrowing GLS at 0 and 0.50. The second tabulates the supplied fits.
+
+```sh
+Rscript refit_recruitment.R 1000 4
+Rscript recruitment_table.R results/informative_sampling/refitted.csv.gz
+```
+
+A complete input file can supply all nine columns directly. If either 0.10 or 0.25 is missing, the script uses its saved fits only after matching the trial IDs and checking the RCT-only, full design-weighted and 0.50-bound estimates and interval half-widths against the archive. For new simulated trials, supply all nine fits for each replicate. The tabulator expects 1,000 replicates per setting and basis.
+
+The two augmented estimates use normal intervals. AIPW uses a pooled control regression and a unit working variance ratio. ACW uses entropy calibration and an estimated constant variance ratio. Adaptive lasso uses the software estimate and standard error before post-selection matching. [Li et al., Section 2.4](https://doi.org/10.1111/biom.13583) and [Gao et al., equation (1) and Remark 1](https://doi.org/10.1093/biomet/asae069).
+
+## Additional 12-method simulation study
+
+This earlier study compares 12 methods, including several adaptive borrowing rules, on the same five sampling settings. It also reports Monte Carlo standard errors and lower-limit probabilities under additive treatment shifts.
+
+The standalone summary helper also uses the R package `gmp` when large terms nearly cancel in a trial prediction or variance, or when summing variance components would erase the independent external contribution. The packaged estimator installs this dependency automatically.
+
 ```sh
 # Quick check with two datasets per setting
 Rscript run_simulation.R 2 1 results/smoke
 
-# Paper run with 1,000 datasets per setting and four workers
+# Full 12-method study with 1,000 datasets per setting and four workers
 Rscript run_simulation.R 1000 4 results/study
 ```
 
@@ -38,37 +59,21 @@ Fixed-bound GLS uses the folded-normal critical value with $B=0.5$. The REML, th
 
 The `Gao_paper_ACW` comparator implements the baseline equation (1), using the article's working variance ratio and within-source influence-function variance. The `Gao_official_acw.lasso` comparator reports the authors' direct postselection software output. The upstream implementation uses its own variance ratio, zero-bias indicators and tuning criterion. With no selected external controls the adapter returns its trial AIPW fit. All 6,000 reported fits selected some external controls. The published selective algorithm includes a matching cap that would select zero controls in this balanced trial. These two comparator labels distinguish the implementations used. See the [article](https://doi.org/10.1093/biomet/asae069) and [pinned upstream release](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c).
 
-## Optional Python calculations
+## Additional R calculations
 
-Install NumPy, SciPy and Matplotlib in the Python environment used for these commands. Python 3.11 or later is required for the exhibit script. Versions used for the archived fits are in `reference/software_versions.csv`.
+From this directory, use the archived replicate file or supply a fresh simulation output file. Exhibits use paired replicates from all six study cells. To regenerate the critical values, install the R package `jsonlite`.
 
 ```sh
-python -m pip install numpy scipy matplotlib
-
-# Main simulation plot, adjustment plot and simulation tables from the archived fits
-python python/exhibits.py reference/replicates.csv.gz results/exhibits
-
-# Or generate these exhibits from the new R run
-python python/exhibits.py results/study/replicates.csv results/study/exhibits
-
-# Population expectations, projection coefficients and transported gaps
-python python/population_truth.py results/truth
-
-# Regenerate the adaptive critical values and apply them to the saved point fits
-python python/calibration.py results/study 4
+Rscript exhibits.R reference/replicates.csv.gz results/exhibits
+Rscript population_truth.R results/truth
+Rscript calibration.R results/study 4
 Rscript finalize.R results/study
-
-# Separate 20,000-replicate Gaussian experiments, followed by Figure 2
-python python/covariance_stress.py results/gaussian
-python python/covariance_unbiased.py results/gaussian
-python python/coverage_geometry.py results/gaussian
-
-# Width and coverage for the bound-dependent clipped-gap example
-python python/clipped_gap.py
+Rscript covariance_stress.R results/gaussian
+Rscript covariance_unbiased.R results/gaussian
+Rscript coverage_geometry.R results/gaussian
+Rscript clipped_gap.R
 ```
 
-`results/gaussian/figure2.pdf` reproduces both panels of Figure 2. `coverage_geometry.pdf` is a companion display of the borrowing rules and calibrated and uncalibrated coverage.
+The two covariance experiments use the same R seed. Their finite Monte Carlo draws can differ from older releases generated with another random-number stream. The population and Gaussian calibration calculations are deterministic. The source package uses stored method-specific critical values for the archived simulation, while the calibration command can calculate new cells. The Gaussian diagnostics compare a quadrature rule against a refined rule at the least favourable grid point. The direct Gao implementation is vendored under its original licence.
 
-The R pipeline reads 1,100 stored method-specific critical values covering the paper's seeds. Python calibration regenerates values from the used grid cells, including the empirical-Bayes cutoff, quadrature and guard against between-grid gaps. The integration starts at order 16 and checks each bound at double the order. A failed check triggers recalibration of the whole rule/ratio group at successively finer orders through 128. New settings can require new cells. In that case the R driver saves its fits and cell list before requesting recalibration. Use the calibration and finalization commands above with that output directory. Slight differences at roughly the last few numerical digits can arise when a subset of replicates changes a quadrature integration endpoint. The clipped-gap calculation prints its results to standard output.
-
-The `vendor/SelectiveIntegrative` directory contains the authors' R sources, package description and original licence declaration for version 0.5, with the corresponding MIT text in `vendor/LICENSE-MIT.txt`. The study sources these functions locally. The R package dependencies are resolved by the R installation.
+`Rscript design_study.R` refits both augmented estimators and three GLS rules in the two informative-sampling settings. It calculates population prediction gaps by quadrature and the paired change in coverage when design weights are introduced. It writes to `results/informative_sampling/`.
