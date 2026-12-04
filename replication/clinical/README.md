@@ -1,6 +1,6 @@
 # Six-month continuous glucose monitoring analysis
 
-This analysis estimates a descriptive treatment contrast in six-month change in glycated haemoglobin among 442 trial participants with complete records (229 treated and 213 concurrent controls). The external regression uses the 273 T1D Exchange registry patients with measured outcomes. It predicts the control mean over the 440 trial participants who met the external eligibility criteria. The other two participants contribute to the treatment contrast through their trial records. A second analysis restricts both the contrast and external prediction to the 440 eligible participants.
+The paper compares six-month change in glycated haemoglobin (HbA1c) between the 229 trial participants assigned to continuous glucose monitoring and the 213 assigned to control. All 442 had complete trial records. We fit the external regression using the 273 registry controls with six-month outcomes and average its predictions over the 440 trial participants who met the registry baseline criteria. One participant in each trial arm had baseline HbA1c of 10% or higher. Both contribute to the randomized comparison.
 
 ## Data
 
@@ -16,7 +16,7 @@ Rscript replication/clinical/reproduce.R data/trial.zip data/registry.zip
 
 The cohort readers use the designated baseline and week-26 central-laboratory measurements in the trial. For the registry they find the earliest eligible visit with baseline nonuse of continuous monitoring, then the HbA1c measurement closest to month 6 within months 5–7 inclusive. Measurements equally far from month 6 are resolved in favor of the earlier date. The [synthetic endpoint test](tests/registry-endpoint.R) exercises both boundaries, ties and assay priority. All private patient-level processing takes place locally. The runner builds a temporary cohort cache once and removes it after the R analyses.
 
-The driver builds the cohorts, fits the trial and external regressions, then writes the full and eligible treatment contrasts. Next it computes the three clinical projections and checks their derivatives, estimates uncertainty in the fitted adjustment slopes, and runs 3,000 patient bootstrap refits. The final clinical projection figure uses the resulting aggregate tables. Outputs are in `replication/clinical/results/`, apart from `replication/clinical/borrowing_sensitivity.pdf`.
+The driver builds the cohorts, fits the trial and external regressions, and writes the treatment contrasts. It also computes the three clinical projections and checks their derivatives, estimates uncertainty in the fitted adjustment slopes, and runs 3,000 patient bootstrap refits. The final clinical projection figure uses the resulting aggregate tables. Outputs are in `replication/clinical/results/`, apart from `replication/clinical/borrowing_sensitivity.pdf`.
 
 | Files in `results/` | Contents |
 | --- | --- |
@@ -26,7 +26,7 @@ The driver builds the cohorts, fits the trial and external regressions, then wri
 | `arm_retention.csv`, `cohort_arm_retention.csv` | Eligibility and follow-up in the randomized arms |
 | `nonresponse_shift.csv` | Fixed-weight sensitivity to a difference in mean response between measured and unmeasured registry outcomes |
 | `stratified_gls.csv`, `stratified_intervals.csv` | Working sensitivity analyses using approximate trial randomization strata |
-| `full_trial.csv` | Treatment contrasts and working intervals for all 442 complete records and for the 440 eligible participants |
+| `full_trial.csv` | `Complete trial` gives the 442-participant contrasts and approximate intervals. The additional `Shared eligibility` rows give a separate contrast restricted to 440 participants. |
 | `projections.csv`, `paired_changes.csv`, `curvature_decomposition.csv` | Raw, response-weighted and quadratic predictions, paired changes and their standard errors |
 | `missing_outcome_envelope.csv`, `clinical_projection.pdf` | Sensitivity to missing registry outcomes and the clinical projection figure |
 | `retained_slopes.csv`, `bootstrap.csv` | Uncertainty from estimating the adjustment slopes and patient bootstrap intervals |

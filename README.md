@@ -5,7 +5,7 @@
 [![R version](https://img.shields.io/badge/R-%3E%3D%204.2.0-276DC3?logo=r&logoColor=white)](DESCRIPTION)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
 
-`hctGLS` estimates a treatment effect in a randomized trial by borrowing information from external controls. Code the randomized arms as `a = 1` for treatment and `a = 0` for control. The package includes a toy analysis, and the repository provides [R code to reproduce Tables 1, S3 and S4](#reproduce-the-paper-tables).
+`hctGLS` estimates a treatment effect in a randomized trial by borrowing information from external controls. The randomized arms are coded `a = 1` for treatment and `a = 0` for control. The repository includes a toy analysis, [R code for Tables 1, S3 and S4](#run-the-toy-example-simulations-and-clinical-application), and a continuous glucose monitoring application.
 
 ## Installation
 
@@ -16,7 +16,7 @@ remotes::install_github("yain22/hctGLS", dependencies = TRUE)
 
 ## hctGLS implementation
 
-Following Algorithm S1 in the supplement, fit the external control regression with inverse inclusion weights, average its predictions over the trial participants, and combine that prediction with the randomized arm estimates by generalized least squares. The allowance `B` bounds the error in the predicted control mean, in outcome units. It determines both how much the estimate borrows and how the interval accounts for bias. The [HTML manual](https://yain22.github.io/hctGLS/hctgls-implementation.html) works through these calculations in R. The [R Markdown source](docs/hctgls-implementation.Rmd) is editable.
+Following Algorithm S1 in the supplement, hctGLS fits an external control regression with inverse inclusion weights, averages its predictions over trial participants, and combines that prediction with the randomized arm estimates by generalized least squares. The analyst specifies a bound `B` on the absolute bias of the predicted control mean, in outcome units. It determines how much to borrow and how to adjust the interval. The [HTML manual](https://yain22.github.io/hctGLS/hctgls-implementation.html) works through one estimate and its interval in R. The [R Markdown source](docs/hctgls-implementation.Rmd) contains all four calculations.
 
 ## Toy analysis
 
@@ -49,32 +49,29 @@ round(fixed_interval(fit)[c("lower", "upper")], 3)
 
 The trial control mean is 3.000 and the weighted external mean is 2.333. Borrowing lowers the estimated control mean and increases the treatment contrast. The interval uses the estimated sampling covariance from these ten observations.
 
-## Reproduce the paper tables
+<a name="reproduce-the-paper-tables"></a>
 
-From the repository root, run this line in R or RStudio. It uses base R and the saved simulation replicates.
+## Run the toy example, simulations and clinical application
+
+To reproduce **Tables 1, S3 and S4**, [download the repository](https://github.com/yain22/hctGLS/archive/refs/heads/main.zip), unzip it and run the following line in R or RStudio from the folder containing `reproduce_tables.R`.
 
 ```r
 source("reproduce_tables.R")
 ```
 
-The command-line equivalent is `Rscript reproduce_tables.R`. Both write the following files to `results/tables/`.
+The command uses base R to calculate the tables from saved simulation replicates and writes three CSVs to `results/tables/`. From a terminal, run `Rscript reproduce_tables.R`.
 
-| Paper table | Calculation | Output |
+| Study | R script | Results |
 | --- | --- | --- |
-| Table 1 | [Bias, RMSE, coverage and interval width](replication/simulation/recruitment_table.R) for nine estimates under five sampling settings | `table_1.csv` |
-| Table S3 | [Linear and quadratic regression fits](replication/simulation/recruitment_table.R) on the same 1,000 simulated trials in setting S2 | `table_s3.csv` |
-| Table S4 | [Coverage and width of paired intervals](replication/simulation/paired/paired_table.R) under unequal randomization | `table_s4.csv` |
+| Toy example | [toy_example.R](inst/reproduce/toy_example.R) | RCT-only, full-borrowing and bounded GLS estimates, with a bias-adjusted interval for the bounded estimate |
+| Table 1 · Five sampling settings | [recruitment_table.R](replication/simulation/recruitment_table.R) | Bias, RMSE, coverage and interval width for nine estimates. [View Table 1](replication/simulation/tests/published/table_1.csv) |
+| Table S3 · Choice of regression terms | [recruitment_table.R](replication/simulation/recruitment_table.R) | Linear and quadratic fits on the same 1,000 simulated trials in S2. [View Table S3](replication/simulation/tests/published/table_s3.csv) |
+| Table S4 · Unequal randomization | [paired_table.R](replication/simulation/paired/paired_table.R) | Coverage and width for four interval procedures on paired replicates. [View Table S4](replication/simulation/tests/published/table_s4.csv) |
+| Continuous glucose monitoring | [reproduce.R](replication/clinical/reproduce.R) | Six-month HbA1c contrasts among 442 trial participants, using data from 273 external controls for borrowing. [Study archives and instructions](replication/clinical/README.md) |
 
-## Run the toy example, simulations and clinical application
+For seed-based refits, the [five-setting simulation instructions](replication/simulation/README.md) cover seven of the nine columns in Tables 1 and S3. The other two columns use archived fits at `B = 0.10` and `B = 0.25`. The [unequal-randomization instructions](replication/simulation/paired/README.md) give the refit commands for Table S4.
 
-| Study | R script | Result |
-| --- | --- | --- |
-| Toy example | [toy_example.R](inst/reproduce/toy_example.R) | Trial-only, full-borrowing and bounded estimates with a bias-adjusted interval |
-| Five sampling settings | [refit_recruitment.R](replication/simulation/refit_recruitment.R) | Seed-based refits for seven columns of Tables 1 and S3. The [simulation instructions](replication/simulation/README.md) describe the saved fits for the two additional bounds. |
-| Unequal randomization | [strata_comparison.R](replication/simulation/paired/strata_comparison.R) | Paired GLS and adaptive-lasso fits. The [paired simulation instructions](replication/simulation/paired/README.md) give the interval calculations. |
-| Continuous glucose monitoring | [reproduce.R](replication/clinical/reproduce.R) | Six-month HbA1c contrasts. The [clinical instructions](replication/clinical/README.md) identify the two study archives available through the data custodian. |
-
-To run the toy script from the installed package in R or RStudio:
+The installed package also includes the toy analysis. Run it in R or RStudio with the following command.
 
 ```r
 source(system.file("reproduce", "toy_example.R", package = "hctGLS"))

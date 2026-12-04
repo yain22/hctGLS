@@ -4,16 +4,20 @@ output:
   html_document:
     toc: true
     toc_depth: 3
-    pandoc_args: ["--mathml"]
-    theme: null
-    highlight: null
-    mathjax: null
+    number_sections: false
+    theme: readable
+    highlight: tango
+    math_method: mathml
     self_contained: true
+    code_folding: show
+    code_download: true
     css: implementation.css
 lang: en
 ---
 
-This guide follows one treatment-effect estimate from the external control regression to a bias-adjusted confidence interval. The target is the mean outcome under treatment minus the mean under control among trial entrants. Concurrent controls anchor the comparison. External controls supply a second prediction of the trial control mean.
+This guide works through Algorithm S1 of the supplement in R, from the external control regression to a bias-adjusted confidence interval. The target is the mean outcome under treatment minus the mean under control among trial entrants. Concurrent controls anchor the comparison. External controls supply a second prediction of the trial control mean.
+
+[R Markdown source](hctgls-implementation.Rmd) · [Package repository](https://github.com/yain22/hctGLS)
 
 ## 1. Data and notation
 
@@ -26,9 +30,9 @@ This guide follows one treatment-effect estimate from the external control regre
 
 Write *M* for the estimated external prediction averaged over trial participants. Write δ for its population target minus the true trial control mean. A positive δ means the external prediction is too high. The observed difference between external and concurrent means contains sampling error, so choosing *B* requires information or judgment beyond that observed difference.
 
-## 2. Implementation steps
+## 2. hctGLS implementation steps {#implementation-steps}
 
-### 1. Fit the external control regression {#external-fit}
+### [Step 1]{.step-tag} Fit the external control regression {#external-fit}
 
 Let \(z(x)=(1,h(x)^\top)^\top\). With inclusion probability \(\pi_j\) for external record \(j\), the weighted regression estimates
 
@@ -59,7 +63,7 @@ external <- external_regression(ext$y, h = as.matrix(ext["x"]),
 round(external$gamma, 3)
 ```
 
-### 2. Predict the trial control mean {#trial-prediction}
+### [Step 2]{.step-tag} Predict the trial control mean {#trial-prediction}
 
 `trial_moments(y, a, h, external)` averages the fitted regression over the baseline profiles of **all randomized participants**. Its trial vector *W* contains the treated baseline means and outcome mean, followed by the concurrent-control baseline means and outcome mean. Appending *M* gives the vector of observations *Z*.
 
@@ -80,7 +84,7 @@ The last entry is the external prediction. The preceding four are the baseline a
 
 If a large measurement offset obscures small differences through round-off, subtract the same constant from outcomes in both sources before fitting.
 
-### 3. Choose the borrowing allowance and fit GLS {#fixed-borrowing}
+### [Step 3]{.step-tag} Choose the borrowing allowance and fit GLS {#fixed-borrowing}
 
 `gls_fit(stack, method = "trial")` gives the trial-only GLS contrast. `method = "full"` sets *B* = 0. With `method = "fixed", B = ...`, the estimator minimizes the sum of its sampling variance and its largest squared bias over |δ| ≤ *B*, among calibrated linear estimators. If the fitted coefficient of the external prediction is *a*, the largest absolute bias allowed in the treatment contrast is |*a*|*B*.
 
@@ -101,7 +105,7 @@ round(c(trial_only = trial_only$estimate, full = full$estimate,
         fixed = fixed$estimate), 3)
 ```
 
-### 4. Calibrate the interval {#interval}
+### [Step 4]{.step-tag} Calibrate the interval {#interval}
 
 The sampling standard error is \(s=(w_B^\top Vw_B)^{1/2}\). Set \(u=B|w_B^\top b|/s\). For nominal level \(1-\alpha\), the critical value \(c\) solves
 
@@ -117,11 +121,20 @@ ci <- fixed_interval(fixed)
 round(ci[c("lower", "estimate", "upper", "se", "max_bias")], 3)
 ```
 
-The finite-sample coverage guarantee requires Gaussian summaries, a known common sampling covariance, a prespecified allowance and |δ| ≤ *B*. With estimated covariance the interval is approximate; the large-sample argument also requires a centered joint limit and consistent estimation of its covariance on the relevant scale. Selecting *B* from the analysis records requires its own calibration.
+The finite-sample coverage guarantee requires Gaussian summaries, a known common sampling covariance, a prespecified allowance and |δ| ≤ *B*. With estimated covariance the interval is approximate. The large-sample argument also requires a centered joint limit and consistent estimation of its covariance on the relevant scale. Selecting *B* from the analysis records requires its own calibration.
 
 ## 3. Algorithm summary
 
-The example uses external regression coefficients and trial baselines to predict the control mean, then fits one contrast with the joint covariance. Holding those inputs fixed isolates the effect of changing the allowance.
+::: {.algorithm-box}
+**Algorithm S1 in the worked example**
+
+1. Fit the external regression with inverse inclusion weights to obtain the coefficients and their covariance.
+2. Average the fitted outcomes over trial baselines. Append this prediction to the trial summaries and calculate their joint covariance.
+3. Given the allowance *B*, solve the GLS equations for the weights and form the treatment contrast.
+4. Calculate its sampling standard error and use the largest allowed bias to calibrate the interval.
+:::
+
+Holding the data and fitted covariance fixed shows how the treatment contrast changes with the allowance. At zero the estimator borrows fully. As the allowance grows, the contrast approaches the trial-only estimate.
 
 ```{r borrowing-curve, fig.width=6.7, fig.height=3.1, dpi=145, echo=FALSE, fig.alt="As the allowance increases, the fitted treatment contrast approaches the trial-only estimate.", fig.cap="Treatment contrast across bias allowances in the synthetic trial. The dashed line is the trial-only GLS estimate; the marked point uses the allowance from the worked example."}
 allowance <- seq(0, 1.6, length.out = 101)
@@ -186,4 +199,12 @@ Rscript reproduce_tables.R
 | `table_s3.csv` | The same S2 trials fitted with linear and quadratic baseline terms. |
 | `table_s4.csv` | Coverage and width for four interval constructions across four patterns of group differences. |
 
-[Editable R Markdown source](hctgls-implementation.Rmd) · [Rendered implementation guide](hctgls-implementation.html)
+### Run or rebuild this manual
+
+Open `docs/hctgls-implementation.Rmd` in RStudio to run the chunks in order or select **Knit** to rebuild the guide. The **Code** menu on the HTML page lets you show or hide code and download the source. To rebuild the complete page, use the repository copy, which includes the stylesheet and package logo.
+
+With `hctGLS`, `rmarkdown`, `knitr` and Pandoc installed, run this command from the repository root. RStudio includes Pandoc.
+
+```r
+rmarkdown::render("docs/hctgls-implementation.Rmd")
+```
