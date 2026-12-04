@@ -1,12 +1,12 @@
 # Six-month HCT cohort construction. No imputation or effect estimation.
-# Existing six-month code and the ECT project are read-only dependencies.
 # A is ORIGINAL randomization: original controls were offered CGM after week 26.
 
-cgm_6m_spec <- function(trial_zip, registry_zip) list(
+cgm_6m_spec <- function(trial_zip, registry_zip, hba1c_upper = 10) list(
   trial_zip = trial_zip, registry_zip = registry_zip,
   baseline_window = c(-3, 0), primary_window = c(5, 7),
   window4_8 = c(4, 8), target_month = 6,
   trial_assignment_probability = .5,
+  hba1c_upper = hba1c_upper,
   covariates = c("hba1c0", "age", "duration", "male", "pump"),
   endpoint = "Week-26/6-month HbA1c minus baseline, percentage points",
   trial_selection = "Observed baseline/follow-up pair and shared covariates",
@@ -75,6 +75,7 @@ cgm_6m_summary <- function(y) {
 }
 
 load_cgm_hct_6m_cohorts <- function(adapter_dir, spec, builder_path = NULL) {
+  if (is.null(spec$hba1c_upper)) spec$hba1c_upper <- 10
   stopifnot(
     dir.exists(adapter_dir), file.exists(spec$trial_zip),
     file.exists(spec$registry_zip), spec$target_month == 6,
@@ -125,7 +126,7 @@ load_cgm_hct_6m_cohorts <- function(adapter_dir, spec, builder_path = NULL) {
     message("Building registry nearest-6-month window ", paste(window, collapse = "-"))
     adapter_env$cgm_read_registry_tables(visits, labs,
       baseline_window = spec$baseline_window, followup_window = window,
-      target_month = spec$target_month
+      target_month = spec$target_month, hba1c_upper = spec$hba1c_upper
     )
   })
   indexed <- lapply(registry_raw, function(z)
@@ -136,17 +137,21 @@ load_cgm_hct_6m_cohorts <- function(adapter_dir, spec, builder_path = NULL) {
     identical(indexed$primary$index_month, d$index_month),
     identical(indexed$primary$hba1c0, d$hba1c0)
   )
-  # Check the prespecified cohort counts before effect estimation.
+  # The original registry counts apply to the published 10% threshold.
   validation <- data.frame(
     Scenario = c("primary", "window4_8"),
     Indexed = vapply(indexed, nrow, integer(1)),
     Observed = vapply(indexed, function(d) sum(d$observed_hba1c_followup), integer(1)),
     Model = vapply(external, nrow, integer(1)), row.names = NULL
   )
-  stopifnot(
+  if (spec$hba1c_upper == 10) stopifnot(
     all(validation$Indexed == 18579L),
     identical(validation$Observed, c(274L, 587L)),
-    identical(validation$Model, c(273L, 586L)),
+    identical(validation$Model, c(273L, 586L))
+  )
+  stopifnot(
+    all(vapply(indexed, function(d) all(d$hba1c0 < spec$hba1c_upper), logical(1L))),
+    all(validation$Model <= validation$Observed & validation$Observed <= validation$Indexed),
     nrow(trial_all) == 451L, sum(trial_all$A == 1L) == 232L,
     nrow(trial) == 442L, sum(trial$A == 1L) == 229L, sum(trial$A == 0L) == 213L,
     sum(trial_all$observed_hba1c_followup & trial_all$A == 1L) == 229L,
@@ -297,8 +302,11 @@ load_cgm_hct_6m_cohorts <- function(adapter_dir, spec, builder_path = NULL) {
   provenance_paths <- provenance_paths[!is.na(provenance_paths) & nzchar(provenance_paths)]
   source_hashes <- data.frame(
     file = basename(provenance_paths),
-    SHA256 = vapply(provenance_paths, function(p) digest::digest(file = p, algo = "sha256"), character(1L))
+    SHA256 = vapply(provenance_paths, function(p) digest::digest(file = p, algo = "sha256"),
+                    character(1L), USE.NAMES = FALSE)
   )
+  spec$trial_zip <- basename(spec$trial_zip)
+  spec$registry_zip <- basename(spec$registry_zip)
   out <- list(
     spec = spec, trial_all = trial_all, trial = trial,
     trial_excluded = trial_all[!trial_all$model_complete, , drop = FALSE],
@@ -321,7 +329,7 @@ load_cgm_hct_6m_cohorts <- function(adapter_dir, spec, builder_path = NULL) {
       empirical_allocation_original = mean(trial_all$A),
       empirical_allocation_observed = mean(trial$A),
       outcome_missingness_handled = FALSE, outcome_imputation = FALSE,
-      original_trial_n = 451L, observed_trial_n = 442L, n_HCT = 715L,
+      original_trial_n = nrow(trial_all), observed_trial_n = nrow(trial), n_HCT = nrow(trial) + nrow(external$primary),
       controls_offered_CGM_after_26_weeks = TRUE, first_phase_only = TRUE,
       site_available = FALSE, screening_hba1c_stratum_available = FALSE
     ),

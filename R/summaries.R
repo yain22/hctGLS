@@ -129,18 +129,38 @@ external_regression <- function(y, h=NULL, inclusion_prob=NULL,
         stop("inclusion_prob must give one probability in (0, 1] per external record")
 
     weights <- min(inclusion_prob) / inclusion_prob
-    weighted_design <- sqrt(weights) * z
+    # A change of measurement units must not change the rank or the fitted
+    # values. Work in column-scaled coordinates for both QR solves.
+    scales <- apply(abs(z), 2L, max)
+    if (any(scales == 0)) stop("external regression basis is rank deficient")
+    design <- sweep(z, 2L, scales, "/")
+    weighted_design <- sqrt(weights) * design
     decomp <- qr(weighted_design)
-    if (decomp$rank < ncol(z)) stop("external regression basis is rank deficient")
-    gamma <- qr.coef(decomp, sqrt(weights) * y)
+    if (decomp$rank < ncol(z))
+        stop("external regression basis is numerically rank deficient; ",
+             "check for redundant terms or centre covariates in both sources")
+    origin <- min(y)/2 + max(y)/2
+    response <- y - origin
+    coef <- qr.coef(decomp, sqrt(weights) * response)
     R <- qr.R(decomp)[, order(decomp$pivot), drop=FALSE]
-    residual <- y - drop(z %*% gamma)
-    scores <- z * (weights * residual)
+    residual <- response - drop(design %*% coef)
+    scores <- design * (weights * residual)
     if (variance == "finite_frame") scores <- scores * sqrt(1 - inclusion_prob)
     influence <- t(solve(R, solve(t(R), t(scores))))
+    influence <- sweep(influence, 2L, scales, "/")
     Vgamma <- crossprod(influence)
+    gamma <- coef / scales
+    gamma[1L] <- origin + coef[1L]
+    if (any(!is.finite(gamma)) || any(!is.finite(Vgamma)))
+        stop("external regression coefficients or their covariance exceed numeric range; ",
+             "rescale the terms in both sources")
     dimnames(Vgamma) <- list(colnames(z), colnames(z))
     names(gamma) <- colnames(z)
+    # At a large common outcome origin the intercept can round before the
+    # trial contrast is formed. Keep its two summands for standardization.
+    if (any(response != 0) && max(abs(response)) < sqrt(.Machine$double.eps) * abs(origin))
+        attr(gamma, "intercept_precision") <- list(
+            exact=gmp::as.bigq(origin) + gmp::as.bigq(coef[1L]), snapshot=unname(gamma[1L]))
     list(gamma=gamma, Vgamma=Vgamma, basis=colnames(h), variance=variance)
 }
 
@@ -231,9 +251,13 @@ trial_moments <- function(y, a, h=NULL, external=NULL, trial_cov=NULL, cross_cov
     gradient_correction <- c(numeric(size),correction_z)
     transported <- transport_covariance(joint, c(d,zbar), size, gradient_correction)
     V <- rbind(cbind(trial_cov, transported$cross), c(transported$cross, transported$variance))
-    if (any(c(correction_z,correction_W) != 0)) {
+    intercept <- attr(gamma, "intercept_precision", exact=TRUE)
+    if (!is.null(intercept) && !identical(unname(gamma[1L]),intercept$snapshot)) intercept <- NULL
+    if (any(c(correction_z,correction_W) != 0) || !is.null(intercept)) {
         ze <- gmp::as.bigq(as.matrix(zbar))+gmp::as.bigq(as.matrix(correction_z))
-        M <- gmp::crossprod(ze,gmp::as.bigq(as.matrix(gamma)))[1L]
+        ge <- gmp::as.bigq(as.matrix(gamma))
+        if (!is.null(intercept)) ge[1L] <- intercept$exact
+        M <- gmp::crossprod(ze,ge)[1L]
         Z <- c(W,external=as.numeric(M))
         attr(Z,"mean_precision") <- list(exact=c(gmp::as.bigq(W)+gmp::as.bigq(correction_W),M),
                                          snapshot=as.numeric(Z))

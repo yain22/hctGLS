@@ -6,7 +6,7 @@
 fixed_interval(fit, B = fit$B, level = 0.95)
 }
 \arguments{
-\item{fit}{A \code{gls_fit} result for a fixed linear rule (\code{"full"}, \code{"trial"} or \code{"fixed"}).}
+\item{fit}{A \code{gls_fit} result for a fixed linear rule (\code{"full"}, \code{"trial"} or \code{"fixed"}) with positive sampling standard error.}
 \item{B}{Nonnegative protection bound on the actual gap in outcome units. It may differ from the point-fitting allowance.}
 \item{level}{Target two-sided coverage probability, strictly between zero and one.}
 }

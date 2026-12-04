@@ -1,14 +1,21 @@
 # Rscript replication/clinical/full_trial.R cohort.rds aggregate_results.csv
 # Alternatively provide the trial ZIP, external ZIP, and output CSV.
+# Add --unit-weights to obtain unweighted full GLS on the same eligible profiles.
+# With both ZIP files, --no-upper-limit rebuilds the registry without the baseline HbA1c cutoff.
 args <- commandArgs(trailingOnly = TRUE)
+unit_weights <- "--unit-weights" %in% args
+no_limit <- "--no-upper-limit" %in% args
+args <- args[!args %in% c("--unit-weights", "--no-upper-limit")]
 if (length(args) == 2L) {
+  if (no_limit) stop("Supply both study ZIP files to rebuild the registry without its HbA1c limit.")
   cohort <- readRDS(args[1L])
 } else if (length(args) == 3L) {
   script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
   adapter <- file.path(dirname(normalizePath(script)), "cohort")
   builder <- file.path(adapter, "cohort_6m.R")
   source(builder)
-  cohort <- load_cgm_hct_6m_cohorts(adapter, cgm_6m_spec(args[1L], args[2L]), builder_path = builder)
+  spec <- cgm_6m_spec(args[1L], args[2L], hba1c_upper = if (no_limit) Inf else 10)
+  cohort <- load_cgm_hct_6m_cohorts(adapter, spec, builder_path = builder)
 } else stop("Supply a cohort RDS or the two clinical archives, followed by the aggregate output CSV.")
 
 trial <- subset(cohort$trial, model_complete)
@@ -17,19 +24,27 @@ variables <- c("hba1c0", "age", "duration", "male", "pump")
 x <- as.matrix(trial[variables])
 z <- cbind(1, as.matrix(external[variables]))
 response <- as.logical(external$observed_Y)
-prob <- glm.fit(z, as.numeric(response), family = binomial())$fitted.values
 zr <- z[response, , drop = FALSE]
-w <- 1 / prob[response]
+w <- rep(1, nrow(zr))
+if (!unit_weights) {
+  prob <- glm.fit(z, as.numeric(response), family = binomial())$fitted.values
+  w <- 1 / prob[response]
+}
 outcome <- lm.wfit(zr, external$Y[response], w)
 beta <- outcome$coefficients[-1L]
 gram <- crossprod(zr, zr * w)
-info <- crossprod(z, z * (prob * (1 - prob)))
-cross <- crossprod(zr, zr * (w * outcome$residuals * (1 - prob[response])))
 score <- matrix(0, nrow(z), ncol(z))
 score[response, ] <- zr * (w * outcome$residuals)
-score <- score - (z * (response - prob)) %*% solve(info, t(cross))
+if (!unit_weights) {
+  info <- crossprod(z, z * (prob * (1 - prob)))
+  cross <- crossprod(zr, zr * (w * outcome$residuals * (1 - prob[response])))
+  score <- score - (z * (response - prob)) %*% solve(info, t(cross))
+}
 coefficient_if <- score %*% solve(gram)
-eligible <- with(trial, age >= 8 & duration >= 1 & hba1c0 < 10)
+hba1c_upper <- cohort$spec$hba1c_upper
+# Cohorts built before this field was recorded used a strict upper limit of 10%.
+if (is.null(hba1c_upper)) hba1c_upper <- 10
+eligible <- with(trial, age >= 8 & duration >= 1 & hba1c0 < hba1c_upper)
 
 arm_fit <- function(included, need_gap = FALSE) {
   rows <- lapply(c(1L, 0L), function(a) which(included & trial$A == a))
@@ -78,7 +93,7 @@ intervals <- function(name, fit, gap_if, n) {
   var_effect <- sum(fit$effect_if^2)
   var_gap <- sum(gap_if^2) + sum(external_if^2)
   joint <- sum(fit$effect_if * gap_if)
-  bound <- c(Inf, 0, 0.1, 0.25, 0.5)
+  bound <- if (unit_weights) 0 else c(Inf, 0, 0.1, 0.25, 0.5)
   a <- -joint / (var_gap + bound^2)
   estimate <- fit$estimate + a * sub$gap
   se <- sqrt(var_effect + 2 * a * joint + a^2 * var_gap)

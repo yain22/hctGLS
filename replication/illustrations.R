@@ -1,6 +1,6 @@
-# Recreate the four explanatory diagrams in the supplementary material.
+# Draw four conceptual illustrations of sampling, prediction and borrowing.
 out <- commandArgs(trailingOnly = TRUE)
-if (length(out) != 1L) stop("Supply the output directory for the four supplementary figures.")
+if (length(out) != 1L) stop("Supply the output directory for the four illustrations.")
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 
 draw_sampling <- function() {

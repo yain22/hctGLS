@@ -349,7 +349,8 @@ fixed_interval <- function(fit, B=fit$B, level=0.95) {
     level <- as.numeric(level)
     bias <- B*abs(fit$external_coefficient)
     se <- fit$se
-    if (!is.finite(se) || se <= 0 || !is.finite(bias)) stop("invalid standard error or bias bound")
+    if (!is.finite(se) || se <= 0) stop("fixed_interval requires a finite, positive standard error")
+    if (!is.finite(bias)) stop("the bias allowance exceeds numeric range")
     u <- bias/se
     upper <- stats::qnorm((1-level)/2, lower.tail=FALSE)
     if (u == 0) {

@@ -1,5 +1,7 @@
 # Run the six-month clinical analysis with the two custodian-supplied ZIP archives.
 run_analysis <- function(args) {
+  paper_only <- "--paper-only" %in% args
+  args <- args[args != "--paper-only"]
   if (length(args) != 2L)
     stop("Supply the trial ZIP and registry ZIP, in that order.")
   archives <- normalizePath(args, winslash = "/", mustWork = TRUE)
@@ -16,10 +18,16 @@ run_analysis <- function(args) {
   previous <- setwd(dirname(clinical))
   on.exit(setwd(previous), add = TRUE)
   run("cohort/build_cache.R", c(archives, cache))
+  results <- file.path(clinical, "results")
+  dir.create(results, recursive = TRUE, showWarnings = FALSE)
+  run("full_trial.R", c(cache, file.path(results, "full_trial.csv")))
+  run("full_trial.R", c("--unit-weights", cache, file.path(results, "full_trial_unweighted.csv")))
+  run("clinical_comparators.R", c(cache, file.path(results, "clinical_comparators.csv")))
+  run("paper_results.R", c("--refit", results))
+  run("clinical_diagnostics.R", c(cache, results))
+  if (paper_only) return(invisible(NULL))
   for (entry in c("fit_cgm.R", "selection_sensitivity.R", "stratified_trial.R", "subsample_registry.R"))
     run(entry, cache)
-  run("full_trial.R", c(cache, file.path(clinical, "results", "full_trial.csv")))
-  results <- file.path(clinical, "results")
   run("check_projections.R", c(cache, results))
   run("retained_slopes.R", c(cache, file.path(results, "retained_slopes.csv")))
   run("bootstrap.R", cache, output = file.path(results, "bootstrap.csv"))

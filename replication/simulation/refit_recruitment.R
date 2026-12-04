@@ -1,4 +1,4 @@
-# Refit the seven methods in the six-cell comparison on shared synthetic trials.
+# Refit all nine columns of Tables 1 and S3 on shared synthetic trials.
 # Rscript refit_recruitment.R [replicates] [workers] [output CSV or CSV.gz]
 here <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(), value=TRUE)[1])))
 args <- commandArgs(trailingOnly=TRUE)
@@ -29,7 +29,8 @@ refit <- function(j) {
         weighted <- moment_stack(trial,external,k)
         raw <- moment_stack(trial,external,k,design=FALSE)
         gls <- rbind(trial_gls=gls_estimate(weighted,trial_only=TRUE),raw_gls=gls_estimate(raw),
-                     design_gls=gls_estimate(weighted),design_gls_B05=gls_estimate(weighted,B=.5))
+                     design_gls=gls_estimate(weighted),design_gls_B01=gls_estimate(weighted,B=.10),
+                     design_gls_B025=gls_estimate(weighted,B=.25),design_gls_B05=gls_estimate(weighted,B=.50))
         basis <- c("X","X2")[seq_len(k)]
         aipw <- fit_aipwr(trial,external,k)
         acw <- gao_paper_acw(trial,external,basis)
@@ -40,7 +41,7 @@ refit <- function(j) {
           method=c(rownames(gls),"AIPW_R",acw$method,lasso$method),
           estimate=c(gls[,"estimate"],aipw[["estimate"]],acw$estimate,lasso$estimate),
           halfwidth=c(gls[,"halfwidth"],aipw[["halfwidth"]],qnorm(.975)*c(acw$se,lasso$se)),
-          selected_external=c(rep(NA_integer_,6L),as.integer(round(nrow(external)*lasso$retained))),
+          selected_external=c(rep(NA_integer_,nrow(gls)+2L),as.integer(round(nrow(external)*lasso$retained))),
           row.names=NULL)
     })
     do.call(rbind,rows)
@@ -58,7 +59,7 @@ run <- function() {
     parallel::parLapplyLB(cl,jobs,refit)
 }
 fits <- do.call(rbind,run())
-stopifnot(nrow(fits)==42L*n,all(is.finite(fits$estimate)),all(is.finite(fits$halfwidth)))
+stopifnot(nrow(fits)==54L*n,all(is.finite(fits$estimate)),all(is.finite(fits$halfwidth)))
 dir.create(dirname(out),recursive=TRUE,showWarnings=FALSE)
 con <- if (endsWith(out,".gz")) gzfile(out,"wt") else file(out,"wt")
 tryCatch(write.csv(fits,con,row.names=FALSE),finally=close(con))

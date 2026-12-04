@@ -22,4 +22,6 @@ Rscript strata_exhibits.R
 
 The first command fits both methods on 1,000 replicates per setting. The second writes bias, root mean squared error, coverage, interval width and paired Monte Carlo errors. The third and fourth calculate the GLS and lasso interval diagnostics. The last command writes LaTeX table rows to `strata_results/`. The direct lasso result is `acw.lasso` from the vendored version 0.5, with the software trial-only fallback when selection is empty. The paired design makes the matching cap nonbinding.
 
+To use another results directory, pass it as the fourth argument to `strata_comparison.R` (use `..` for the third argument) and as the single argument to each subsequent script.
+
 The optional refit also saves the upstream combined estimate, `acw.final`. With one external source, version 0.5 uses the lasso trial-score variance in place of the cross-product with the AIPW trial score. This can affect its combination weights and standard error. Table S4 uses the direct `acw.lasso` output.

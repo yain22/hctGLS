@@ -33,3 +33,10 @@ check <- function(labs) {
 }
 check(labs)
 check(labs[rev(seq_len(nrow(labs))), ])
+
+# A baseline value exactly at 10% fails the primary screen and passes an uncapped screen.
+high <- labs
+high$HbA1c[high$PtID == "lower" & high$HbA1cImputeDtMnC == visits$ExamDtMnC[1L]] <- 10
+screen <- function(limit) cgm_read_registry_tables(visits, high, followup_window=c(5,7),
+                                                   target_month=6, hba1c_upper=limit)$cohort
+stopifnot(!"lower" %in% screen(10)$id, "lower" %in% screen(Inf)$id)

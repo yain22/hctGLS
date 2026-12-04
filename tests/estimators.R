@@ -18,6 +18,25 @@ near(E$Vgamma, bread %*% crossprod(scores) %*% bread)
 finite <- external_regression(y, h=x, inclusion_prob=pi, variance="finite_frame")
 near(finite$Vgamma, bread %*% crossprod(sqrt(1-pi)*scores) %*% bread)
 
+# Measuring the same baseline in different units rescales its coefficient
+# and covariance. A common outcome shift cancels from the treatment contrast.
+unit_x <- c(-2:2, -1:3)
+unit_y <- c(3,9,5,10,7,3,1,4,6,4)
+unit_a <- rep(c(1,0), each=5)
+unit_ext_y <- c(1,4,2,5,3,6)
+for (v in c("sandwich", "finite_frame")) {
+    ordinary <- external_regression(unit_ext_y, x, pi, variance=v)
+    trial <- trial_moments(unit_y, unit_a, unit_x, ordinary)
+    reference <- fixed_interval(gls_fit(trial, method="fixed", B=.3))
+    for (unit in c(1e-18, 1, 1e18)) for (offset in c(0, 2^50)) {
+        release <- external_regression(unit_ext_y+offset, x*unit, pi, variance=v)
+        near(release$gamma[2]*unit, ordinary$gamma[2])
+        near(release$Vgamma * outer(c(1,unit), c(1,unit)), ordinary$Vgamma)
+        changed <- trial_moments(unit_y+offset, unit_a, unit_x*unit, release)
+        near(fixed_interval(gls_fit(changed, method="fixed", B=.3)), reference)
+    }
+}
+
 xt <- c(-2, .2, 1.1, 2, -.8, .5, 1.3, 2.1)
 yt <- c(3, 1, 3.1, 4, 1.5, 2, 3.8, 5.5)
 a <- rep(c(1, 0), each=4)
@@ -91,6 +110,9 @@ ordinary <- fixed_interval(gls_fit(stack,method="fixed",B=.5))
 named <- fixed_interval(gls_fit(stack,method="fixed",B=c(bound=.5)),level=c(confidence=.95))
 overridden <- fixed_interval(gls_fit(stack,method="fixed",B=.5),B=c(bound=.5))
 stopifnot(identical(ordinary,named),identical(ordinary,overridden),is.finite(named["lower"]))
+degenerate <- gls_fit(stack,method="fixed",B=.5)
+degenerate$se <- 0
+fails(fixed_interval(degenerate))
 
 # Products must keep their low-order bits until after cancellation.
 K <- 2^54
