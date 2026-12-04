@@ -1,3 +1,4 @@
+# Optional diagnostic only. The paper used analytic plug-in variance for Design-weighted Borrowing GLS.
 # From the project root: Rscript replication/clinical/bootstrap.R cohort.rds [replicates]
 # The CSV on standard output contains the original estimates and patient-bootstrap intervals.
 args <- commandArgs(trailingOnly = TRUE)
