@@ -1,5 +1,5 @@
 ---
-title: "hctGLS implementation"
+title: "Using hctGLS for external-control borrowing"
 output:
   html_document:
     toc: true
@@ -15,11 +15,20 @@ output:
 lang: en
 ---
 
-This guide works through Algorithm S1 of the supplement in R, from the external control regression to a bias-adjusted confidence interval. The target is the mean outcome under treatment minus the mean under control among trial entrants. Concurrent controls anchor the comparison. External controls supply a second prediction of the trial control mean.
+The target is the mean outcome under treatment minus the mean outcome under control among trial entrants. The [four-step GLS example](#implementation-steps) follows Algorithm S1 from design weights to a confidence interval. To fit all nine columns of the manuscriptb
 
 [R Markdown source](hctgls-implementation.Rmd) · [Package repository](https://github.com/yain22/hctGLS)
 
 ## 1. Data and notation
+
+Install the package and the dependencies used by its three comparator functions once in R.
+
+```r
+install.packages("remotes")
+remotes::install_github("yain22/hctGLS", dependencies = TRUE)
+```
+
+The examples use `hctGLS` 0.2.0 or later. The proposed GLS method uses an analytic plug-in variance throughout the manuscript.
 
 | Input | Interpretation |
 |:--|:--|
@@ -67,7 +76,7 @@ round(external$gamma, 3)
 
 `trial_moments(y, a, h, external)` averages the fitted regression over the baseline profiles of **all randomized participants**. Its trial vector *W* contains the treated baseline means and outcome mean, followed by the concurrent-control baseline means and outcome mean. Appending *M* gives the vector of observations *Z*.
 
-The same trial baseline means enter both *W* and *M*. They can covary even if the sources are independent. The function propagates trial and coefficient uncertainty through the prediction. By default it uses arm-specific covariance blocks. Set `arm_divisor = "unbiased"` to use each sample covariance divided by its arm size. Supply `trial_cov` when the trial design requires a different covariance of *W*. If patients overlap or the sources share sampling variation, supply `cross_cov = Cov(W, gamma_hat)`, with rows in trial-vector order and columns in coefficient order. Its default is zero.
+The same trial baseline means enter both *W* and *M*. They can covary even if the sources are independent. The function propagates trial and coefficient uncertainty through the prediction. The manuscriptb
 
 Define \(\bar z_R\) as the average of \(z(X_i)\) over the randomized participants. The predicted control mean is \(M=\bar z_R^\top\widehat\gamma\). Thus a slope estimated externally contributes uncertainty even when the two sources are sampled independently.
 
@@ -150,7 +159,7 @@ lines(allowance, contrast, col = "#125a66", lwd = 2.6)
 points(B, fixed$estimate, pch = 21, cex = 1.3, bg = "#bb672d", col = "white")
 ```
 
-## 4. More technical details
+## 4. Check the GLS calculation {#more-technical-details}
 
 ### Verify the package calculation {#manual-check}
 
@@ -179,31 +188,148 @@ round(rbind(manual, package), 3)
 With no baseline covariates and independent treatment and control estimates, the manual expression simplifies further. If \(C\) and \(E\) are the concurrent and external control means with variances \(v_C\) and \(v_E\), their combined control mean is \(C+w(E-C)\), where \(w=v_C/(v_C+v_E+B^2)\). The installed package includes this intercept-only example at `system.file("reproduce", "toy_example.R", package = "hctGLS")`.
 
 
-### Fit AIPW, ACW and adaptive lasso {#comparators}
+## 5. Fit the manuscript methods to a common cohort {#shared-cohort}
 
-These functions take the trial and external records as two data frames. Here `A` is the randomized assignment, `Y` is a continuous outcome and `x` is measured at baseline in both sources. The example uses equal randomization.
+Suppose a trial measures age, a baseline score and the change in that score at follow-up. We want the mean change under treatment minus the mean change under control among trial entrants. The following example generates 160 trial participants and an independent pool of external controls. Treatment lowers the outcome by 0.35 points in this example. Among the external controls, a higher outcome makes sampling more likely, even for people with the same age and baseline score.
 
-```{r comparator-example, comment="#>"}
-set.seed(17)
-rct <- data.frame(x = rnorm(100), A = sample(rep(0:1, each = 50)))
-rct$Y <- 0.4 * rct$A + rct$x + rnorm(100)
-registry <- data.frame(x = rnorm(120))
-registry$Y <- registry$x + rnorm(120)
+```{r shared-cohort-data, comment="#>"}
+library(hctGLS)
+set.seed(42)
 
-fits <- list(
-  AIPW = aipw_fit(rct, registry, "x"),
-  ACW = acw_fit(rct, registry, "x"),
-  adaptive_lasso = adaptive_lasso_fit(rct, registry, "x")
-)
-fields <- c("estimate", "se", "lower", "upper", "n_external_used")
-round(t(vapply(fits, function(fit) unlist(fit[fields]), numeric(5))), 3)
+make_baseline <- function(n) {
+  data.frame(age = runif(n, 18, 65), baseline = rnorm(n, 7.5, 0.7))
+}
+control_change <- function(d) {
+  0.015 * (d$age - 40) - 0.25 * (d$baseline - 7.5) +
+    rnorm(nrow(d), sd = 0.6)
+}
+
+trial <- make_baseline(160)
+trial$A <- sample(rep(0:1, each = 80))
+trial$Y <- control_change(trial) - 0.35 * trial$A
+
+candidates <- make_baseline(600)
+candidates$Y <- control_change(candidates)
+candidates$pi_ext <- plogis(-0.4 + 1.1 * candidates$Y)
+external <- candidates[runif(nrow(candidates)) < candidates$pi_ext, ]
+
+terms <- c("age", "baseline")
+c(treated = sum(trial$A == 1), concurrent = sum(trial$A == 0),
+  external = nrow(external))
 ```
 
-The first two fits use all 120 external controls. AIPW uses a unit working variance ratio and a pooled control regression. ACW calibrates the external covariate totals to the trial and estimates a constant variance ratio. These are the manuscript implementations of [Li et al., Section 2.4](https://doi.org/10.1111/biom.13583) and [Gao et al., equation (1) and Remark 1](https://doi.org/10.1093/biomet/asae069).
+With study data, start with the two observed data frames. Each row represents one person. Both sources need the same outcome definition, follow-up time and baseline measurements. The trial supplies `A` (treatment 1, control 0). The external sample supplies the known inclusion probabilities `pi_ext` for design weighting. Here the sampling probabilities are available by construction. In the manuscript's clinical application, estimated follow-up probabilities describe observation within the registry, and registry entry probabilities are unknown.
 
-The adaptive lasso selects two external controls in this example. `fits$adaptive_lasso$selected` gives their row positions in `registry`. The function calls the authors' version 0.5 software and returns its pre-matching `acw.lasso` fit. Each displayed interval uses the corresponding standard error and a normal critical value. [Upstream R implementation](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c)
+The GLS calls below use numeric baseline matrices. For categorical variables, construct the indicator columns jointly across the two sources so that the same column denotes the same category in both matrices. The comparator functions can take shared factors directly.
 
-### Reproduce the paper tables
+### Fit the GLS methods {#gls-on-cohort}
+
+The six GLS columns in Table 1 compare three uses of external data. RCT-only GLS uses the randomized arms alone. Unweighted full GLS fits the external regression with unit weights and treats its trial-average prediction as unbiased. Design-weighted Borrowing GLS fits the same regression with weights proportional to `1 / pi_ext`. Its four columns retain that fit and vary the allowance for prediction bias. Both baseline terms enter linearly. Supply the same columns in the same order when fitting and predicting.
+
+```{r shared-cohort-stacks, comment="#>"}
+trial_x <- as.matrix(trial[terms])
+external_x <- as.matrix(external[terms])
+
+trial_stack <- trial_moments(trial$Y, trial$A, h = trial_x)
+
+unit_reg <- external_regression(external$Y, h = external_x)
+unit_stack <- trial_moments(trial$Y, trial$A, h = trial_x, external = unit_reg)
+
+design_reg <- external_regression(external$Y, h = external_x,
+                                  inclusion_prob = external$pi_ext)
+design_stack <- trial_moments(trial$Y, trial$A, h = trial_x, external = design_reg)
+```
+
+`trial_moments()` averages each external prediction over both randomized arms. Here its default empirical covariance uses the observed sizes of the two arms. The external regression uses an independent-record sandwich covariance, appropriate here for sampling from a superpopulation. The trial and external records are independent.
+
+```{r shared-cohort-gls, comment="#>"}
+bounds <- c(0, 0.10, 0.25, 0.50)
+bounded <- lapply(bounds, function(B) gls_fit(design_stack, method = "fixed", B = B))
+names(bounded) <- sprintf("Design-weighted Borrowing GLS, B = %.2f", bounds)
+
+gls_fits <- c(list(
+  "RCT-only GLS" = gls_fit(trial_stack, method = "trial"),
+  "Unweighted full GLS" = gls_fit(unit_stack, method = "full")
+), bounded)
+gls_results <- t(vapply(gls_fits, function(fit) {
+  fixed_interval(fit)[c("estimate", "se", "lower", "upper")]
+}, numeric(4)))
+round(gls_results, 3)
+```
+
+The RCT-only estimate is −0.411 points. Giving every sampled external control the same weight moves the estimate to −0.669. External patients with higher outcomes are overrepresented, which raises the unweighted prediction of the trial control mean. Inverse inclusion weighting gives −0.493 at full borrowing. With a bias allowance of 0.10 points, the estimate is −0.444. The estimates approach the RCT-only result as the allowance increases.
+
+### Read the interval and borrowing coefficient {#gls-borrowing-diagnostics}
+
+```{r shared-cohort-gls-diagnostics, comment="#>"}
+fit_010 <- bounded[[which(bounds == 0.10)]]
+round(c(external_coefficient = fit_010$external_coefficient,
+        fixed_interval(fit_010)[c("se", "max_bias", "critical")]), 3)
+```
+
+At `B = 0.10`, the external prediction has coefficient −0.283 in the treatment-minus-control contrast. Holding the trial summaries and fitted weights fixed, increasing that prediction by one point would lower the estimate by 0.283 points. The allowed bias in the contrast is therefore 0.0283 points. The interval uses the analytic plug-in standard error of 0.0911 and a bias-calibrated critical value of 2.051. For RCT-only GLS and for full borrowing at `B = 0`, the critical value is the usual 1.96. The four bounds shown here illustrate the settings reported in the manuscript. In an analysis, prespecify the primary bound using the largest plausible error in the external prediction, expressed in outcome units.
+
+## 6. Comparator methods {#comparators}
+
+The three comparators use the same trial participants, external controls and baseline terms as the preceding GLS fits. Each estimates the mean outcome under treatment minus the mean under control in the trial population. Supply the known probability of treatment assignment as `treatment_prob` (here 0.5). These methods estimate their weights from the assembled records. The external sampling probabilities in `pi_ext` enter the design-weighted GLS fit only. Supply complete observations with a shared coding of each baseline variable. For different column names, set `outcome` and `treatment` in each call. To include a quadratic term as in Table S3, create that column in both sources and add its name to `terms`.
+
+### Augmented inverse probability weighting (AIPW) {#aipw}
+
+Use `aipw_fit()` for the manuscript's implementation of Li et al., Section 2.4. It fits the treated outcome regression to the randomized treated arm and a common control regression to the pooled concurrent and external controls. After averaging the two fitted outcomes over trial participants, it adds residual corrections. A logistic regression on the baseline terms estimates the probability that an assembled record came from the trial. This probability determines the weight on each control residual. The manuscript fixes the working control-variance ratio at one. [Li et al. (2023)](https://doi.org/10.1111/biom.13583)
+
+```{r comparator-aipw-diagnostics, comment="#>"}
+aipw <- aipw_fit(trial, external, covariates = terms, treatment_prob = 0.5)
+unlist(aipw[c("source_p_min", "source_p_max", "clipped_count")])
+```
+
+The first two values give the range of fitted trial-membership probabilities across both sources before truncation. The third counts the values truncated to \([10^{-6}, 1-10^{-6}]\) for the weighting calculation. For example, a probability close to one identifies a baseline profile predicted to occur mainly in the trial. To assess overlap, also examine the baseline distributions by source.
+
+The standard error uses the variability of the score within each of the three groups (treated, concurrent control and external control), holding group sizes and fitted nuisance quantities fixed. Li et al.'s supporting R routines estimate the control-variance ratio and use a joint estimating-equation variance. These choices can change the estimate or interval when comparing software. [Original article and supporting information](https://doi.org/10.1111/biom.13583)
+
+### Augmented calibration weighting (ACW) {#acw}
+
+Use `acw_fit()` for Gao et al.'s equation (1) with the constant control-variance ratio in their Remark 1. Each randomized arm supplies its own outcome regression. The concurrent-control regression predicts the outcome of each external control. ACW then uses the difference between that patient's observed and predicted outcome. Entropy calibration gives the external controls positive weights such that their weighted totals for the intercept and the specified baseline terms equal the trial totals. [Gao et al. (2025)](https://doi.org/10.1093/biomet/asae069)
+
+```{r comparator-acw-diagnostics, comment="#>"}
+acw <- acw_fit(trial, external, covariates = terms, treatment_prob = 0.5)
+unlist(acw[c("variance_ratio", "calibration_error")])
+```
+
+`variance_ratio` is the concurrent-control mean squared residual divided by the external mean squared residual, using the same concurrent-control regression in both groups. A ratio below one gives less weight to external residuals than a ratio of one at the same calibration weights. `calibration_error` is the largest absolute discrepancy between calibrated and target totals, in the original units of the terms. A value close to zero confirms that the selected baseline terms balance. Whether control outcomes are comparable given those terms remains a substantive assumption for both ACW and AIPW.
+
+The ACW standard error centres the score contributions separately within the trial and external samples, holding fitted quantities fixed. The manuscript's residual-based ratio and this variance calculation are the choices implemented by `acw_fit()`. Gao et al.'s software also reports an ACW fit using its own ratio and variance calculation. [Authors' R source](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c/R)
+
+### Adaptive lasso {#adaptive-lasso}
+
+Use `adaptive_lasso_fit()` for the manuscript's selective-borrowing comparison. It calls the authors' bundled `SelectiveIntegrative` version 0.5. The software compares the external and concurrent-control outcome regressions at each external patient's baseline. Closer predicted means give a larger penalty on that patient's deviation. The fit retains external patients whose estimated deviations shrink to zero. All external covariates enter calibration, and only retained external controls contribute outcome residuals to the final contrast. [Version 0.5 source used in the manuscript](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c)
+
+```{r comparator-lasso-diagnostics, comment="#>"}
+lasso <- adaptive_lasso_fit(trial, external, covariates = terms,
+                            treatment_prob = 0.5)
+lasso$n_external_used
+head(lasso$selected)     # Row positions in the supplied external data frame
+lasso$warnings          # Messages returned by the upstream fit
+```
+
+The returned estimate is the software's `acw.lasso` result before post-selection matching. With equally sized randomized arms, the matching cap in the published algorithm would retain zero external controls. When lasso selection itself is empty, the function returns the software's augmented RCT-only estimate and standard error. To reproduce these results with the authors' software, use version 0.5, which applies the penalty to individual external residuals with penalty weights based on fitted group differences. [Gao et al. (2025)](https://doi.org/10.1093/biomet/asae069)
+
+### Compare all nine estimates and intervals {#all-methods}
+
+```{r comparator-summary-table, comment="#>"}
+fits <- list(AIPW = aipw, ACW = acw, "Adaptive lasso" = lasso)
+fields <- c("estimate", "se", "lower", "upper")
+comparator_results <- t(vapply(fits, function(fit) unlist(fit[fields]), numeric(4)))
+comparison <- rbind(gls_results[1:2, ], comparator_results, gls_results[-(1:2), ])
+round(comparison, 3)
+```
+
+Here AIPW and ACW use all `r nrow(external)` external controls. The adaptive lasso selects `r lasso$n_external_used` and estimates a contrast of `r sprintf("%.3f", lasso$estimate)` outcome units. How much the selected controls shift the estimate depends on their weights and their residuals.
+
+For the three comparator rows, `lower` and `upper` are approximate 95% limits formed as the estimate plus or minus \(1.96\) times the method's standard error. For adaptive lasso, `se` is the authors' pre-matching software standard error. Table S4 of the supplement also examines an interval centred at **the same lasso estimate** using an augmented RCT-only standard error. That simulation diagnostic illustrates the effect of the standard error after selection. In the setting where only the high group differed, coverage was 72.5% with the software standard error and 94.0% with the RCT-only standard error.
+
+## 7. Reproduce the manuscript results {#paper-results}
+
+### Simulation tables {#reproduce-the-paper-tables}
 
 From an R session in the repository root, rebuild all three tables with base R and the bundled simulation replicates.
 
@@ -222,6 +348,22 @@ Rscript reproduce_tables.R
 | `table_1.csv` | Nine estimators across five sampling settings. Each setting reports bias, RMSE, coverage (%) and mean interval width. |
 | `table_s3.csv` | The same S2 trials fitted with linear and quadratic baseline terms. |
 | `table_s4.csv` | Coverage and width for four interval constructions across four patterns of group differences. |
+
+### Clinical application {#clinical-application}
+
+Table S5 estimates the difference in six-month HbA1c change, in percentage points, for 442 trial participants with complete records. For the proposed GLS analysis, 273 external controls supplied outcomes for the response-weighted regression. The external prediction was averaged over the 440 trial profiles meeting the registry baseline criteria. All 442 contributed to the randomized comparison. The clinical code accounts for these two uses of the trial data and for estimation of registry follow-up probabilities.
+
+From the repository root, the first R command below rebuilds Table S5 and the data for Figures 2 and S11 from public aggregates. The second refits the methods when you supply the two study archives under their data-use terms.
+
+```r
+rscript <- file.path(R.home("bin"), "Rscript")
+system2(rscript, "replication/clinical/paper_results.R")
+
+system2(rscript, c("replication/clinical/reproduce.R", "--paper-only",
+                   shQuote("data/trial.zip"), shQuote("data/registry.zip")))
+```
+
+RCT-only GLS estimated b0.226 percentage points. Design-weighted Borrowing GLS gave b0.265 at full borrowing and b0.236 at `B = 0.10`. Registry entry probabilities were unknown. The weights adjusted for observed follow-up within the registry. The additional clinical workflow includes an optional patient bootstrap for diagnostics. [Clinical data access, commands and output files](https://github.com/yain22/hctGLS/tree/main/replication/clinical)
 
 ### Run or rebuild this manual
 

@@ -16,7 +16,7 @@ remotes::install_github("yain22/hctGLS", dependencies = TRUE)
 
 ## hctGLS implementation
 
-Following Algorithm S1 in the supplement, hctGLS fits an external control regression with inverse inclusion weights, averages its predictions over trial participants, and combines that prediction with the randomized arm estimates by generalized least squares. The analyst specifies a bound `B` on the absolute bias of the predicted control mean, in outcome units. It determines how much to borrow and how to adjust the interval. The [HTML manual](https://yain22.github.io/hctGLS/hctgls-implementation.html) works through one estimate and its interval in R. The [R Markdown source](docs/hctgls-implementation.Rmd) contains all four calculations.
+Following Algorithm S1 in the supplement, hctGLS fits an external control regression with inverse inclusion weights, averages its predictions over trial participants, and combines that prediction with the randomized arm estimates by generalized least squares. The analyst specifies a bound `B` on the absolute bias of the predicted control mean, in outcome units. It determines how much to borrow and how to adjust the interval. The [worked R manual](https://yain22.github.io/hctGLS/hctgls-implementation.html) derives one GLS interval, then fits RCT-only GLS, unweighted full GLS, four design-weighted borrowing allowances, AIPW, ACW and adaptive lasso to [one shared cohort](https://yain22.github.io/hctGLS/hctgls-implementation.html#shared-cohort). The [editable R Markdown](docs/hctgls-implementation.Rmd) includes runnable code, diagnostics and instructions for reproducing the clinical and simulation results.
 
 ## Toy analysis
 
