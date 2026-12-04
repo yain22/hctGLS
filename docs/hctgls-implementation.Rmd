@@ -522,7 +522,7 @@ The standard error uses the variability of the score within each of the three gr
 
 ### Augmented calibration weighting (ACW) {#acw}
 
-Use `acw_fit()` for Gao et al.'s equation (1) with the constant control-variance ratio in their Remark 1. Each randomized arm supplies its own outcome regression. The concurrent-control fit \(\widehat m_0(x)\) supplies the prediction in each external residual \(Y_j-\widehat m_0(X_j)\). ACW estimates positive calibration weights \(q_j\) from the assembled covariates so that the weighted external totals for the intercept and baseline terms equal the trial totals. [Gao et al. (2025)](https://doi.org/10.1093/biomet/asae069)
+Use `acw_fit()` for Gao et al.'s equation (1) with the constant control-variance ratio in their Remark 1. Each randomized arm supplies its own outcome regression. The concurrent-control fit \(\widehat m_{1,0}(x)\) supplies the prediction in each external residual \(Y_j-\widehat m_{1,0}(X_j)\). ACW estimates positive calibration weights \(q_j\) from the assembled covariates so that the weighted external totals for the intercept and baseline terms equal the trial totals. [Gao et al. (2025)](https://doi.org/10.1093/biomet/asae069)
 
 ```{r comparator-acw-diagnostics, comment="#>"}
 acw <- acw_fit(trial, external, covariates = terms, treatment_prob = 0.5)
@@ -535,7 +535,7 @@ The ACW standard error centres the score contributions separately within the tri
 
 ### Adaptive lasso {#adaptive-lasso}
 
-Use `adaptive_lasso_fit()` for the manuscript's selective-borrowing comparison. It calls the authors' bundled `SelectiveIntegrative` version 0.5. The software compares the external and concurrent-control outcome regressions at each external patient's baseline. Closer predicted means give a larger penalty on that patient's deviation. The fit retains external patients whose estimated deviations shrink to zero. All external covariates enter calibration, and only retained external controls contribute outcome residuals to the final contrast. [Version 0.5 source used in the manuscript](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c)
+Use `adaptive_lasso_fit()` for the manuscript's selective-borrowing comparison. It calls the authors' bundled `SelectiveIntegrative` version 0.5. At each external patient's baseline \(X_j\), the software compares the fitted external mean \(\widehat m_E(X_j)\) with the fitted concurrent-control mean \(\widehat m_{1,0}(X_j)\). Closer predicted means give a larger penalty on that patient's deviation. The fit retains external patients whose estimated deviations shrink to zero. All external covariates enter calibration, and only retained external controls contribute outcome residuals to the final contrast. [Version 0.5 source used in the manuscript](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c)
 
 ```{r comparator-lasso-diagnostics, comment="#>"}
 lasso <- adaptive_lasso_fit(trial, external, covariates = terms,
@@ -632,7 +632,7 @@ The three borrowing choices use the external design weights. Full borrowing sets
 
 ### Clinical application {#clinical-application}
 
-Table S5 estimates the difference in six-month HbA1c change, in percentage points, for 442 trial participants with complete records. For the proposed GLS analysis, 273 external controls supplied outcomes for the response-weighted regression. The external prediction was averaged over the 440 trial profiles meeting the registry baseline criteria. All 442 contributed to the randomized comparison. The clinical code accounts for these two uses of the trial data and for estimation of registry follow-up probabilities.
+Table S5 estimates the difference in six-month HbA1c change, in percentage points, for 442 trial participants with complete records. For the proposed GLS analysis, 273 external controls supplied outcomes for the response-weighted regression. The external prediction was averaged over the 440 trial profiles meeting the registry baseline criteria. All 442 contributed to the adjusted comparison of the two retained trial arms. The clinical code accounts for these two uses of the trial data and for estimation of registry follow-up probabilities.
 
 From the repository root, the first R command below rebuilds Table S5 and the data for Figures 2 and S11 from public aggregates. The second refits the methods when you supply the two study archives under their data-use terms.
 

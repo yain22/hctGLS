@@ -1,6 +1,6 @@
 # Six-month continuous glucose monitoring analysis
 
-The paper compares six-month change in glycated haemoglobin (HbA1c) between the 229 trial participants assigned to continuous glucose monitoring and the 213 assigned to control. All 442 had complete trial records. We fit the external regression using the 273 registry controls with six-month outcomes and average its predictions over the 440 trial participants who met the registry baseline criteria. One participant in each trial arm had baseline HbA1c of 10% or higher. Both contribute to the randomized comparison.
+The paper compares six-month change in glycated haemoglobin (HbA1c) between the 229 trial participants assigned to continuous glucose monitoring and the 213 assigned to control. All 442 had complete trial records. We fit the external regression using the 273 registry controls with six-month outcomes and average its predictions over the 440 trial participants who met the registry baseline criteria. One participant in each trial arm had baseline HbA1c of 10% or higher. Both contribute to the adjusted comparison of the two retained trial arms.
 
 ## Table S5 and the clinical forest plots
 
@@ -59,7 +59,7 @@ The driver builds the cohorts, fits the trial and external regressions, and writ
 | `known_sampling_experiment.csv` | Bias and root mean squared error over 3000 imposed probability samples of the 273 measured registry controls |
 | `adaptive_points.csv`, `calibration_check.csv` | Inputs and checks for the complete adaptive borrowing rules |
 
-The primary effect analysis uses response probabilities estimated in the 18,571 registry patients with complete baseline covariates. The imposed sampling experiment uses known probabilities in the 273 people with measured outcomes and an observed complete-cohort benchmark. The `design_` method names in the primary output refer to the fitted response-weighted regression. The primary clinical adaptive intervals use a discrepancy bound of 0.10 HbA1c percentage points. The proxy-stratified thresholds use the same point rule and the archived sensitivity intervals use a bound of 0.50.
+The primary effect analysis uses response probabilities estimated in the 18,571 registry patients with complete baseline covariates. The imposed sampling experiment uses known probabilities in the 273 people with measured outcomes and an observed complete-cohort benchmark. The `design_` method names in the primary output refer to the fitted response-weighted regression. Table S5 illustrates discrepancy bounds of 0, 0.10, 0.25 and 0.50 HbA1c percentage points. The supplement works through the calculation at 0.10.
 
 The paper-only refit writes the counts for Figure S7 to `figure_s7_flow.csv`. For Figure S8, `outcome_visits.csv` gives each visit mean and its pointwise 95% interval, and `outcome_changes.csv` gives the group means and quantiles of paired change. For Figure S9, `clinical_balance.csv` and `clinical_source_scores.csv` describe trial membership among 440 trial profiles and 273 registry responders. The paired projection changes and missing-outcome sensitivity results produce `clinical_projection.pdf` for Figure S10.
 
