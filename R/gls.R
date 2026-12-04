@@ -1,7 +1,7 @@
 nonnegative_number <- function(x, name) {
     if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 0)
         stop(name, " must be a finite nonnegative number")
-    x
+    as.numeric(x)
 }
 
 # Direct whitened GLS for a well-conditioned covariance root and scaled design.
@@ -204,11 +204,25 @@ laplace_retained <- function(t) {
     sign(t) * min(retained, x)
 }
 
+# Matrix constructors can leave some axis positions blank. Check the labels
+# that were actually supplied, including repeated labels at different positions.
+agree_coordinates <- function(axes, size, label) {
+    seen <- rep("",size)
+    for (axis in axes) {
+        if (is.null(axis)) next
+        if (anyNA(axis)) stop(label," names cannot contain NA")
+        present <- nzchar(axis)
+        if (any(present & nzchar(seen) & seen != axis)) stop(label," names disagree in order")
+        seen[present] <- axis[present]
+        if (anyDuplicated(seen[nzchar(seen)])) stop(label," names disagree or are duplicated")
+    }
+}
+
 gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
                     method=c("full", "trial", "fixed", "reml", "threshold_reml",
                              "l1", "l1_eb", "clip_gap"), B=0, cutoff=1.345) {
     method <- match.arg(method)
-    nonnegative_number(B, "B")
+    B <- nonnegative_number(B, "B")
     if (B != 0 && !method %in% c("fixed", "clip_gap"))
         stop("B controls the point fit only for methods fixed and clip_gap")
     if (is.list(z)) {
@@ -220,6 +234,8 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
     }
     if (!is.numeric(z) || !is.null(dim(z)) || !length(z) || any(!is.finite(z)))
         stop("z must be a nonempty finite moment vector")
+    precise_z <- attr(z,"mean_precision",exact=TRUE)
+    if (!is.null(precise_z) && !identical(as.numeric(z),precise_z$snapshot)) precise_z <- NULL
     if (is.null(b)) b <- c(rep(0, length(z)-1L), 1)
     if (is.null(H) || is.null(V) || is.null(f)) stop("H, V and f are required")
     H <- as.matrix(H)
@@ -229,19 +245,29 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
         any(!is.finite(f)) || all(f == 0)) stop("f must be a nonzero finite contrast")
     if (!is.numeric(b) || !is.null(dim(b)) || length(b) != length(z) ||
         any(!is.finite(b))) stop("b must give a finite gap direction for every moment")
+    agree_coordinates(list(names(z), rownames(H), rownames(V), colnames(V), names(b)),
+                      length(z),"moment coordinate")
+    agree_coordinates(list(colnames(H), names(f)), ncol(H),"parameter coordinate")
+    preserved <- attr(V, "transport_precision", exact=TRUE)
+    if (!is.null(preserved) && !identical(as.numeric(V), preserved$snapshot))
+        preserved <- NULL
     V <- covariance_matrix(V, length(z), "V")
     if (nrow(H) < ncol(H) && method != "trial") stop("H must have full column rank")
-    U <- tryCatch(chol(V), error=function(e) NULL)
+    U <- if (is.null(preserved)) tryCatch(chol(V), error=function(e) NULL)
     scale <- sqrt(diag(V))
     positive <- all(scale > 0)
-    if (positive && (is.null(U) || rcond(V/outer(scale,scale)) <= sqrt(.Machine$double.eps)))
+    if (!is.null(preserved)) positive <- exact_positive(preserved$exact)
+    else if (positive && (is.null(U) || rcond(V/outer(scale,scale)) <= sqrt(.Machine$double.eps)))
         positive <- exact_positive(V)
     if (!positive) {
         used <- which(b != 0)
         if (method == "trial" && length(used) == 1L) {
             keep <- seq_along(z) != used
             if (!any(keep)) stop("the trial contrast is not estimable")
-            marginal <- gls_fit(z[keep], H[keep, , drop=FALSE], V[keep, keep, drop=FALSE],
+            zk <- z[keep]
+            if (!is.null(precise_z))
+                attr(zk,"mean_precision") <- list(exact=precise_z$exact[keep],snapshot=as.numeric(zk))
+            marginal <- gls_fit(zk, H[keep, , drop=FALSE], V[keep, keep, drop=FALSE],
                                 f, rep(0, sum(keep)), method="trial")
             weights <- numeric(length(z))
             weights[keep] <- marginal$weights
@@ -254,8 +280,12 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
         stop("V must be positive definite for this fit")
     }
     bound <- if (method == "fixed") B else 0
-    fit <- if (!is.null(U)) numeric_geometry(z, H, V, U, f, b, bound) else NULL
-    if (is.null(fit)) fit <- exact_geometry(z, H, V, f, b, bound, method == "trial")
+    fit <- if (!is.null(U) && is.null(precise_z)) numeric_geometry(z, H, V, U, f, b, bound) else NULL
+    if (is.null(fit)) {
+        exact_V <- if (is.null(preserved)) V else preserved$exact
+        exact_z <- if (is.null(precise_z)) z else precise_z$exact
+        fit <- exact_geometry(exact_z, H, exact_V, f, b, bound, method == "trial")
+    }
     full <- fit$full
     trial <- fit$trial
     linear <- method %in% c("full", "fixed", "trial")
@@ -313,9 +343,10 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
 fixed_interval <- function(fit, B=fit$B, level=0.95) {
     if (!inherits(fit, "hct_gls") || is.null(fit$weights))
         stop("fixed_interval requires a fixed linear GLS fit")
-    nonnegative_number(B, "B")
+    B <- nonnegative_number(B, "B")
     if (!is.numeric(level) || length(level) != 1L ||
         !is.finite(level) || level <= 0 || level >= 1) stop("level must lie in (0, 1)")
+    level <- as.numeric(level)
     bias <- B*abs(fit$external_coefficient)
     se <- fit$se
     if (!is.finite(se) || se <= 0 || !is.finite(bias)) stop("invalid standard error or bias bound")

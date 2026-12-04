@@ -34,6 +34,125 @@ d <- c(.5*E$gamma[2], 0, .5*E$gamma[2], 0)
 near(joint$V[1:4, 5]-stack$V[1:4, 5], cross)
 near(joint$V[5,5]-stack$V[5,5], 2*sum(d*cross))
 
+# Hand-built summaries can have a different term order even when dimensions agree.
+basis <- cbind(age=xt, score=xt^2)
+co <- c("(Intercept)"=.6, age=-.3, score=.4)
+vc <- diag(c(.20,.14,.05))
+dimnames(vc) <- list(names(co),names(co))
+release <- list(gamma=co,Vgamma=vc)
+using <- function(rel=release, h=basis, ...) trial_moments(yt,a,h,rel,...)
+original <- using()
+reorder <- c(1L,3L,2L)
+reordered <- list(gamma=co[reorder],Vgamma=vc[reorder,reorder])
+fails(using(reordered))
+fails(using(c(reordered,list(basis=colnames(basis)))))
+fails(using(list(gamma=co,Vgamma=vc[reorder,reorder])))
+fails(using(list(gamma=co,Vgamma=vc[reorder,reorder]), unname(basis)))
+fails(using(list(gamma=co,Vgamma=matrix(vc,3,dimnames=list(NULL,names(co)[reorder])))))
+fails(using(list(gamma=setNames(co,c("intercept","age","age")),Vgamma=vc)))
+fails(using(list(gamma=setNames(co,c("intercept",NA,"score")),Vgamma=vc)))
+fails(using(list(gamma=setNames(co,c("intercept","age","")),Vgamma=vc)))
+aligned <- using(reordered,basis[,2:1])
+near(tail(aligned$Z,1),tail(original$Z,1))
+near(gls_fit(aligned,method="fixed",B=.3)$estimate,
+     gls_fit(original,method="fixed",B=.3)$estimate)
+near(using(list(gamma=setNames(co,c("", "age","score")),Vgamma=vc))$V,original$V)
+near(using(list(gamma=unname(co),Vgamma=unname(vc)))$V,original$V)
+tw <- original$V[1:6,1:6]
+cc <- matrix(0,6,3,dimnames=list(rownames(tw), names(co)))
+near(using(trial_cov=tw,cross_cov=cc)$V,original$V)
+fails(using(trial_cov=tw[6:1,6:1]))
+fails(using(cross_cov=cc[6:1,]))
+fails(using(cross_cov=cc[,reorder]))
+
+# The exact transported variance is the remainder after two much larger terms cancel.
+scale46 <- 2^46
+release_cov <- scale46 * matrix(c(9, -3, -3, 1+2^-52),2)
+aa <- c(1,1,0,0)
+xx <- c(2,4,2,4)
+yy <- c(0,1,1,-1)
+release <- list(gamma=c(0,0),Vgamma=release_cov)
+native <- trial_moments(yy,aa,xx,release)
+stopifnot(native$V[5,5] == 9/64)
+cv <- matrix(0,4,2)
+cv[4,] <- release_cov[2,]
+armV <- diag(c(1,1,1,release_cov[2,2]+1))
+linked <- trial_moments(yy,aa,xx,release,trial_cov=armV,cross_cov=cv)
+stopifnot(linked$V[5,5] == 9/64, linked$V[4,5] == 3/64)
+# Now the cancellation is between the trial-standardization term and the external term.
+armV <- diag(c(9*scale46,1,0,1))
+cv <- matrix(0,4,2)
+cv[1,2] <- -3*scale46
+joint_risk <- trial_moments(yy,aa,xx,list(gamma=c(0,2),Vgamma=diag(c(0,release_cov[2,2]))),
+                            trial_cov=armV,cross_cov=cv)
+stopifnot(joint_risk$V[5,5] == 9/64)
+
+ordinary <- fixed_interval(gls_fit(stack,method="fixed",B=.5))
+named <- fixed_interval(gls_fit(stack,method="fixed",B=c(bound=.5)),level=c(confidence=.95))
+overridden <- fixed_interval(gls_fit(stack,method="fixed",B=.5),B=c(bound=.5))
+stopifnot(identical(ordinary,named),identical(ordinary,overridden),is.finite(named["lower"]))
+
+# Products must keep their low-order bits until after cancellation.
+K <- 2^54
+translated <- trial_moments(yy,aa,rep(K+4,4),
+                            list(gamma=c(-(.75*K+4),.75),Vgamma=diag(2)))
+stopifnot(unname(tail(translated$Z,1)) == -1)
+
+# The observable stack rounds 2+2^-55 to 2. Its independent external summary
+# still has positive variance and determines a nonsingular GLS experiment.
+arm8 <- rep(c(1,0),each=4)
+base8 <- rep(c(-2,-2,2,2),2)
+out8 <- rep(c(-2,2,-2,2),2)+1+2*arm8
+vext <- 2^-55
+precise <- trial_moments(out8,arm8,base8,list(gamma=c(0,2),Vgamma=diag(c(vext,1))))
+stopifnot(precise$V[5,5] == 2)
+for (B in c(0,.3,1)) {
+    w <- -1/(3+vext+B^2)
+    oracle_se <- sqrt(2 + 2*w + w*w*(3+vext))
+    supplied <- gls_fit(precise,method="fixed",B=B)
+    near(c(supplied$estimate,supplied$se),c(2-w,oracle_se))
+}
+precise$V[5,5] <- 3
+near(gls_fit(precise)$estimate,2.25)
+
+coords <- c("treated","control","external")
+z_named <- setNames(c(7,5,6),coords)
+design_named <- cbind(treated=c(1,0,0),control=c(0,1,1))
+rownames(design_named) <- coords
+cov_named <- diag(c(1,4,1))
+dimnames(cov_named) <- list(coords,coords)
+f_named <- c(treated=1,control=-1)
+b_named <- setNames(c(0,0,1),coords)
+fit_named <- gls_fit(z_named,design_named,cov_named,f_named,b_named)
+near(fit_named$estimate,1.2)
+flip <- c(1L,3L,2L)
+fails(gls_fit(z_named,design_named,cov_named[flip,flip],f_named,b_named))
+fails(gls_fit(z_named,design_named,cov_named,rev(f_named),b_named))
+fails(gls_fit(z_named,design_named,cov_named,f_named,b_named[flip]))
+near(gls_fit(z_named[flip],design_named[flip,],cov_named[flip,flip],f_named,
+             b_named[flip])$estimate,fit_named$estimate)
+
+# An arm mean can fall between adjacent represented values at a large origin.
+# Its within-arm variance and the trial-standardized prediction remain estimable.
+K <- 2^54
+arm8 <- rep(c(1,0),each=4)
+base8 <- c(0,0,4,4,0,4,4,4)
+out8 <- rep(c(-2,2,-2,2),2)+1+2*arm8
+base_fit <- trial_moments(out8,arm8,base8,list(gamma=c(0,1),Vgamma=diag(c(0,1))))
+shift_fit <- trial_moments(out8,arm8,K+base8,
+                           list(gamma=c(-K,1),Vgamma=matrix(c(K^2,-K,-K,1),2)))
+near(shift_fit$V,base_fit$V)
+stopifnot(shift_fit$V[1,1] == 1, shift_fit$Z["external"] == mean(base8))
+for (B in c(0,.5,5)) {
+    ref <- gls_fit(base_fit,method="fixed",B=B)
+    val <- gls_fit(shift_fit,method="fixed",B=B)
+    near(c(val$estimate,val$se),c(ref$estimate,ref$se))
+}
+raw_y <- c(0,0,4,4,4,4,8,8)
+ordinary <- gls_fit(trial_moments(raw_y,arm8),method="trial")
+translated_y <- gls_fit(trial_moments(K+raw_y,arm8),method="trial")
+near(c(translated_y$estimate,translated_y$se),c(ordinary$estimate,ordinary$se))
+
 # A generic, non-diagonal joint covariance has the same rank-one update.
 w <- function(H, V, f) {
     s <- solve(V, H)
