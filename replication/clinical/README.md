@@ -18,13 +18,13 @@ The three CSVs appear in `replication/clinical/results/`. Table S5 has nine meth
 
 Obtain the two study archives directly from the Jaeb Center for Health Research under the custodian’s access terms. Use the JDRF randomized clinical trial archive and the longitudinal registry release dated 28 March 2025. The analysis and conclusions are the authors’ responsibility and have not been reviewed or approved by the study groups or the Jaeb Center. [JDRF trial, dataset 563](https://public.jaeb.org/dataset/563) and [T1D Exchange registry, dataset 536](https://public.jaeb.org/dataset/536).
 
-Install the R packages `digest`, `MASS`, `caret`, `glmnet` and `nleqslv`. From the repository root, supply the trial and registry ZIP files. This command estimates the nine methods from the study records and writes Table S5 and the two sets of forest-plot values to the same output directory.
+Install the R packages `digest`, `MASS`, `caret`, `glmnet` and `nleqslv`. From the repository root, supply the trial and registry ZIP files. This command refits all nine methods for Table S5. It also reproduces the clinical figure values, draws Figure S10, summarizes registry follow-up weights and fits the supplementary analysis without an upper HbA1c limit.
 
 ```sh
 Rscript replication/clinical/reproduce.R --paper-only data/trial.zip data/registry.zip
 ```
 
-For the supplementary cutoff check, rebuild the registry with no upper HbA1c limit and evaluate the same trial comparison. At `B = 0.10`, this gives −0.240 percentage points using 297 external controls and all 442 trial profiles.
+To run just the cutoff check, rebuild the registry with no upper HbA1c limit and evaluate the same trial comparison. At `B = 0.10`, this gives −0.240 percentage points using 297 external controls and all 442 trial profiles.
 
 ```sh
 Rscript replication/clinical/full_trial.R --no-upper-limit data/trial.zip data/registry.zip replication/clinical/results/full_trial_no_upper_limit.csv
@@ -61,7 +61,7 @@ The driver builds the cohorts, fits the trial and external regressions, and writ
 
 The primary effect analysis uses response probabilities estimated in the 18,571 registry patients with complete baseline covariates. The imposed sampling experiment uses known probabilities in the 273 people with measured outcomes and an observed complete-cohort benchmark. The `design_` method names in the primary output refer to the fitted response-weighted regression. The primary clinical adaptive intervals use a discrepancy bound of 0.10 HbA1c percentage points. The proxy-stratified thresholds use the same point rule and the archived sensitivity intervals use a bound of 0.50.
 
-The paper-only refit also writes the counts for Figure S7 to `figure_s7_flow.csv`. For Figure S8, `outcome_visits.csv` gives each visit mean and its pointwise 95% interval, and `outcome_changes.csv` gives the group means and quantiles of paired change. For Figure S9, `clinical_balance.csv` and `clinical_source_scores.csv` describe trial membership among 440 trial profiles and 273 registry responders. The full analysis uses the paired projection changes and missing-outcome sensitivity results to produce `clinical_projection.pdf` for Figure S10.
+The paper-only refit writes the counts for Figure S7 to `figure_s7_flow.csv`. For Figure S8, `outcome_visits.csv` gives each visit mean and its pointwise 95% interval, and `outcome_changes.csv` gives the group means and quantiles of paired change. For Figure S9, `clinical_balance.csv` and `clinical_source_scores.csv` describe trial membership among 440 trial profiles and 273 registry responders. The paired projection changes and missing-outcome sensitivity results produce `clinical_projection.pdf` for Figure S10.
 
 The repository also includes four conceptual illustrations of sampling and borrowing. To draw these in base R, supply an output directory from the repository root.
 

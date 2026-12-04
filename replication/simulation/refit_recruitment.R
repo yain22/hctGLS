@@ -11,7 +11,7 @@ load_methods <- function(here) {
     source(file.path(impl,"gls_methods.R"),local=.GlobalEnv)
     source(file.path(impl,"aipwr_methods.R"),local=.GlobalEnv)
     source(file.path(impl,"gao_methods.R"),local=.GlobalEnv)
-    gao_load_official(file.path(here,"vendor","SelectiveIntegrative"))
+    gao_load_official(file.path(here,"..","..","inst","vendor","SelectiveIntegrative"))
 }
 settings <- c("S0_covariates","S1_external_selection","S2_projection","S3_trial_selection","S4_shared_selection")
 refit <- function(j) {

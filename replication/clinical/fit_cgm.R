@@ -140,7 +140,8 @@ extern <- registry[observed, , drop = FALSE]
 weight_stats <- c(n_trial = nrow(trial), n_treated = sum(trial$A), n_external = nrow(extern),
     frame = nrow(registry), response_rate = mean(response), fitted_pi_min = min(pi_hat),
     fitted_pi_max = max(pi_hat), ess = sum(weights)^2 / sum(weights^2),
-    weight_min = min(weights), weight_median = median(weights),
+    weight_min = min(weights), weight_p25 = unname(quantile(weights, .25)),
+    weight_median = median(weights), weight_p75 = unname(quantile(weights, .75)),
     weight_p95 = unname(quantile(weights, .95)), weight_max = max(weights),
     top_decile_share = sum(head(sort(weights, decreasing = TRUE), ceiling(.1*length(weights)))) / sum(weights))
 write.csv(data.frame(diagnostic = names(weight_stats), value = unname(weight_stats)),

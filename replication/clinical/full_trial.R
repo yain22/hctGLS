@@ -105,7 +105,8 @@ intervals <- function(name, fit, gap_if, n) {
   data.frame(target = name, trial_n = n, borrowing_n = sum(eligible), B = bound,
              gap = sub$gap, gap_se = sqrt(var_gap), covariance = joint,
              coefficient = a, estimate = estimate, sampling_se = se,
-             lower = estimate - critical * se, upper = estimate + critical * se)
+             lower = estimate - critical * se, upper = estimate + critical * se,
+             registry_responders = sum(response))
 }
 result <- rbind(intervals("Complete trial", full, pooled_gap_if, nrow(trial)),
                 intervals("Shared eligibility", sub, sub$gap_if, sum(eligible)))
