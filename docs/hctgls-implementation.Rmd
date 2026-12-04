@@ -15,9 +15,16 @@ output:
 lang: en
 ---
 
-The target is the mean outcome under treatment minus the mean outcome under control among trial entrants. Start with the [six participant records](#data-structure) from Supplementary Table S2. The [four-step GLS example](#implementation-steps) follows Algorithm S1 from design weights to a confidence interval. The [comparison on a common cohort](#shared-cohort) fits all nine columns of manuscript Table 1.
+In a hybrid randomized trial, both randomized arms provide outcomes. External controls can contribute a second estimate of the trial control mean. The treatment effect of interest is \(\theta=\mu_1-\mu_0\), where \(\mu_a=E_R\{Y^{(a)}\}\) averages the potential outcome under treatment \(a\) over the people who entered the trial. This guide shows how to take an external regression fitted under its sampling design, predict outcomes at the trial participants' baseline profiles, and decide how much that prediction contributes to the randomized comparison.
 
-[R Markdown source](hctgls-implementation.Rmd) · [Package repository](https://github.com/yain22/hctGLS)
+| To do this | Start here | Manuscript reference |
+|:--|:--|:--|
+| Arrange trial and external observations for an analysis | [Six participant records](#data-structure) | Supplement §S1.1, Table S2 |
+| Fit Design-weighted Borrowing GLS and calculate its interval | [Five steps with one synthetic trial](#implementation-steps) | Main §§3–4, Supplement Algorithm S1 |
+| Fit the nine Table 1 estimators to the same synthetic cohort | [Shared cohort](#shared-cohort) and [comparator functions](#comparators) | Main §5, Supplement §S2.5 |
+| Recover the numerical results reported in the paper | [Simulation tables](#reproduce-the-paper-tables) or [CGM application](#clinical-application) | Table 1, Tables S3–S5, Figures 2 and S11 |
+
+[Editable R Markdown source](hctgls-implementation.Rmd)
 
 ## 1. Data and notation
 
@@ -103,15 +110,15 @@ c(trial_control_mean = mean(trial_rows$Y[trial_rows$A == 0]),
   weighted_external_mean = weighted.mean(external_rows$Y, external_rows$d))
 ```
 
-The two external records suffice to calculate the weighted mean. Estimating an intercept and two slopes requires more than two external records. In a larger synthetic trial, you can [vary the bias allowance](#borrowing-curve-explorer) to see how borrowing changes the treatment estimate. The [common-cohort example](#shared-cohort) shows the two input data frames used for the adjusted GLS and comparator fits.
+The two external records suffice for an intercept-only prediction. Their weighted mean is \(\{2(6.9)+8.0\}/3=7.27\) after rounding. The concurrent-control mean is \(7.85\). Their observed difference is about \(-0.58\) outcome units. To estimate an intercept and two slopes, the external regression would need three linearly independent columns in its design matrix. The [five-step example](#implementation-steps) therefore uses a larger synthetic dataset for a covariate-adjusted analysis.
 
 ### Installation and function arguments
 
-Install the package and the dependencies used by its three comparator functions once in R.
+Download the hctGLS source repository (**Code → Download ZIP** on GitHub) and unzip it. Start R in the directory containing both `DESCRIPTION` and `reproduce_tables.R`. Install the package and the dependencies for the three comparator methods once. The same directory is the starting point for the manuscript replication commands. [Find the hctGLS repository on GitHub](https://github.com/search?q=hctGLS+in%3Aname+language%3AR&type=repositories)
 
 ```r
 install.packages("remotes")
-remotes::install_github("yain22/hctGLS", dependencies = TRUE)
+remotes::install_local(".", dependencies = TRUE, upgrade = "never")
 ```
 
 The examples use `hctGLS` 0.2.0 or later. The proposed GLS method uses an analytic plug-in variance throughout the manuscript.
@@ -124,20 +131,35 @@ The examples use `hctGLS` 0.2.0 or later. The proposed GLS method uses an analyt
 | \(\pi_A\) | `treatment_prob` for comparators | The trial's known probability of assigning treatment, supplied as one number. See the [comparator calls](#comparators) for the column names for \(Y\), \(A\) and the shared covariates. |
 | \(B\) | `B` for GLS | A prespecified bound on \(\lvert\delta_P\rvert\) in outcome units. For HbA1c measured in percentage points, `B = 0.10` means 0.10 percentage points. |
 
-Write \(M\) for the estimated external prediction averaged over trial participants. Its population counterpart is \(\eta_E\). The manuscript defines the prediction bias as \(\delta_P=\eta_E-\mu_0\), where \(\mu_0\) is the trial control mean. A positive \(\delta_P\) means the external prediction is too high on average. The observed difference between external and concurrent means contains sampling error, so choosing \(B\) requires information or judgment beyond that observed difference.
+### When can an external prediction inform the trial? {#borrowing-assumptions}
+
+The trial and external source must measure the same control regimen and endpoint over comparable follow-up (Assumption 1). Under the trial's randomized allocation with known constant probability \(0<\pi_A<1\) (Assumption 2), the two trial arms identify \(\theta\). The external sampling information enters when estimating \(\mu_0\) more precisely.
+
+Fix a baseline profile \(X=x\). Write \(m_{1,0}(x)\), \(m_F(x)\), and \(m_0(x)\) for the mean outcome under control among trial entrants, all eligible patients, and sampled external controls, respectively. The two approaches in main Figure 1 connect different pairs of these means.
+
+| Approach | What justifies borrowing at this profile? |
+|:--|:--|
+| Design-weighted Borrowing GLS | Assumption 3 allows recruitment to depend on \(x\) and makes \(m_{1,0}(x)=m_F(x)\). Assumption 4 supplies positive external inclusion probabilities up to a common factor. Inverse inclusion weights recover eligible-population regression moments even if external sampling favours high outcomes within \(x\). |
+| Full borrowing under conditional mean comparability | Li et al. and Gao et al. equate \(m_{1,0}(x)\) and \(m_0(x)\) on the relevant support. Trial membership can be estimated from the assembled records. Gao's selective method allows gaps and estimates which external records will contribute outcome residuals. See the [comparator methods](#comparators). |
+
+For example, suppose that among eligible people at one profile, control outcomes 0 and 2 are equally likely. If trial entry is equally likely for both outcomes, the trial control mean is 1. If external inclusion is three times as likely for outcome 2, the sampled external mean is 1.5. Giving each sampled low outcome three times the weight of a high outcome restores 1. If trial entry also favours outcome 2 in the same proportion, both sampled means equal 1.5. The same external weights still recover 1. This is the distinction examined in main §2.2 and Supplement §S2.1.
+
+Even with valid design weights, the analyst must choose the baseline terms used for prediction. Let \(q_F(x)=h(x)^\top\gamma_F\) be the least-squares projection under the eligible-population law \(F\). Its trial average is \(\eta_E=E_R\{q_F(X)\}\), estimated by \(M\). The population prediction error is \(\delta_P=\eta_E-\mu_0\). Under Assumption 3, this error is zero if either the eligible control mean or the trial recruitment probability lies in the span of the fitted terms (main Proposition 1). A positive \(\delta_P\) means overprediction. Choose \(B\), in outcome units, before fitting the model. The observed gap \(M-\bar Y_C\) includes sampling error and by itself cannot establish a bound on \(|\delta_P|\).
 
 ## 2. hctGLS implementation steps {#implementation-steps}
 
-### [Step 1]{.step-tag} Fit the external control regression {#external-fit}
+The next five steps implement Supplementary Algorithm S1 for a synthetic trial with 12 randomized participants and eight external controls. Before fitting, specify the baseline terms, confidence level \(1-\alpha\), and a bound \(B\) in outcome units independently of the analysis records. Here \(1-\alpha=0.95\) and \(B=0.50\). Both samples measure the same continuous baseline covariate, \(x\).
 
-The manuscript writes \(b(x)\) for the prespecified baseline terms and \(h(x)=(1,b(x)^\top)^\top\) for the regression vector including the intercept. For each sampled external control \(j\in\mathcal E\), let \(d_j\propto1/\pi_{E,j}\) be its design weight. The fitted coefficients solve
+### [Step 1]{.step-tag} Fit the external regression and predict the trial control mean {#external-fit}
+
+Write the \(p-1\) prespecified baseline terms as \(b(x)=(b_1(x),\ldots,b_{p-1}(x))^\top\in\mathbb R^{p-1}\). Including the intercept gives \(h(x)=(1,b(x)^\top)^\top\in\mathbb R^p\). Thus \(p\) counts all regression coefficients. For each sampled external control \(j\in\mathcal E\), let \(d_j\propto1/\pi_{E,j}\) be its positive design weight. The fitted intercept and slopes \(\widehat\gamma_E=(\widehat\alpha_E,\widehat\beta_E^\top)^\top\) solve
 
 $$
 \widehat\gamma_E=\underset{g\in\mathbb R^p}{\arg\min}\;
 \sum_{j\in\mathcal E}d_j\{Y_j-h(X_j)^\top g\}^2.
 $$
 
-In `external_regression(y, h, inclusion_prob)`, pass the columns of \(b(X_j)\) to the R argument `h` and the probabilities \(\pi_{E,j}\) to `inclusion_prob`. The function adds the intercept and forms the inverse weights. When the weighted moments converge to their eligible-population values and the population regression has full rank, \(\widehat\gamma_E\) estimates the eligible-population projection \(\gamma_F\). Averaging its predictions over trial entrants can still miss the trial control mean if trial recruitment is associated with the regression residuals.
+Pass the columns of \(b(X_j)\) to the R argument `h`. The function adds the intercept and inverts the supplied inclusion probabilities. When the weighted moments converge to their eligible-population values and the population regression has full rank, the fitted coefficients estimate the projection \(\gamma_F\) in supplementary equation (S3). A common rescaling of the weights leaves the fitted line unchanged. Its population limit is \(q_F(x)=h(x)^\top\gamma_F\).
 
 | External design or input | What to supply |
 |:--|:--|
@@ -146,7 +168,7 @@ In `external_regression(y, h, inclusion_prob)`, pass the columns of \(b(X_j)\) t
 | Fixed finite frame with independent Poisson inclusion | Supply the actual inclusion probabilities and `variance = "finite_frame"`. The variance uses the factors \(1-\pi_{E,j}\), so absolute probabilities matter. |
 | Clustered or other complex sampling, or a custodian's summary | Supply `external = list(gamma = ..., Vgamma = ...)` to `trial_moments()`. Obtain the joint coefficient covariance from the actual design and retain the intercept first. |
 
-The example follows one synthetic trial and one independent external sample. Both sources measure the same continuous baseline variable, `x`. Run the blocks in order with the package installed.
+In this example the two samples are independent and \(p=2\). The return value `external$gamma` contains the intercept followed by the slope of `x`.
 
 ```{r external-fit-code, comment="#>"}
 library(hctGLS)
@@ -159,22 +181,20 @@ external <- external_regression(ext$y, h = as.matrix(ext["x"]),
 round(external$gamma, 3)
 ```
 
-### [Step 2]{.step-tag} Predict the trial control mean {#trial-prediction}
+#### Average the fitted values over the trial {#trial-prediction}
 
-`trial_moments(y, a, h, external)` averages the fitted control outcomes over both randomized arms. If \(\mathcal R\) contains the \(n_R\) trial participants, their mean regression vector is \(\bar h_R=n_R^{-1}\sum_{i\in\mathcal R}h(X_i)\), and the trial-average prediction is \(M=\bar h_R^\top\widehat\gamma_E\).
-
-Let \(T\) and \(C\) denote the treated and concurrent-control arms. Their baseline and outcome means form \(\mathbf W=(\bar b_T^\top,\bar Y_T,\bar b_C^\top,\bar Y_C)^\top\). Appending the prediction gives \(Z=(\mathbf W^\top,M)^\top\). The same trial baseline means enter both \(\mathbf W\) and \(M\), so these summaries can covary even when the trial and external samples are independent. The estimated joint sampling covariance, \(\widehat V\), includes this dependence and the uncertainty in the external coefficients.
+If \(\mathcal R\) contains the \(n_R\) trial participants, their mean regression vector is \(\bar h_R=n_R^{-1}\sum_{i\in\mathcal R}h(X_i)\). Averaging the external predictions gives \(M=\bar h_R^\top\widehat\gamma_E\). This uses the baseline covariates of participants from both arms and requires no trial outcomes.
 
 ```{r trial-fit-code, comment="#>"}
 trial <- data.frame(a = rep(0:1, each = 6),
                     x = c(-2, -1, 0, 0, 1, 2, -2, -1, 0, 1, 2, 3),
                     y = c(2, 3, 2.4, 4.8, 4.2, 6, 3, 4.7, 4.4, 6.8, 6.1, 8))
-stack <- trial_moments(trial$y, trial$a, h = as.matrix(trial["x"]),
-                       external = external, arm_divisor = "unbiased")
-round(stack$Z, 3)
+h_trial <- cbind(1, trial$x)
+M <- mean(drop(h_trial %*% external$gamma))
+round(M, 3)
 ```
 
-For this one-covariate example, the first four entries of `stack$Z` are the means in \(\mathbf W\) and the fifth is \(M\). The corresponding covariance estimate \(\widehat V\) is stored in `stack$V`.
+The population counterpart is \(\eta_E=E_R\{q_F(X)\}\). Its discrepancy from the trial control mean is \(\delta_P=\eta_E-\mu_0\). Even with valid design weights, this average can miss \(\mu_0\) when trial recruitment favours profiles with systematically different regression residuals (main Proposition 1).
 
 #### Whose baseline profiles enter the prediction? {#prediction-explorer}
 
@@ -219,13 +239,51 @@ local({
 })
 ```
 
-If a large measurement offset obscures small differences through round-off, subtract the same constant from outcomes in both sources before fitting.
+### [Step 2]{.step-tag} Form the randomized-arm summaries {#trial-summaries}
 
-### [Step 3]{.step-tag} Choose the borrowing allowance and fit GLS {#fixed-borrowing}
+Let \(T\) and \(C\) denote the treated and concurrent-control arms. Form the mean of each baseline term and the mean outcome within each arm, keeping the baseline terms in the same order as in the external regression. The first \(2p\) coordinates of the stack are
+
+$$
+\mathbf W=(\bar b_T^\top,\bar Y_T,\bar b_C^\top,\bar Y_C)^\top\in\mathbb R^{2p}.
+$$
+
+Append \(M\) to obtain \(Z=(\mathbf W^\top,M)^\top\in\mathbb R^{2p+1}\). With one baseline term, the five entries are the treated-arm means of \(x\) and \(Y\), the concurrent-control means of \(x\) and \(Y\), and the external prediction. The package computes \(M\) internally from the same trial records used to form the arm summaries.
+
+```{r trial-summary-code, comment="#>"}
+stack <- trial_moments(trial$y, trial$a, h = as.matrix(trial["x"]),
+                       external = external, arm_divisor = "empirical")
+stopifnot(isTRUE(all.equal(unname(stack$Z["external"]), M)))
+round(stack$Z, 3)
+```
+
+### [Step 3]{.step-tag} Estimate the joint sampling covariance {#joint-covariance}
+
+The default arm covariance in the simulations conditions on the arm sizes. For independent entrants under complete randomization, or independent Bernoulli assignment with a constant treatment probability, let \(u_i=(b(X_i)^\top,Y_i)^\top\) and \(\bar u_g=n_g^{-1}\sum_{i\in g}u_i\). In each arm \(g\), `arm_divisor = "empirical"` gives \(\sum_{i\in g}(u_i-\bar u_g)(u_i-\bar u_g)^\top/n_g^2\). Stacking the two arm blocks gives \(\widehat A_W\), the estimated covariance of \(\mathbf W\).
+
+The averaging step also uses the trial baseline means in \(\mathbf W\). Even with independent samples this induces a covariance between \(\mathbf W\) and \(M\). Write \(r=n_T/n_R\) and \(\widehat d=(r\widehat\beta_E^\top,0,(1-r)\widehat\beta_E^\top,0)^\top\) for the gradient of \(M\) with respect to \(\mathbf W\). With \(\widehat V_\gamma\) from the external design, the linearization in Supplementary Proposition S1, equation (S20), gives
+
+$$
+\widehat V=
+\begin{pmatrix}
+\widehat A_W & \widehat A_W\widehat d\\
+\widehat d^\top\widehat A_W &
+\widehat d^\top\widehat A_W\widehat d+\bar h_R^\top\widehat V_\gamma\bar h_R
+\end{pmatrix}.
+$$
+
+The two terms in the last entry account for variation in the trial profiles and the external regression coefficients, respectively. Inspect the last column of `stack$V` to see both the cross-covariances and the prediction variance. All entries are on the sampling-covariance scale of the summaries themselves.
+
+```{r joint-covariance-code, comment="#>"}
+round(stack$V[, "external"], 4)
+```
+
+For the same arm summaries under a different sampling design, use `trial_cov` to supply \(\widehat{\operatorname{var}}(\mathbf W)\). When the trial and external estimates are dependent, supply `cross_cov` as the \(2p\times p\) covariance between \(\mathbf W\) and \(\widehat\gamma_E\), with the intercept first among the coefficient columns. `trial_moments()` propagates this block into \(\widehat V\). If allocation probabilities differ by baseline stratum, first standardize both arms to the same trial stratum distribution. Pass those summaries, their mean design, and their joint covariance directly to `gls_fit()`.
+
+### [Step 4]{.step-tag} Fit GLS at the prespecified bias allowance {#fixed-borrowing}
 
 `gls_fit(stack, method = "trial")` gives the RCT-only GLS contrast. With `method = "full"`, the allowance is \(B=0\). For `method = "fixed"`, prespecify a bound \(B\) on the absolute population prediction error \(|\delta_P|\), in outcome units.
 
-In the first-order mean model \(EZ=H\boldsymbol\mu+e_M\delta_P\), \(H\) maps the population means into the coordinates of \(Z\), \(f^\top\boldsymbol\mu\) is the treatment contrast, and \(e_M\) selects the external prediction. For weights satisfying \(H^\top w=f\), the contrast bias at a fixed discrepancy is \((w^\top e_M)\delta_P\). The largest squared bias over the allowed discrepancies is therefore \(B^2(w^\top e_M)^2\). Adding this to the sampling variance and substituting \(\widehat V\) for \(V\) gives the fitted GLS weights and contrast,
+In the first-order mean model \(EZ=H\boldsymbol\mu+e_M\delta_P\), randomization gives both arms the same population baseline means \(\mu_b\). Hence \(H\boldsymbol\mu=(\mu_b^\top,\mu_1,\mu_b^\top,\mu_0,\mu_0)^\top\), \(f^\top\boldsymbol\mu=\mu_1-\mu_0\), and \(e_M\) selects the final coordinate. For weights satisfying \(H^\top w=f\), the contrast bias is \((w^\top e_M)\delta_P\). Its largest square over \(|\delta_P|\le B\) is \(B^2(w^\top e_M)^2\). Adding this to the sampling variance and substituting \(\widehat V\) for \(V\) gives the fitted GLS weights and contrast,
 
 $$
 \widehat\Omega_B=\widehat V+B^2e_Me_M^\top,\qquad
@@ -242,7 +300,9 @@ round(c(trial_only = trial_only$estimate, full = full$estimate,
         fixed = fixed$estimate), 3)
 ```
 
-### [Step 4]{.step-tag} Calibrate the interval {#interval}
+Main equation (4) explains the movement between these fits. Let \(D_*\) be the external prediction minus the concurrent-control mean after adjusting for the randomized baseline imbalance, and let \(s_*^2=\operatorname{var}(D_*)\). When \(s_*^2>0\), setting \(\kappa=B\) retains \(s_*^2/(s_*^2+B^2)\) of the full adjustment to the RCT-only estimate. If \(B=s_*\), the adjustment is halved. The squared allowance changes the weight on \(M\). Sampling uncertainty in the resulting contrast is computed from \(\widehat V\) in the next step.
+
+### [Step 5]{.step-tag} Construct the bias-calibrated interval {#interval}
 
 The fitted coefficient on the external prediction is \(\widehat a_B=\widehat w_B^\top e_M\). The plug-in sampling standard error is \(\widehat\sigma_B=(\widehat w_B^\top\widehat V\widehat w_B)^{1/2}\). For a positive standard error, the largest allowed bias in standard-error units is \(\widehat u_B=|\widehat a_B|B/\widehat\sigma_B\). For confidence level \(1-\alpha\), write \(c=c_\alpha(\widehat u_B)\). The critical value and interval satisfy
 
@@ -320,15 +380,16 @@ local({
 ::: {.algorithm-box}
 **Algorithm S1 in the worked example**
 
-1. Fit the external regression using the design weights \(d_j\). Retain the fitted coefficients \(\widehat\gamma_E\) and their estimated sampling covariance \(\widehat V_\gamma\).
-2. Average the predictions over trial baselines to obtain \(M\). Append \(M\) to the arm means \(\mathbf W\) and estimate the joint covariance \(\widehat V\).
-3. Use the prespecified allowance \(B\) to calculate \(\widehat w_B\) and form the contrast \(\widehat\theta_B=\widehat w_B^\top Z\).
-4. Calculate the sampling standard error \(\widehat\sigma_B\) and use the maximum standardized bias \(\widehat u_B\) to calibrate the interval.
+1. [Predict the trial control mean](#external-fit). Fit the external regression with \(d_j\) and average its predictions over both randomized arms to obtain \(M\).
+2. [Form the trial summaries](#trial-summaries). Append \(M\) to the arm-specific baseline and outcome means in \(\mathbf W\) to obtain \(Z\).
+3. [Estimate the joint covariance](#joint-covariance). Use the trial and external sampling designs to obtain \(\widehat V\), including the covariance induced by the shared trial baselines.
+4. [Compute the treatment contrast](#fixed-borrowing). Use \(\widehat\Omega_B=\widehat V+B^2e_Me_M^\top\) to determine the weights, then compute \(\widehat\theta_B=\widehat w_B^\top Z\).
+5. [Construct the interval](#interval). Compute the sampling standard error from \(\widehat V\) and calibrate the critical value using \(|\widehat a_B|B/\widehat\sigma_B\).
 :::
 
 ### Explore the bias allowance {#borrowing-curve-explorer}
 
-Choose an allowance to move the point along the curve for the 12 trial participants and eight external controls in Steps 1–4. The records and fitted covariance stay fixed. At \(B=0\) the fit borrows fully. As \(B\) grows, the contrast approaches the RCT-only estimate on the dashed line.
+Choose an allowance for the same 12 trial participants and eight external controls used in Algorithm S1. The records and fitted covariance stay fixed. At \(B=0\) the fit borrows fully. As \(B\) grows, the contrast approaches the RCT-only estimate on the dashed line.
 
 ```{r borrowing-curve, results='asis', echo=FALSE}
 local({
@@ -395,7 +456,7 @@ local({
 
 ### Verify the package calculation {#manual-check}
 
-The next block checks the fitted prediction, contrast and interval with base R. It uses the estimated joint covariance from Step 2. In the package object, `stack$b` is the selector \(e_M\), `stack$H` is \(H\), and `stack$f` is the contrast vector \(f\). The object `Omega` below is \(\widehat\Omega_B\), used to choose the weights. The standard error uses the sampling covariance `stack$V`.
+The next block checks the fitted prediction, contrast and interval with base R. It uses the joint sampling covariance \(\widehat V\) stored in `stack$V`. In the package object, `stack$b` is the selector \(e_M\), `stack$H` is \(H\), and `stack$f` is the contrast vector \(f\). The object `Omega` below is \(\widehat\Omega_B\), used to choose the weights. The standard error uses \(\widehat V\).
 
 ```{r manual-check-code, comment="#>"}
 weighted <- lm(y ~ x, data = ext, weights = 1 / pi)
@@ -417,12 +478,12 @@ stopifnot(max(abs(manual - package)) < 1e-10)
 round(rbind(manual, package), 3)
 ```
 
-With no baseline covariates and independent treatment and control estimates, the manual expression simplifies further. If \(C\) and \(E\) are the concurrent and external control means with variances \(v_C\) and \(v_E\), their combined control mean is \(C+w(E-C)\), where \(w=v_C/(v_C+v_E+B^2)\). The installed package includes this intercept-only example at `system.file("reproduce", "toy_example.R", package = "hctGLS")`.
+With no baseline covariates and independent treated, concurrent-control and external-control means, the calculation simplifies. If \(C\) and \(E\) are the concurrent and external control means with variances \(v_C\) and \(v_E\), their combined control mean is \(C+w(E-C)\), where \(w=v_C/(v_C+v_E+B^2)\). The installed package includes an intercept-only example at `system.file("reproduce", "toy_example.R", package = "hctGLS")`.
 
 
 ## 5. Fit the manuscript methods to a common cohort {#shared-cohort}
 
-Suppose a trial measures age, a baseline score and the change in that score at follow-up. We want the mean change under treatment minus the mean change under control among trial entrants. The following example generates 160 trial participants and an independent pool of external controls. Treatment lowers the outcome by 0.35 points in this example. Among the external controls, a higher outcome makes sampling more likely, even for people with the same age and baseline score.
+This example fits the nine methods in Table 1 to a single synthetic cohort. The trial has 160 participants and measures age, a baseline score and the change in that score at follow-up. Treatment lowers the outcome by 0.35 points. In the independent external pool, a higher outcome makes sampling more likely, even for people with the same age and baseline score. The [simulation replication](#reproduce-the-paper-tables) below uses the paper's sample sizes and data-generating settings.
 
 ```{r shared-cohort-data, comment="#>"}
 library(hctGLS)
@@ -535,7 +596,7 @@ The ACW standard error centres the score contributions separately within the tri
 
 ### Adaptive lasso {#adaptive-lasso}
 
-Use `adaptive_lasso_fit()` for the manuscript's selective-borrowing comparison. It calls the authors' bundled `SelectiveIntegrative` version 0.5. At each external patient's baseline \(X_j\), the software compares the fitted external mean \(\widehat m_E(X_j)\) with the fitted concurrent-control mean \(\widehat m_{1,0}(X_j)\). Closer predicted means give a larger penalty on that patient's deviation. The fit retains external patients whose estimated deviations shrink to zero. All external covariates enter calibration, and only retained external controls contribute outcome residuals to the final contrast. [Version 0.5 source used in the manuscript](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c)
+Use `adaptive_lasso_fit()` for the pre-matching comparator in Supplementary Section S2.5. Gao et al.'s published equation (2) penalizes the fitted difference between the external and concurrent control means at \(X_j\). Their equation (3) borrows residuals for external records whose penalized difference is zero. The authors' version 0.5 software uses the fitted mean difference \(g_j=\widehat m_E(X_j)-\widehat m_{1,0}(X_j)\) to set the penalty weight, then applies that penalty to the individual external residual \(z_j=Y_j-\widehat m_{1,0}(X_j)\). A small \(|g_j|\) favours a zero fitted deviation. All external covariates enter calibration. [Gao et al. (2025), Section 2.3](https://doi.org/10.1093/biomet/asae069) · [Version 0.5 source used in the manuscript](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c)
 
 ```{r comparator-lasso-diagnostics, comment="#>"}
 lasso <- adaptive_lasso_fit(trial, external, covariates = terms,
@@ -545,7 +606,7 @@ head(lasso$selected)     # Row positions in the supplied external data frame
 lasso$warnings          # Messages returned by the upstream fit
 ```
 
-`selected` gives the row positions of the retained set \(\mathcal K\) in `external`, and `n_external_used` gives its size \(n_K\). The returned estimate is the software's `acw.lasso` result before post-selection matching. With equally sized randomized arms, the matching cap in the published algorithm would retain zero external controls. When lasso selection itself is empty, the function returns the software's augmented RCT-only estimate and standard error. To reproduce these results with the authors' software, use version 0.5, which applies the penalty to individual external residuals with penalty weights based on fitted group differences. [Gao et al. (2025)](https://doi.org/10.1093/biomet/asae069)
+`selected` gives the row positions of the retained set \(\mathcal K\) in `external`, and `n_external_used` gives its size \(n_K\). The software includes an external residual when its absolute fitted deviation is below \(10^{-8}\). With equally sized randomized arms, the matching cap in Step 4 of Gao et al.'s Algorithm 1 would retain zero external controls. The manuscript therefore reports `acw.lasso` before that matching step. When lasso selection itself is empty, the function returns the software's augmented RCT-only estimate and standard error.
 
 ### Compare all nine estimates and intervals {#all-methods}
 
@@ -565,7 +626,7 @@ For the three comparator rows, `lower` and `upper` are approximate 95% limits fo
 
 ### Simulation tables {#reproduce-the-paper-tables}
 
-From an R session in the repository root, rebuild all three tables with base R and the bundled simulation replicates.
+From an R session in the repository root, summarize the archived replicate-level fits with base R. Main Table 1 and Supplementary Table S3 use 1,000 replicates per setting, 200 patients per randomized arm, 800 external controls and a true treatment effect of zero. Table S4 uses a separate experiment with unequal randomization and a true effect of 0.25 (Supplementary Section S2.5).
 
 ```r
 source("reproduce_tables.R")
@@ -582,6 +643,10 @@ Rscript reproduce_tables.R
 | `table_1.csv` | Nine estimators across five sampling settings. Each setting reports bias, RMSE, coverage (%) and mean interval width. |
 | `table_s3.csv` | The same S2 trials fitted with linear and quadratic baseline terms. |
 | `table_s4.csv` | Coverage and width for four interval constructions across four patterns of group differences. |
+
+Read Table 1 across a row to compare estimators on the same records. In S0 both samples select on \(X\) alone and the control mean is linear. In S1, external inclusion also favours high control outcomes. In S3, outcome-dependent selection occurs at trial entry. In S4, it acts on both sources through the same factor, so the sampled control means can agree even when trial entry violates Assumption 3. In S2 both recruitment and the control mean depend on \(X^2\). Its primary fit includes the quadratic term, and Table S3 removes that term on the same trials to show what changes.
+
+To generate the fits from the study seeds, use the refit commands in `replication/simulation/README.md` for Tables 1 and S3 and in `replication/simulation/paired/README.md` for Table S4. The published GLS intervals use the analytic plug-in sampling variance.
 
 #### How does the choice of regression terms affect coverage? {#basis-explorer}
 
@@ -632,9 +697,11 @@ The three borrowing choices use the external design weights. Full borrowing sets
 
 ### Clinical application {#clinical-application}
 
-Table S5 estimates the difference in six-month HbA1c change, in percentage points, for 442 trial participants with complete records. For the proposed GLS analysis, 273 external controls supplied outcomes for the response-weighted regression. The external prediction was averaged over the 440 trial profiles meeting the registry baseline criteria. All 442 contributed to the adjusted comparison of the two retained trial arms. The clinical code accounts for these two uses of the trial data and for estimation of registry follow-up probabilities.
+Table S5 reports the adjusted CGM-minus-control difference in six-month HbA1c change, in percentage points. All 442 participants with complete trial records contribute to this descriptive comparison of the retained arms. The registry supplied 273 measured outcomes for the response-weighted regression. Its fitted values were averaged over the 440 trial profiles with baseline HbA1c below 10%. The adjusted control gap compares this prediction with the 212 concurrent controls below the same cutoff. The clinical allowance \(B\) bounds the absolute population value of this adjusted gap, \(\lvert\delta_{<}\rvert\) (Supplementary Sections S3.2–S3.3).
 
-From the repository root, the first R command below rebuilds Table S5 and the data for Figures 2 and S11 from public aggregates. The second refits the methods when you supply the two study archives under their data-use terms.
+The paper estimated follow-up probabilities within 18,571 registry members with complete baseline covariates. Registry entry probabilities were unknown. The clinical covariance calculation includes uncertainty from fitting the follow-up model and the covariance induced by overlapping trial profiles. The approximate JDRF intervals hold the fitted adjustment slopes fixed.
+
+From the repository root, the first R command formats the published aggregate estimates into Table S5 and the plotting data for main Figure 2 and Supplementary Figure S11. The second command refits the nine methods from participant records when you supply the two study archives under their data-use terms.
 
 ```r
 rscript <- file.path(R.home("bin"), "Rscript")
@@ -644,7 +711,11 @@ system2(rscript, c("replication/clinical/reproduce.R", "--paper-only",
                    shQuote("data/trial.zip"), shQuote("data/registry.zip")))
 ```
 
-RCT-only GLS estimated −0.226 percentage points. Design-weighted Borrowing GLS gave −0.265 at full borrowing and −0.236 at `B = 0.10`. Registry entry probabilities were unknown. The weights adjusted for observed follow-up within the registry. The additional clinical workflow includes an optional patient bootstrap for diagnostics. [Clinical data access, commands and output files](https://github.com/yain22/hctGLS/tree/main/replication/clinical)
+Negative differences favour CGM. RCT-only GLS estimated −0.226 percentage points. Full design-weighted borrowing gave −0.265, and the estimate at `B = 0.10` was −0.236, about 0.010 points below the RCT-only estimate. The manuscript uses analytic plug-in variance for Design-weighted Borrowing GLS. A participant bootstrap is available as an optional diagnostic in the full clinical workflow. The paper-only command skips it.
+
+The DIAMOND, GOLD and CITY estimates in Figures 2 and S11 are published trial results displayed for clinical context. GOLD compared end-of-period HbA1c in a crossover design. DIAMOND and CITY compared change from baseline. The clinical replication directory records the endpoint, estimate, interval and article DOI for each in `reference/published_trials.csv`.
+
+The refit also produces Supplementary Figure S10. The observed adjusted external-minus-concurrent gap was 0.115 percentage points. Holding the fitted adjustment and covariance fixed, the gap would close if nonresponders averaged a change 0.117 points lower than responders with the same baseline covariates. The repository guide `replication/clinical/README.md` lists the required study archives, commands and output files for each figure.
 
 ### Run or rebuild this manual
 
