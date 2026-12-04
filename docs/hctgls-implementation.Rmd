@@ -3,7 +3,7 @@ title: "Using hctGLS for external-control borrowing"
 output:
   html_document:
     toc: true
-    toc_depth: 3
+    toc_depth: 4
     number_sections: false
     theme: readable
     highlight: tango
@@ -176,6 +176,49 @@ round(stack$Z, 3)
 
 For this one-covariate example, the first four entries of `stack$Z` are the means in \(\mathbf W\) and the fifth is \(M\). The corresponding covariance estimate \(\widehat V\) is stored in `stack$V`.
 
+#### Whose baseline profiles enter the prediction? {#prediction-explorer}
+
+Each dot represents one trial participant. Switch between the two arms and the full trial to see how the mix of baseline values changes the average. The fitted control outcome at each \(x\) comes from the same external regression. Averaging over both arms gives the manuscript's \(M\).
+
+```{r prediction-profiles, results='asis', echo=FALSE}
+local({
+  tags <- htmltools::tags
+  profiles <- list(all = trial$x, treated = trial$x[trial$a == 1],
+                   control = trial$x[trial$a == 0])
+  labels <- c(all = "All randomized", treated = "Treated arm", control = "Concurrent controls")
+  x <- sort(unique(trial$x))
+  prediction <- drop(cbind(1, x) %*% external$gamma)
+
+  controls <- lapply(names(profiles), function(group) {
+    id <- paste0("profiles-", group)
+    htmltools::tagList(
+      tags$input(type = "radio", name = "prediction-profiles", id = id,
+                 checked = if (group == "all") "checked"),
+      tags$label(`for` = id, labels[[group]]))
+  })
+  panels <- lapply(names(profiles), function(group) {
+    counts <- tabulate(match(profiles[[group]], x), nbins = length(x))
+    rows <- lapply(seq_along(x), function(j) {
+      dots <- tags$span(class = "profile-dots", `aria-hidden` = "true",
+                        lapply(seq_len(counts[j]), function(i) tags$span()))
+      tags$tr(tags$th(scope = "row", x[j]), tags$td(dots, counts[j]),
+              tags$td(sprintf("%.3f", prediction[j])))
+    })
+    title <- if (group == "all") "Trial-average prediction M" else "Arm-specific average prediction"
+    tags$div(class = paste("profile-panel", group),
+      tags$table(tags$thead(tags$tr(tags$th(scope = "col", "Baseline x"),
+                                    tags$th(scope = "col", "Participants"),
+                                    tags$th(scope = "col", "Predicted control outcome"))),
+                 tags$tbody(rows)),
+      tags$p(tags$strong(sprintf("%s = %.3f", title, weighted.mean(prediction, counts))),
+             sprintf("(%d participants)", sum(counts))))
+  })
+  explorer <- tags$fieldset(class = "allowance-explorer profile-explorer",
+    tags$legend("Profiles used for averaging"), controls, panels)
+  cat("```{=html}\n", as.character(explorer), "\n```\n", sep = "")
+})
+```
+
 If a large measurement offset obscures small differences through round-off, subtract the same constant from outcomes in both sources before fitting.
 
 ### [Step 3]{.step-tag} Choose the borrowing allowance and fit GLS {#fixed-borrowing}
@@ -216,6 +259,61 @@ round(ci[c("lower", "estimate", "upper", "se", "max_bias")], 3)
 ```
 
 The finite-sample coverage guarantee requires Gaussian summaries, a known common sampling covariance, a prespecified allowance and \(|\delta_P|\le B\). With estimated covariance the interval is approximate. The large-sample argument also requires a centered joint limit and consistent estimation of its covariance on the relevant scale. Selecting \(B\) from the analysis records requires its own calibration.
+
+#### How does prediction error affect interval coverage? {#interval-explorer}
+
+Both intervals below use the fit at \(B=0.50\). The dot marks the fitted contrast \(\widehat\theta_B\), and each line spans an interval on the same outcome scale. Choose a hypothetical prediction error to see the coverage that the Gaussian model gives when the fitted standard error and weights are held fixed.
+
+```{r interval-coverage-explorer, results='asis', echo=FALSE}
+local({
+  tags <- htmltools::tags
+  estimate <- ci[["estimate"]]
+  se <- ci[["se"]]
+  u <- ci[["max_bias"]] / se
+  critical <- c(qnorm(0.975), ci[["critical"]])
+  halfwidth <- critical * se
+  limit <- 1.12 * max(halfwidth)
+  coverage <- function(cutoff, shift) {
+    sprintf("%.1f%%", 100 * (pnorm(cutoff - shift) - pnorm(-cutoff - shift)))
+  }
+
+  methods <- c("Usual normal", "Bias-calibrated")
+  interval_rows <- lapply(seq_along(methods), function(i) {
+    width <- 100 * halfwidth[i] / limit
+    tags$tr(
+      tags$th(scope = "row", methods[i], tags$small(sprintf("c = %.3f", critical[i]))),
+      tags$td(
+        tags$div(class = "interval-rule", `aria-hidden` = "true",
+          tags$span(style = sprintf("width: %.4f%%", width))),
+        sprintf("(%.3f, %.3f)", estimate - halfwidth[i], estimate + halfwidth[i])),
+      tags$td(
+        tags$span(class = "coverage-zero", coverage(critical[i], 0)),
+        tags$span(class = "coverage-bound", coverage(critical[i], u)))
+    )
+  })
+
+  explorer <- tags$fieldset(class = "allowance-explorer interval-comparison",
+    tags$legend("Assumed external prediction error"),
+    tags$input(type = "radio", name = "coverage-error", id = "coverage-zero"),
+    tags$label(`for` = "coverage-zero", "Zero"),
+    tags$input(type = "radio", name = "coverage-error", id = "coverage-bound",
+               checked = "checked"),
+    tags$label(`for` = "coverage-bound", sprintf("At the bound (B = %.2f)", B)),
+    tags$p(sprintf("Both intervals are centred at %.3f with standard error %.3f.",
+                   estimate, se)),
+    tags$table(
+      tags$thead(tags$tr(tags$th(scope = "col", "Method"),
+                         tags$th(scope = "col", "Interval (outcome units)"),
+                         tags$th(scope = "col", "Model coverage"))),
+      tags$tbody(interval_rows)),
+    tags$p(class = "coverage-zero",
+           "With zero prediction error, the usual critical value attains 95% coverage. The calibrated interval allows for a discrepancy up to the bound."),
+    tags$p(class = "coverage-bound",
+           sprintf("At either boundary, the absolute bias in the contrast is %.3f outcome units (%.3f standard errors). The calibrated critical value restores nominal coverage in this Gaussian calculation.",
+                   ci[["max_bias"]], u)))
+  cat("```{=html}\n", as.character(explorer), "\n```\n", sep = "")
+})
+```
 
 ## 3. Algorithm summary
 
@@ -485,6 +583,53 @@ Rscript reproduce_tables.R
 | `table_s3.csv` | The same S2 trials fitted with linear and quadratic baseline terms. |
 | `table_s4.csv` | Coverage and width for four interval constructions across four patterns of group differences. |
 
+#### How does the choice of regression terms affect coverage? {#basis-explorer}
+
+In setting S2, the mean control outcome depends on \(X^2\). For each GLS method, Table S3 fits the same 1,000 trials twice, first with \(1,X\) and then with \(1,X,X^2\). Choose a method to see the percentage of intervals containing the true treatment effect of zero. The dashed mark shows the nominal 95% level.
+
+```{r s2-basis-comparison, results='asis', echo=FALSE}
+local({
+  table_path <- file.path("replication", "simulation", "tests", "published", "table_s3.csv")
+  if (!file.exists(table_path)) table_path <- file.path("..", table_path)
+  s3 <- read.csv(table_path, check.names = FALSE)
+  coverage <- s3[s3$Metric == "Coverage", ]
+  coverage <- coverage[match(c("Linear", "Quadratic"), coverage$Basis), ]
+  columns <- c("RCT-only GLS", "Design-weighted B=0", "Design-weighted B=0.10",
+               "Design-weighted B=0.25")
+  labels <- c("RCT-only GLS", "Full borrowing", "B = 0.10", "B = 0.25")
+  keys <- c("rct", "full", "b010", "b025")
+  tags <- htmltools::tags
+
+  controls <- lapply(seq_along(keys), function(i) {
+    id <- paste0("basis-", keys[i])
+    values <- coverage[[columns[i]]]
+    htmltools::tagList(
+      tags$input(type = "radio", name = "s2-basis-method", id = id,
+                 checked = if (keys[i] == "b010") "checked",
+                 `aria-label` = sprintf("%s, linear %.1f%% and quadratic %.1f%% coverage",
+                                        labels[i], values[1], values[2])),
+      tags$label(`for` = id, labels[i]))
+  })
+  comparisons <- lapply(seq_along(keys), function(i) {
+    values <- coverage[[columns[i]]]
+    rows <- lapply(seq_along(values), function(j) {
+      tags$div(class = "basis-row",
+        tags$span(coverage$Basis[j]),
+        tags$div(class = "basis-track", `aria-hidden` = "true",
+                 tags$span(style = sprintf("width: %.1f%%", values[j]))),
+        tags$strong(sprintf("%.1f%%", values[j])))
+    })
+    tags$div(class = paste("basis-pair", keys[i]), rows)
+  })
+  figure <- tags$fieldset(class = "allowance-explorer basis-explorer",
+    tags$legend("Empirical coverage in S2"), controls,
+    tags$div(class = "basis-results", comparisons))
+  cat("```{=html}\n", as.character(figure), "\n```\n", sep = "")
+})
+```
+
+The three borrowing choices use the external design weights. Full borrowing sets \(B=0\). The [interval example](#interval-explorer) shows how the critical value is calculated for an individual fit.
+
 ### Clinical application {#clinical-application}
 
 Table S5 estimates the difference in six-month HbA1c change, in percentage points, for 442 trial participants with complete records. For the proposed GLS analysis, 273 external controls supplied outcomes for the response-weighted regression. The external prediction was averaged over the 440 trial profiles meeting the registry baseline criteria. All 442 contributed to the randomized comparison. The clinical code accounts for these two uses of the trial data and for estimation of registry follow-up probabilities.
@@ -503,7 +648,7 @@ RCT-only GLS estimated −0.226 percentage points. Design-weighted Borrowing GLS
 
 ### Run or rebuild this manual
 
-Open `docs/hctgls-implementation.Rmd` in RStudio to run the chunks in order or select **Knit** to rebuild the guide. The **Code** menu on the HTML page lets you show or hide code and download the source. To rebuild the complete page, use the repository copy, which includes the stylesheet and package logo.
+Open `docs/hctgls-implementation.Rmd` in RStudio to run the chunks in order or select **Knit** to rebuild the guide. The **Code** menu on the HTML page lets you show or hide code and download the source. To rebuild the complete page, use the repository copy, which includes the stylesheet, package logo and Table S3 data for the simulation illustration.
 
 With `hctGLS` version 0.2.0 or later, its suggested comparator packages, `rmarkdown`, `knitr` and Pandoc installed, run this command from the repository root. RStudio includes Pandoc.
 
