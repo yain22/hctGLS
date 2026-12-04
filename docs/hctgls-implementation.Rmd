@@ -3,7 +3,8 @@ title: "hctGLS implementation"
 output:
   html_document:
     toc: true
-    toc_depth: 2
+    toc_depth: 3
+    pandoc_args: ["--mathml"]
     theme: null
     highlight: null
     mathjax: null
@@ -27,7 +28,14 @@ Write *M* for the estimated external prediction averaged over trial participants
 
 ## 2. Implementation steps
 
-### Fit the external control regression
+### 1. Fit the external control regression {#external-fit}
+
+Let \(z(x)=(1,h(x)^\top)^\top\). With inclusion probability \(\pi_j\) for external record \(j\), the weighted regression estimates
+
+$$
+\widehat\gamma=\underset{\gamma}{\arg\min}\;
+\sum_{j\in E}\frac{\{Y_j-z(X_j)^\top\gamma\}^2}{\pi_j}.
+$$
 
 `external_regression(y, h, inclusion_prob)` fits weighted least squares. Design weighting recovers the eligible-population projection when the inclusion weights describe the external sampling design and the basis has full rank. Even then, its average prediction can miss the trial control mean if trial recruitment depends on regression residuals.
 
@@ -38,71 +46,135 @@ Write *M* for the estimated external prediction averaged over trial participants
 | Fixed finite frame with independent Poisson inclusion | Supply the actual inclusion probabilities and `variance = "finite_frame"`. The variance uses the factors 1 − πᵢ, so absolute probabilities matter. |
 | Clustered or other complex sampling, or a custodian's summary | Supply `external = list(gamma = ..., Vgamma = ...)` to `trial_moments()`. Obtain the joint coefficient covariance from the actual design and retain the intercept first. |
 
-### Average the prediction over the trial and form its covariance
+The example follows one synthetic trial and one independent external sample. Both sources measure the same continuous baseline variable, `x`. Run the blocks in order with the package installed.
+
+```{r external-fit-code, comment="#>"}
+library(hctGLS)
+
+ext <- data.frame(x = c(-2, -1, 0, 0, 1, 2, 2, 3),
+                  y = c(1, 2.4, 1.7, 3.1, 3.5, 4.1, 5.3, 5.8),
+                  pi = c(.3, .3, .4, .4, .5, .6, .6, .7))
+external <- external_regression(ext$y, h = as.matrix(ext["x"]),
+                                inclusion_prob = ext$pi)
+round(external$gamma, 3)
+```
+
+### 2. Predict the trial control mean {#trial-prediction}
 
 `trial_moments(y, a, h, external)` averages the fitted regression over the baseline profiles of **all randomized participants**. Its trial vector *W* contains the treated baseline means and outcome mean, followed by the concurrent-control baseline means and outcome mean. Appending *M* gives the vector of observations *Z*.
 
 The same trial baseline means enter both *W* and *M*. They can covary even if the sources are independent. The function propagates trial and coefficient uncertainty through the prediction. By default it uses arm-specific covariance blocks. Set `arm_divisor = "unbiased"` to use each sample covariance divided by its arm size. Supply `trial_cov` when the trial design requires a different covariance of *W*. If patients overlap or the sources share sampling variation, supply `cross_cov = Cov(W, gamma_hat)`, with rows in trial-vector order and columns in coefficient order. Its default is zero.
 
-### Choose the borrowing allowance
+Define \(\bar z_R\) as the average of \(z(X_i)\) over the randomized participants. The predicted control mean is \(M=\bar z_R^\top\widehat\gamma\). Thus a slope estimated externally contributes uncertainty even when the two sources are sampled independently.
+
+```{r trial-fit-code, comment="#>"}
+trial <- data.frame(a = rep(0:1, each = 6),
+                    x = c(-2, -1, 0, 0, 1, 2, -2, -1, 0, 1, 2, 3),
+                    y = c(2, 3, 2.4, 4.8, 4.2, 6, 3, 4.7, 4.4, 6.8, 6.1, 8))
+stack <- trial_moments(trial$y, trial$a, h = as.matrix(trial["x"]),
+                       external = external, arm_divisor = "unbiased")
+round(stack$Z, 3)
+```
+
+The last entry is the external prediction. The preceding four are the baseline and outcome means in the treated and concurrent-control arms. Their covariance with the prediction is retained in `stack$V`.
+
+If a large measurement offset obscures small differences through round-off, subtract the same constant from outcomes in both sources before fitting.
+
+### 3. Choose the borrowing allowance and fit GLS {#fixed-borrowing}
 
 `gls_fit(stack, method = "trial")` gives the trial-only GLS contrast. `method = "full"` sets *B* = 0. With `method = "fixed", B = ...`, the estimator minimizes the sum of its sampling variance and its largest squared bias over |δ| ≤ *B*, among calibrated linear estimators. If the fitted coefficient of the external prediction is *a*, the largest absolute bias allowed in the treatment contrast is |*a*|*B*.
 
-With independent treated, concurrent and external means, let *C* and *E* denote the two control estimates with variances *v*<sub>C</sub> and *v*<sub>E</sub>. GLS uses the combined control mean *C* + *w*(*E* − *C*), where
+Write \(b\) for the vector selecting the external prediction, \(V\) for the sampling covariance of \(Z\), and \(H^\top w=f\) for the constraint that \(w^\top Z\) estimates the treatment contrast when the prediction error is zero. A prespecified bound \(B\) changes the weights through
 
-<div class="equation">w = v<sub>C</sub> / (v<sub>C</sub> + v<sub>E</sub> + B²).</div>
+$$
+\Omega_B=V+B^2bb^\top,\qquad
+w_B=\underset{H^\top w=f}{\arg\min}\; w^\top\Omega_B w,\qquad
+\widehat\theta_B=w_B^\top Z.
+$$
 
-Full borrowing still accounts for sampling uncertainty in *E*. Increasing *B* shrinks the external adjustment toward zero. With baseline covariates, the function uses the joint covariance of the full stack.
+```{r gls-fit-code, comment="#>"}
+B <- 0.5
+trial_only <- gls_fit(stack, method = "trial")
+full <- gls_fit(stack, method = "full")
+fixed <- gls_fit(stack, method = "fixed", B = B)
+round(c(trial_only = trial_only$estimate, full = full$estimate,
+        fixed = fixed$estimate), 3)
+```
 
-### Calibrate the interval
+### 4. Calibrate the interval {#interval}
 
-`fixed_interval(fit)` uses the allowance stored in the fixed linear fit. If *s* is its sampling standard error, set *u* = |*a*|*B* / *s*. The two-sided critical value *c* for nominal level 1 − α solves Φ(*c* − *u*) − Φ(−*c* − *u*) = 1 − α, where Φ is the standard normal distribution function. The interval is the estimate plus or minus *cs*. When *B* = 0 this reduces to the ordinary normal interval.
+The sampling standard error is \(s=(w_B^\top Vw_B)^{1/2}\). Set \(u=B|w_B^\top b|/s\). For nominal level \(1-\alpha\), the critical value \(c\) solves
+
+$$
+\Phi(c-u)-\Phi(-c-u)=1-\alpha,\qquad
+I_B=[\widehat\theta_B-cs,\;\widehat\theta_B+cs].
+$$
+
+Here \(\Phi\) denotes the standard normal distribution function. For \(B=0\), the usual normal critical value follows. `fixed_interval()` defaults to the allowance stored in the fit.
+
+```{r interval-code, comment="#>"}
+ci <- fixed_interval(fixed)
+round(ci[c("lower", "estimate", "upper", "se", "max_bias")], 3)
+```
 
 The finite-sample coverage guarantee requires Gaussian summaries, a known common sampling covariance, a prespecified allowance and |δ| ≤ *B*. With estimated covariance the interval is approximate; the large-sample argument also requires a centered joint limit and consistent estimation of its covariance on the relevant scale. Selecting *B* from the analysis records requires its own calibration.
 
 ## 3. Algorithm summary
 
-Fit the external control regression, average its predictions over trial participants, construct the joint covariance, and choose the prespecified allowance. Use the resulting fit to calculate the treatment contrast and its confidence interval.
+The example uses external regression coefficients and trial baselines to predict the control mean, then fits one contrast with the joint covariance. Holding those inputs fixed isolates the effect of changing the allowance.
 
-### Worked example in R
-
-With the package installed, the following example uses six randomized participants and four external controls. All outcomes are synthetic.
-
-```{r worked-example, comment="#>"}
-library(hctGLS)
-
-external <- external_regression(
-  y = c(1, 2, 3, 5),
-  inclusion_prob = c(0.25, 0.25, 0.50, 0.50)
-)
-stack <- trial_moments(
-  y = c(2, 4, 3, 6, 4, 8), a = c(0, 0, 0, 1, 1, 1),
-  external = external, arm_divisor = "unbiased"
-)
-
-trial <- gls_fit(stack, method = "trial")
-full  <- gls_fit(stack, method = "full")
-fixed <- gls_fit(stack, method = "fixed", B = 0.5)
-
-round(c(trial = trial$estimate, full = full$estimate, fixed = fixed$estimate), 3)
-round(fixed_interval(fixed)[c("lower", "upper", "max_bias")], 3)
+```{r borrowing-curve, fig.width=6.7, fig.height=3.1, dpi=145, echo=FALSE, fig.alt="As the allowance increases, the fitted treatment contrast approaches the trial-only estimate.", fig.cap="Treatment contrast across bias allowances in the synthetic trial. The dashed line is the trial-only GLS estimate; the marked point uses the allowance from the worked example."}
+allowance <- seq(0, 1.6, length.out = 101)
+contrast <- vapply(allowance, function(bound) {
+  gls_fit(stack, method = "fixed", B = bound)$estimate
+}, numeric(1))
+par(mar = c(3.8, 4.2, .8, .8), mgp = c(2.35, .7, 0), las = 1,
+    family = "sans", bty = "l", fg = "#334752", col.axis = "#334752")
+plot(allowance, contrast, type = "n", ylim = range(contrast, trial_only$estimate),
+     xlab = "Bias allowance (outcome units)", ylab = "Treatment contrast")
+abline(h = trial_only$estimate, lty = 2, col = "#596c75")
+lines(allowance, contrast, col = "#125a66", lwd = 2.6)
+points(B, fixed$estimate, pch = 21, cex = 1.3, bg = "#bb672d", col = "white")
 ```
-
-| Trial only | Full borrowing | Fixed, *B* = 0.5 | Fixed 95% interval | Maximum contrast bias |
-|--:|--:|--:|:--|--:|
-| 3.000 | 3.295 | 3.222 | [0.777, 5.666] | 0.166 |
-
-The treated mean is 6.000 and the concurrent-control mean is 3.000. The external weighted mean is 2.333, so adding external information lowers the estimated control mean and increases the treatment contrast. Allowing a 0.5-unit discrepancy moves the estimate partway back toward 3.000. The interval uses an estimated covariance in a small illustrative sample.
 
 ## 4. More technical details
 
-### Check the role of the bias allowance
+### Verify the package calculation {#manual-check}
 
-For the independent control means in the example, the concurrent variance is 1/3 and the external sandwich variance is 0.420. Adding 0.5² to their sum reduces the external fraction from about 0.443 to 0.332. Its signed coefficient in the treatment contrast is negative because the combined control mean is subtracted from the treated mean.
+The next block independently fits the weighted regression with base R, averages its predictions over trial participants and solves the GLS equations using the joint covariance from the second step. It also checks the sampling standard error against the one used for the interval.
+
+```{r manual-check-code, comment="#>"}
+weighted <- lm(y ~ x, data = ext, weights = 1 / pi)
+M <- mean(predict(weighted, newdata = trial))
+Omega <- stack$V + B^2 * tcrossprod(stack$b)
+Q <- solve(Omega, stack$H)
+w <- drop(Q %*% solve(crossprod(stack$H, Q), stack$f))
+estimate <- sum(w * stack$Z)
+se <- sqrt(drop(crossprod(w, stack$V %*% w)))
+u <- B * abs(sum(w * stack$b)) / se
+coverage <- function(c) pnorm(c - u) - pnorm(-c - u)
+critical <- uniroot(function(c) coverage(c) - 0.95,
+                    c(0, u + qnorm(0.99)), tol = 1e-12)$root
+manual <- c(prediction = M, contrast = estimate, se = se, critical = critical,
+            lower = estimate - critical * se, upper = estimate + critical * se)
+package <- c(prediction = unname(stack$Z["external"]), contrast = fixed$estimate,
+             ci[c("se", "critical", "lower", "upper")])
+stopifnot(max(abs(manual - package)) < 1e-10)
+round(rbind(manual, package), 3)
+```
+
+With no baseline covariates and independent treatment and control estimates, the manual expression simplifies further. If \(C\) and \(E\) are the concurrent and external control means with variances \(v_C\) and \(v_E\), their combined control mean is \(C+w(E-C)\), where \(w=v_C/(v_C+v_E+B^2)\). The installed package includes this intercept-only example at `system.file("reproduce", "toy_example.R", package = "hctGLS")`.
+
 
 ### Reproduce the paper tables
 
-From a checkout containing the reproduction scripts, run the following command in the repository root. It uses base R and the bundled simulation replicates.
+From an R session in the repository root, rebuild all three tables with base R and the bundled simulation replicates.
+
+```r
+source("reproduce_tables.R")
+```
+
+The equivalent shell command is
 
 ```sh
 Rscript reproduce_tables.R

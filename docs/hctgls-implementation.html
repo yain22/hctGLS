@@ -35,7 +35,6 @@ span.underline{text-decoration: underline;}
 div.column{display: inline-block; vertical-align: top; width: 50%;}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 ul.task-list{list-style: none;}
-.display.math{display: block; text-align: center; margin: 0.5rem auto;}
 </style>
 
 
@@ -44,11 +43,11 @@ ul.task-list{list-style: none;}
 
 
 
-<style type="text/css">:root{color-scheme:light;--ink:#202f3b;--muted:#36576a;--rule:#cedbe0;--accent:#125a66}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#fafbfa;color:var(--ink);font:17px/1.64 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:break-word}
-body{max-width:960px;margin:auto;padding:36px clamp(18px,5vw,66px) 64px;background:white;border-top:5px solid var(--accent)}
-h1,h2,h3{line-height:1.23;letter-spacing:-.026em}h1{font:700 clamp(35px,6vw,58px)/1.12 Georgia,serif;margin:12px 0 25px}h2{font-size:clamp(24px,4vw,32px);margin:2em 0 .75em;border-bottom:1px solid var(--rule);padding-bottom:.35em}h3{font-size:1.2em;margin:1.6em 0 .45em}a{color:var(--accent);text-underline-offset:.17em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-#TOC{padding:12px 20px;background:#f0f5f5;border-left:3px solid var(--accent);margin-bottom:24px}#TOC ul{list-style:none;padding-left:0;margin:.3em 0}#TOC a{font-weight:600}table{width:100%;border-collapse:collapse;margin:1em 0 1.3em;font-size:.93em}th,td{vertical-align:top;padding:.6em .55em;border-bottom:1px solid var(--rule)}th{background:#f0f5f5;color:var(--muted)}p{margin:.7em 0 1em}code{font: .88em ui-monospace,Consolas,monospace;color:#174959}pre{background:#f2f5f6;padding:15px 18px;border:1px solid var(--rule);border-radius:4px;overflow:auto;line-height:1.5}pre code{color:var(--ink);white-space:pre}.equation{font:italic 1.15em Georgia,serif;text-align:center;padding:.8em;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}@media(max-width:660px){body{padding:20px 16px 40px}table{display:block;overflow-x:auto}body{font-size:16px}}@media print{body,body{background:white}#TOC{display:none}h2,h3{break-after:avoid}table,pre{break-inside:avoid}}html{background:#eef2f1}table col{width:auto!important}th:first-child,td:first-child{min-width:6em}</style>
+<style type="text/css">:root{color-scheme:light;--ink:#202f3b;--muted:#36576a;--rule:#cedbe0;--accent:#125a66}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#fafbfa;color:var(--ink);font:17px/1.64 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:break-word}body{max-width:960px;margin:auto;padding:36px clamp(18px,5vw,66px) 64px;background:white;border-top:5px solid var(--accent)}h1,h2,h3{line-height:1.23;letter-spacing:-.026em}h1{font:700 clamp(35px,6vw,58px)/1.12 Georgia,serif;margin:12px 0 25px}h2{font-size:clamp(24px,4vw,32px);margin:2em 0 .75em;border-bottom:1px solid var(--rule);padding-bottom:.35em}h3{font-size:1.2em;margin:1.6em 0 .45em}a{color:var(--accent);text-underline-offset:.17em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}#TOC{padding:12px 20px;background:#f0f5f5;border-left:3px solid var(--accent);margin-bottom:24px}#TOC ul{list-style:none;padding-left:0;margin:.3em 0}#TOC a{font-weight:600}table{width:100%;border-collapse:collapse;margin:1em 0 1.3em;font-size:.93em}th,td{vertical-align:top;padding:.6em .55em;border-bottom:1px solid var(--rule)}th{background:#f0f5f5;color:var(--muted)}p{margin:.7em 0 1em}code{font: .88em ui-monospace,Consolas,monospace;color:#174959}pre{background:#f2f5f6;padding:15px 18px;border:1px solid var(--rule);border-radius:4px;overflow:auto;line-height:1.5}pre code{color:var(--ink);white-space:pre}.equation{font:italic 1.15em Georgia,serif;text-align:center;padding:.8em;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}@media(max-width:660px){body{padding:20px 16px 40px}table{display:block;overflow-x:auto}body{font-size:16px}}@media print{body,body{background:white}#TOC{display:none}h2,h3{break-after:avoid}table,pre{break-inside:avoid}}html{background:#eef2f1}table col{width:auto!important}th:first-child,td:first-child{min-width:6em}
+#TOC ul ul{padding-left:1.1em;font-size:.9em}#TOC ul ul a{font-weight:400}
+math[display="block"]{display:block;overflow-x:auto;padding:.65em .15em;font-size:1.06em}
+.figure img,figure img{display:block;max-width:100%;height:auto;margin:1.2em auto .5em}
+.caption,figcaption{font-size:.9em;color:var(--muted)}</style>
 
 
 
@@ -68,11 +67,26 @@ h1,h2,h3{line-height:1.23;letter-spacing:-.026em}h1{font:700 clamp(35px,6vw,58px
 <li><a href="#data-and-notation" id="toc-data-and-notation">1. Data and
 notation</a></li>
 <li><a href="#implementation-steps" id="toc-implementation-steps">2.
-Implementation steps</a></li>
+Implementation steps</a>
+<ul>
+<li><a href="#external-fit" id="toc-external-fit">1. Fit the external
+control regression</a></li>
+<li><a href="#trial-prediction" id="toc-trial-prediction">2. Predict the
+trial control mean</a></li>
+<li><a href="#fixed-borrowing" id="toc-fixed-borrowing">3. Choose the
+borrowing allowance and fit GLS</a></li>
+<li><a href="#interval" id="toc-interval">4. Calibrate the
+interval</a></li>
+</ul></li>
 <li><a href="#algorithm-summary" id="toc-algorithm-summary">3. Algorithm
 summary</a></li>
 <li><a href="#more-technical-details" id="toc-more-technical-details">4.
-More technical details</a></li>
+More technical details</a>
+<ul>
+<li><a href="#manual-check" id="toc-manual-check">Verify the package
+calculation</a></li>
+<li><a href="#reproduce-the-paper-tables" id="toc-reproduce-the-paper-tables">Reproduce the paper tables</a></li>
+</ul></li>
 </ul>
 </div>
 
@@ -129,8 +143,19 @@ judgment beyond that observed difference.</p>
 </div>
 <div id="implementation-steps" class="section level2">
 <h2>2. Implementation steps</h2>
-<div id="fit-the-external-control-regression" class="section level3">
-<h3>Fit the external control regression</h3>
+<div id="external-fit" class="section level3">
+<h3>1. Fit the external control regression</h3>
+<p>Let
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>,</mo><mi>h</mi><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>⊤</mi></msup><mo stretchy="true" form="postfix">)</mo></mrow><mi>⊤</mi></msup></mrow><annotation encoding="application/x-tex">z(x)=(1,h(x)^\top)^\top</annotation></semantics></math>.
+With inclusion probability
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>π</mi><mi>j</mi></msub><annotation encoding="application/x-tex">\pi_j</annotation></semantics></math>
+for external record
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>j</mi><annotation encoding="application/x-tex">j</annotation></semantics></math>,
+the weighted regression estimates</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>γ</mi><mo accent="true">̂</mo></mover><mo>=</mo><munder><mrow><mo>arg</mo><mo>min</mo></mrow><mi>γ</mi></munder><mspace width="0.278em"></mspace><munder><mo>∑</mo><mrow><mi>j</mi><mo>∈</mo><mi>E</mi></mrow></munder><mfrac><mrow><mo stretchy="false" form="prefix">{</mo><msub><mi>Y</mi><mi>j</mi></msub><mo>−</mo><mi>z</mi><msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>j</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mi>⊤</mi></msup><mi>γ</mi><msup><mo stretchy="false" form="postfix">}</mo><mn>2</mn></msup></mrow><msub><mi>π</mi><mi>j</mi></msub></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\widehat\gamma=\underset{\gamma}{\arg\min}\;
+\sum_{j\in E}\frac{\{Y_j-z(X_j)^\top\gamma\}^2}{\pi_j}.
+</annotation></semantics></math></p>
 <p><code>external_regression(y, h, inclusion_prob)</code> fits weighted
 least squares. Design weighting recovers the eligible-population
 projection when the inclusion weights describe the external sampling
@@ -178,9 +203,22 @@ from the actual design and retain the intercept first.</td>
 </tr>
 </tbody>
 </table>
+<p>The example follows one synthetic trial and one independent external
+sample. Both sources measure the same continuous baseline variable,
+<code>x</code>. Run the blocks in order with the package installed.</p>
+<pre class="r"><code>library(hctGLS)
+
+ext &lt;- data.frame(x = c(-2, -1, 0, 0, 1, 2, 2, 3),
+                  y = c(1, 2.4, 1.7, 3.1, 3.5, 4.1, 5.3, 5.8),
+                  pi = c(.3, .3, .4, .4, .5, .6, .6, .7))
+external &lt;- external_regression(ext$y, h = as.matrix(ext[&quot;x&quot;]),
+                                inclusion_prob = ext$pi)
+round(external$gamma, 3)</code></pre>
+<pre><code>#&gt; (Intercept)           x
+#&gt;       2.802       0.897</code></pre>
 </div>
-<div id="average-the-prediction-over-the-trial-and-form-its-covariance" class="section level3">
-<h3>Average the prediction over the trial and form its covariance</h3>
+<div id="trial-prediction" class="section level3">
+<h3>2. Predict the trial control mean</h3>
 <p><code>trial_moments(y, a, h, external)</code> averages the fitted
 regression over the baseline profiles of <strong>all randomized
 participants</strong>. Its trial vector <em>W</em> contains the treated
@@ -197,9 +235,32 @@ design requires a different covariance of <em>W</em>. If patients
 overlap or the sources share sampling variation, supply
 <code>cross_cov = Cov(W, gamma_hat)</code>, with rows in trial-vector
 order and columns in coefficient order. Its default is zero.</p>
+<p>Define
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mover><mi>z</mi><mo accent="true">‾</mo></mover><mi>R</mi></msub><annotation encoding="application/x-tex">\bar z_R</annotation></semantics></math>
+as the average of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>X</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">z(X_i)</annotation></semantics></math>
+over the randomized participants. The predicted control mean is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>M</mi><mo>=</mo><msubsup><mover><mi>z</mi><mo accent="true">‾</mo></mover><mi>R</mi><mi>⊤</mi></msubsup><mover><mi>γ</mi><mo accent="true">̂</mo></mover></mrow><annotation encoding="application/x-tex">M=\bar z_R^\top\widehat\gamma</annotation></semantics></math>.
+Thus a slope estimated externally contributes uncertainty even when the
+two sources are sampled independently.</p>
+<pre class="r"><code>trial &lt;- data.frame(a = rep(0:1, each = 6),
+                    x = c(-2, -1, 0, 0, 1, 2, -2, -1, 0, 1, 2, 3),
+                    y = c(2, 3, 2.4, 4.8, 4.2, 6, 3, 4.7, 4.4, 6.8, 6.1, 8))
+stack &lt;- trial_moments(trial$y, trial$a, h = as.matrix(trial[&quot;x&quot;]),
+                       external = external, arm_divisor = &quot;unbiased&quot;)
+round(stack$Z, 3)</code></pre>
+<pre><code>#&gt;      T.x      T.Y      C.x      C.Y external
+#&gt;    0.500    5.500    0.000    3.733    3.026</code></pre>
+<p>The last entry is the external prediction. The preceding four are the
+baseline and outcome means in the treated and concurrent-control arms.
+Their covariance with the prediction is retained in
+<code>stack$V</code>.</p>
+<p>If a large measurement offset obscures small differences through
+round-off, subtract the same constant from outcomes in both sources
+before fitting.</p>
 </div>
-<div id="choose-the-borrowing-allowance" class="section level3">
-<h3>Choose the borrowing allowance</h3>
+<div id="fixed-borrowing" class="section level3">
+<h3>3. Choose the borrowing allowance and fit GLS</h3>
 <p><code>gls_fit(stack, method = &quot;trial&quot;)</code> gives the trial-only
 GLS contrast. <code>method = &quot;full&quot;</code> sets <em>B</em> = 0. With
 <code>method = &quot;fixed&quot;, B = ...</code>, the estimator minimizes the sum
@@ -208,29 +269,59 @@ of its sampling variance and its largest squared bias over |δ| ≤
 coefficient of the external prediction is <em>a</em>, the largest
 absolute bias allowed in the treatment contrast is
 |<em>a</em>|<em>B</em>.</p>
-<p>With independent treated, concurrent and external means, let
-<em>C</em> and <em>E</em> denote the two control estimates with
-variances <em>v</em><sub>C</sub> and <em>v</em><sub>E</sub>. GLS uses
-the combined control mean <em>C</em> + <em>w</em>(<em>E</em> −
-<em>C</em>), where</p>
-<div class="equation">
-w = v<sub>C</sub> / (v<sub>C</sub> + v<sub>E</sub> + B²).
+<p>Write
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>b</mi><annotation encoding="application/x-tex">b</annotation></semantics></math>
+for the vector selecting the external prediction,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math>
+for the sampling covariance of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Z</mi><annotation encoding="application/x-tex">Z</annotation></semantics></math>,
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>H</mi><mi>⊤</mi></msup><mi>w</mi><mo>=</mo><mi>f</mi></mrow><annotation encoding="application/x-tex">H^\top w=f</annotation></semantics></math>
+for the constraint that
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>w</mi><mi>⊤</mi></msup><mi>Z</mi></mrow><annotation encoding="application/x-tex">w^\top Z</annotation></semantics></math>
+estimates the treatment contrast when the prediction error is zero. A
+prespecified bound
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>B</mi><annotation encoding="application/x-tex">B</annotation></semantics></math>
+changes the weights through</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>Ω</mi><mi>B</mi></msub><mo>=</mo><mi>V</mi><mo>+</mo><msup><mi>B</mi><mn>2</mn></msup><mi>b</mi><msup><mi>b</mi><mi>⊤</mi></msup><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>w</mi><mi>B</mi></msub><mo>=</mo><munder><mrow><mo>arg</mo><mo>min</mo></mrow><mrow><msup><mi>H</mi><mi>⊤</mi></msup><mi>w</mi><mo>=</mo><mi>f</mi></mrow></munder><mspace width="0.278em"></mspace><msup><mi>w</mi><mi>⊤</mi></msup><msub><mi>Ω</mi><mi>B</mi></msub><mi>w</mi><mo>,</mo><mspace width="2.0em"></mspace><msub><mover><mi>θ</mi><mo accent="true">̂</mo></mover><mi>B</mi></msub><mo>=</mo><msubsup><mi>w</mi><mi>B</mi><mi>⊤</mi></msubsup><mi>Z</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\Omega_B=V+B^2bb^\top,\qquad
+w_B=\underset{H^\top w=f}{\arg\min}\; w^\top\Omega_B w,\qquad
+\widehat\theta_B=w_B^\top Z.
+</annotation></semantics></math></p>
+<pre class="r"><code>B &lt;- 0.5
+trial_only &lt;- gls_fit(stack, method = &quot;trial&quot;)
+full &lt;- gls_fit(stack, method = &quot;full&quot;)
+fixed &lt;- gls_fit(stack, method = &quot;fixed&quot;, B = B)
+round(c(trial_only = trial_only$estimate, full = full$estimate,
+        fixed = fixed$estimate), 3)</code></pre>
+<pre><code>#&gt; trial_only       full      fixed
+#&gt;      1.312      2.005      1.573</code></pre>
 </div>
-<p>Full borrowing still accounts for sampling uncertainty in <em>E</em>.
-Increasing <em>B</em> shrinks the external adjustment toward zero. With
-baseline covariates, the function uses the joint covariance of the full
-stack.</p>
-</div>
-<div id="calibrate-the-interval" class="section level3">
-<h3>Calibrate the interval</h3>
-<p><code>fixed_interval(fit)</code> uses the allowance stored in the
-fixed linear fit. If <em>s</em> is its sampling standard error, set
-<em>u</em> = |<em>a</em>|<em>B</em> / <em>s</em>. The two-sided critical
-value <em>c</em> for nominal level 1 − α solves Φ(<em>c</em> −
-<em>u</em>) − Φ(−<em>c</em> − <em>u</em>) = 1 − α, where Φ is the
-standard normal distribution function. The interval is the estimate plus
-or minus <em>cs</em>. When <em>B</em> = 0 this reduces to the ordinary
-normal interval.</p>
+<div id="interval" class="section level3">
+<h3>4. Calibrate the interval</h3>
+<p>The sampling standard error is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi><mo>=</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><msubsup><mi>w</mi><mi>B</mi><mi>⊤</mi></msubsup><mi>V</mi><msub><mi>w</mi><mi>B</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msup></mrow><annotation encoding="application/x-tex">s=(w_B^\top Vw_B)^{1/2}</annotation></semantics></math>.
+Set
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>u</mi><mo>=</mo><mi>B</mi><mrow><mo stretchy="true" form="prefix">|</mo><msubsup><mi>w</mi><mi>B</mi><mi>⊤</mi></msubsup><mi>b</mi><mo stretchy="true" form="postfix">|</mo></mrow><mi>/</mi><mi>s</mi></mrow><annotation encoding="application/x-tex">u=B|w_B^\top b|/s</annotation></semantics></math>.
+For nominal level
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><mi>α</mi></mrow><annotation encoding="application/x-tex">1-\alpha</annotation></semantics></math>,
+the critical value
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>
+solves</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Φ</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>c</mi><mo>−</mo><mi>u</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>−</mo><mi>Φ</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>−</mi><mi>c</mi><mo>−</mo><mi>u</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mn>1</mn><mo>−</mo><mi>α</mi><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>I</mi><mi>B</mi></msub><mo>=</mo><mrow><mo stretchy="true" form="prefix">[</mo><msub><mover><mi>θ</mi><mo accent="true">̂</mo></mover><mi>B</mi></msub><mo>−</mo><mi>c</mi><mi>s</mi><mo>,</mo><mspace width="0.278em"></mspace><msub><mover><mi>θ</mi><mo accent="true">̂</mo></mover><mi>B</mi></msub><mo>+</mo><mi>c</mi><mi>s</mi><mo stretchy="true" form="postfix">]</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">
+\Phi(c-u)-\Phi(-c-u)=1-\alpha,\qquad
+I_B=[\widehat\theta_B-cs,\;\widehat\theta_B+cs].
+</annotation></semantics></math></p>
+<p>Here
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Φ</mi><annotation encoding="application/x-tex">\Phi</annotation></semantics></math>
+denotes the standard normal distribution function. For
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">B=0</annotation></semantics></math>,
+the usual normal critical value follows. <code>fixed_interval()</code>
+defaults to the allowance stored in the fit.</p>
+<pre class="r"><code>ci &lt;- fixed_interval(fixed)
+round(ci[c(&quot;lower&quot;, &quot;estimate&quot;, &quot;upper&quot;, &quot;se&quot;, &quot;max_bias&quot;)], 3)</code></pre>
+<pre><code>#&gt;    lower estimate    upper       se max_bias
+#&gt;    0.811    1.573    2.335    0.364    0.139</code></pre>
 <p>The finite-sample coverage guarantee requires Gaussian summaries, a
 known common sampling covariance, a prespecified allowance and |δ| ≤
 <em>B</em>. With estimated covariance the interval is approximate; the
@@ -241,85 +332,70 @@ consistent estimation of its covariance on the relevant scale. Selecting
 </div>
 <div id="algorithm-summary" class="section level2">
 <h2>3. Algorithm summary</h2>
-<p>Fit the external control regression, average its predictions over
-trial participants, construct the joint covariance, and choose the
-prespecified allowance. Use the resulting fit to calculate the treatment
-contrast and its confidence interval.</p>
-<div id="worked-example-in-r" class="section level3">
-<h3>Worked example in R</h3>
-<p>With the package installed, the following example uses six randomized
-participants and four external controls. All outcomes are synthetic.</p>
-<pre class="r"><code>library(hctGLS)
-
-external &lt;- external_regression(
-  y = c(1, 2, 3, 5),
-  inclusion_prob = c(0.25, 0.25, 0.50, 0.50)
-)
-stack &lt;- trial_moments(
-  y = c(2, 4, 3, 6, 4, 8), a = c(0, 0, 0, 1, 1, 1),
-  external = external, arm_divisor = &quot;unbiased&quot;
-)
-
-trial &lt;- gls_fit(stack, method = &quot;trial&quot;)
-full  &lt;- gls_fit(stack, method = &quot;full&quot;)
-fixed &lt;- gls_fit(stack, method = &quot;fixed&quot;, B = 0.5)
-
-round(c(trial = trial$estimate, full = full$estimate, fixed = fixed$estimate), 3)</code></pre>
-<pre><code>#&gt; trial  full fixed
-#&gt; 3.000 3.295 3.222</code></pre>
-<pre class="r"><code>round(fixed_interval(fixed)[c(&quot;lower&quot;, &quot;upper&quot;, &quot;max_bias&quot;)], 3)</code></pre>
-<pre><code>#&gt;    lower    upper max_bias
-#&gt;    0.777    5.666    0.166</code></pre>
-<table>
-<colgroup>
-<col width="20%" />
-<col width="20%" />
-<col width="20%" />
-<col width="20%" />
-<col width="20%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th align="right">Trial only</th>
-<th align="right">Full borrowing</th>
-<th align="right">Fixed, <em>B</em> = 0.5</th>
-<th align="left">Fixed 95% interval</th>
-<th align="right">Maximum contrast bias</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td align="right">3.000</td>
-<td align="right">3.295</td>
-<td align="right">3.222</td>
-<td align="left">[0.777, 5.666]</td>
-<td align="right">0.166</td>
-</tr>
-</tbody>
-</table>
-<p>The treated mean is 6.000 and the concurrent-control mean is 3.000.
-The external weighted mean is 2.333, so adding external information
-lowers the estimated control mean and increases the treatment contrast.
-Allowing a 0.5-unit discrepancy moves the estimate partway back toward
-3.000. The interval uses an estimated covariance in a small illustrative
-sample.</p>
+<p>The example uses external regression coefficients and trial baselines
+to predict the control mean, then fits one contrast with the joint
+covariance. Holding those inputs fixed isolates the effect of changing
+the allowance.</p>
+<div class="figure">
+<img role="img" aria-label="As the allowance increases, the fitted treatment contrast approaches the trial-only estimate." src="data:image/png;base64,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" alt="As the allowance increases, the fitted treatment contrast approaches the trial-only estimate." width="971.5" />
+<p class="caption">
+Treatment contrast across bias allowances in the synthetic trial. The
+dashed line is the trial-only GLS estimate; the marked point uses the
+allowance from the worked example.
+</p>
 </div>
 </div>
 <div id="more-technical-details" class="section level2">
 <h2>4. More technical details</h2>
-<div id="check-the-role-of-the-bias-allowance" class="section level3">
-<h3>Check the role of the bias allowance</h3>
-<p>For the independent control means in the example, the concurrent
-variance is 1/3 and the external sandwich variance is 0.420. Adding 0.5²
-to their sum reduces the external fraction from about 0.443 to 0.332.
-Its signed coefficient in the treatment contrast is negative because the
-combined control mean is subtracted from the treated mean.</p>
+<div id="manual-check" class="section level3">
+<h3>Verify the package calculation</h3>
+<p>The next block independently fits the weighted regression with base
+R, averages its predictions over trial participants and solves the GLS
+equations using the joint covariance from the second step. It also
+checks the sampling standard error against the one used for the
+interval.</p>
+<pre class="r"><code>weighted &lt;- lm(y ~ x, data = ext, weights = 1 / pi)
+M &lt;- mean(predict(weighted, newdata = trial))
+Omega &lt;- stack$V + B^2 * tcrossprod(stack$b)
+Q &lt;- solve(Omega, stack$H)
+w &lt;- drop(Q %*% solve(crossprod(stack$H, Q), stack$f))
+estimate &lt;- sum(w * stack$Z)
+se &lt;- sqrt(drop(crossprod(w, stack$V %*% w)))
+u &lt;- B * abs(sum(w * stack$b)) / se
+coverage &lt;- function(c) pnorm(c - u) - pnorm(-c - u)
+critical &lt;- uniroot(function(c) coverage(c) - 0.95,
+                    c(0, u + qnorm(0.99)), tol = 1e-12)$root
+manual &lt;- c(prediction = M, contrast = estimate, se = se, critical = critical,
+            lower = estimate - critical * se, upper = estimate + critical * se)
+package &lt;- c(prediction = unname(stack$Z[&quot;external&quot;]), contrast = fixed$estimate,
+             ci[c(&quot;se&quot;, &quot;critical&quot;, &quot;lower&quot;, &quot;upper&quot;)])
+stopifnot(max(abs(manual - package)) &lt; 1e-10)
+round(rbind(manual, package), 3)</code></pre>
+<pre><code>#&gt;         prediction contrast    se critical lower upper
+#&gt; manual       3.026    1.573 0.364    2.096 0.811 2.335
+#&gt; package      3.026    1.573 0.364    2.096 0.811 2.335</code></pre>
+<p>With no baseline covariates and independent treatment and control
+estimates, the manual expression simplifies further. If
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>E</mi><annotation encoding="application/x-tex">E</annotation></semantics></math>
+are the concurrent and external control means with variances
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>v</mi><mi>C</mi></msub><annotation encoding="application/x-tex">v_C</annotation></semantics></math>
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>v</mi><mi>E</mi></msub><annotation encoding="application/x-tex">v_E</annotation></semantics></math>,
+their combined control mean is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>C</mi><mo>+</mo><mi>w</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>E</mi><mo>−</mo><mi>C</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">C+w(E-C)</annotation></semantics></math>,
+where
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mo>=</mo><msub><mi>v</mi><mi>C</mi></msub><mi>/</mi><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>v</mi><mi>C</mi></msub><mo>+</mo><msub><mi>v</mi><mi>E</mi></msub><mo>+</mo><msup><mi>B</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">w=v_C/(v_C+v_E+B^2)</annotation></semantics></math>.
+The installed package includes this intercept-only example at
+<code>system.file(&quot;reproduce&quot;, &quot;toy_example.R&quot;, package = &quot;hctGLS&quot;)</code>.</p>
 </div>
 <div id="reproduce-the-paper-tables" class="section level3">
 <h3>Reproduce the paper tables</h3>
-<p>From a checkout containing the reproduction scripts, run the
-following command in the repository root. It uses base R and the bundled
-simulation replicates.</p>
+<p>From an R session in the repository root, rebuild all three tables
+with base R and the bundled simulation replicates.</p>
+<pre class="r"><code>source(&quot;reproduce_tables.R&quot;)</code></pre>
+<p>The equivalent shell command is</p>
 <pre class="sh"><code>Rscript reproduce_tables.R</code></pre>
 <table>
 <colgroup>
