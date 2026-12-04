@@ -2,4 +2,4 @@
 *.R text eol=lf
 *.Rmd text eol=lf
 *.gz binary
-replication/simulation/vendor/SelectiveIntegrative/** -text
+inst/vendor/SelectiveIntegrative/** -text

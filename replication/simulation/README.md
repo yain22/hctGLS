@@ -4,6 +4,8 @@ From the repository root, run `Rscript reproduce_tables.R`. Base R reads the sav
 
 Tables 1 and S3 compare nine estimates on the same 1,000 simulated trials per setting. Each trial has 200 participants per randomized arm and 800 external controls. Table 1 uses a quadratic fit in S2. Table S3 compares it with the linear fit on the same trials. The nine columns cover RCT-only GLS, unweighted full GLS, AIPW, ACW, adaptive lasso and Design-weighted Borrowing GLS at four bias bounds (0, 0.10, 0.25 and 0.50). Table S4 uses a separate [unequal-randomization experiment](paired/README.md).
 
+To reproduce the numerical comparisons in the text accompanying Tables 1 and S3, run `Rscript recruitment_table.R` from this directory. In `results/informative_sampling/`, `bounded_adjustment.csv` gives the average fraction of the full GLS adjustment retained and the percentage reduction in RMSE relative to RCT-only GLS. `paired_coverage_changes.csv` gives the within-replicate coverage changes and their Monte Carlo standard errors in percentage points. For the population prediction errors in each setting, run `Rscript population_truth.R results/truth`.
+
 ## Optional refits for Tables 1 and S3
 
 For a worked example of how the bias bound changes the GLS estimate, see the [implementation guide](https://yain22.github.io/hctGLS/hctgls-implementation.html).

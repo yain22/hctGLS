@@ -1,34 +1,23 @@
-# AIPW-R: pooled control regression and working variance ratio rho=1.
-# Known randomization e=.5; source probability refers to the assembled sample.
-fit_aipwr <- function(trial, external, degree=1L) {
-  nR <- nrow(trial)
-  data <- rbind(data.frame(X=trial$X,Y=trial$Y,A=trial$A,R=1L),
-                data.frame(X=external$X,Y=external$Y,A=0L,R=0L))
-  data$X2 <- data$X^2
-  basis <- if (degree==1L) 'X' else c('X','X2')
-  treated <- data$R==1L & data$A==1L
-  control <- data$A==0L
-  m1_fit <- lm(reformulate(basis,'Y'),data=data[treated,])
-  mP_fit <- lm(reformulate(basis,'Y'),data=data[control,])
-  p_fit <- glm(reformulate(basis,'R'),data=data,family=binomial(),
-               control=glm.control(maxit=50L))
-  stopifnot(p_fit$converged,all(is.finite(c(coef(m1_fit),coef(mP_fit),coef(p_fit)))))
-  m1 <- predict(m1_fit,newdata=data)
-  mP <- predict(mP_fit,newdata=data)
-  p_raw <- predict(p_fit,type='response')
-  p <- pmin(1-1e-6,pmax(1e-6,p_raw))
-  e <- .5
-  H <- data$R*(m1-mP)+treated/e*(data$Y-m1)-
-       control*p/(1-e*p)*(data$Y-mP)
-  estimate <- sum(H)/nR
-  N <- nrow(data)
-  phi <- (H-data$R*estimate)/(nR/N)
-  group <- ifelse(treated,'T',ifelse(data$R==1L,'C','E'))
-  # Center the restricted score within the three fixed-size groups.
-  variance <- sum(vapply(split(phi,group),function(x) length(x)*var(x),numeric(1)))/N^2
-  se <- sqrt(variance)
-  stopifnot(is.finite(estimate),is.finite(se),se>0)
-  c(estimate=estimate,se=se,halfwidth=qnorm(.975)*se,
-    source_p_min=min(p_raw),source_p_max=max(p_raw),
-    clipped_count=sum(p!=p_raw))
-}
+# Refit the paper's AIPW comparator on the recruitment simulation terms.
+fit_aipwr <- local({
+  # source() and sys.source() keep the input filename in different frame fields.
+  loader <- Find(function(f) !is.null(f$chdir) && (is.character(f$ofile) || is.character(f$file)),
+                 rev(sys.frames()))
+  path <- if (is.null(loader)) sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1L])
+          else if (is.character(loader$ofile)) loader$ofile else loader$file
+  directory <- if (isTRUE(loader$chdir)) "." else dirname(path)
+  sys.source(file.path(directory, "..", "..", "..", "R", "comparators.R"), envir = environment())
+  rm(loader, path, directory)
+
+  function(trial, external, degree = 1L) {
+    basis <- "X"
+    if (degree != 1L) {
+      trial$X2 <- trial$X^2
+      external$X2 <- external$X^2
+      basis <- c("X", "X2")
+    }
+    fit <- li_aipw(trial, external, basis, e = 0.5)
+    if (fit[["se"]] <= 0) stop("The AIPW interval requires a positive standard error")
+    fit
+  }
+})

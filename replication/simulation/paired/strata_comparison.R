@@ -15,7 +15,7 @@ source(file.path(here, "strata_samples.R"))
 load_methods <- function(impl) {
   source(file.path(impl, "R", "gls_methods.R"), local = .GlobalEnv)
   source(file.path(impl, "R", "gao_methods.R"), local = .GlobalEnv)
-  gao_load_official(file.path(impl, "vendor", "SelectiveIntegrative"))
+  gao_load_official(file.path(impl, "..", "..", "inst", "vendor", "SelectiveIntegrative"))
 }
 
 fit_study <- function(j) {

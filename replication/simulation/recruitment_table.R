@@ -86,3 +86,38 @@ basis <- do.call(rbind, tables[3:4])
 names(basis)[1] <- "Basis"
 basis$Basis <- rep(c("Linear", "Quadratic"), each = 4)
 write_table(basis, "table_s3.csv", "design_basis_results.tex")
+
+# Pair estimates by replicate to reproduce the comparisons in the text.
+ordered_fit <- function(scenario, degree, method) {
+  x <- fits[fits$scenario == scenario & fits$degree == degree & fits$method == method, ]
+  x[order(x$rep), ]
+}
+main_cells <- c(1, 2, 4, 5, 6)
+borrowing <- lapply(main_cells, function(i) {
+  scenario <- settings[i]
+  degree <- degrees[i]
+  rct <- ordered_fit(scenario, degree, "trial_gls")$estimate
+  full_adjustment <- ordered_fit(scenario, degree, "design_gls")$estimate - rct
+  defined <- abs(full_adjustment) > 1e-12
+  bounds <- c(design_gls_B01 = 0.10, design_gls_B025 = 0.25, design_gls_B05 = 0.50)
+  do.call(rbind, lapply(names(bounds), function(method) {
+    estimate <- ordered_fit(scenario, degree, method)$estimate
+    data.frame(setting = scenario, B = bounds[[method]], n_defined = sum(defined),
+               mean_retained_share = mean((estimate - rct)[defined] / full_adjustment[defined]),
+               rmse_reduction_percent = 100 * (1 - sqrt(mean(estimate^2) / mean(rct^2))))
+  }))
+})
+write.csv(do.call(rbind, borrowing), file.path(out, "bounded_adjustment.csv"), row.names = FALSE)
+
+coverage_change <- function(setting, comparison, before, after) {
+  stopifnot(identical(before$rep, after$rep))
+  covered <- function(x) as.integer(abs(x$estimate) <= x$halfwidth)
+  change <- 100 * (covered(after) - covered(before))
+  data.frame(setting, comparison, change_pp = mean(change), mcse_pp = sd(change) / sqrt(length(change)))
+}
+changes <- lapply(c("S1", "S4"), function(s)
+  coverage_change(s, "Design-weighted minus unweighted full GLS",
+                  ordered_fit(s, 1, "raw_gls"), ordered_fit(s, 1, "design_gls")))
+changes[[3L]] <- coverage_change("S2", "Quadratic minus linear design-weighted full GLS",
+                                 ordered_fit("S2", 1, "design_gls"), ordered_fit("S2", 2, "design_gls"))
+write.csv(do.call(rbind, changes), file.path(out, "paired_coverage_changes.csv"), row.names = FALSE)

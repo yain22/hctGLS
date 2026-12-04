@@ -179,6 +179,30 @@ round(rbind(manual, package), 3)
 With no baseline covariates and independent treatment and control estimates, the manual expression simplifies further. If \(C\) and \(E\) are the concurrent and external control means with variances \(v_C\) and \(v_E\), their combined control mean is \(C+w(E-C)\), where \(w=v_C/(v_C+v_E+B^2)\). The installed package includes this intercept-only example at `system.file("reproduce", "toy_example.R", package = "hctGLS")`.
 
 
+### Fit AIPW, ACW and adaptive lasso {#comparators}
+
+These functions take the trial and external records as two data frames. Here `A` is the randomized assignment, `Y` is a continuous outcome and `x` is measured at baseline in both sources. The example uses equal randomization.
+
+```{r comparator-example, comment="#>"}
+set.seed(17)
+rct <- data.frame(x = rnorm(100), A = sample(rep(0:1, each = 50)))
+rct$Y <- 0.4 * rct$A + rct$x + rnorm(100)
+registry <- data.frame(x = rnorm(120))
+registry$Y <- registry$x + rnorm(120)
+
+fits <- list(
+  AIPW = aipw_fit(rct, registry, "x"),
+  ACW = acw_fit(rct, registry, "x"),
+  adaptive_lasso = adaptive_lasso_fit(rct, registry, "x")
+)
+fields <- c("estimate", "se", "lower", "upper", "n_external_used")
+round(t(vapply(fits, function(fit) unlist(fit[fields]), numeric(5))), 3)
+```
+
+The first two fits use all 120 external controls. AIPW uses a unit working variance ratio and a pooled control regression. ACW calibrates the external covariate totals to the trial and estimates a constant variance ratio. These are the manuscript implementations of [Li et al., Section 2.4](https://doi.org/10.1111/biom.13583) and [Gao et al., equation (1) and Remark 1](https://doi.org/10.1093/biomet/asae069).
+
+The adaptive lasso selects two external controls in this example. `fits$adaptive_lasso$selected` gives their row positions in `registry`. The function calls the authors' version 0.5 software and returns its pre-matching `acw.lasso` fit. Each displayed interval uses the corresponding standard error and a normal critical value. [Upstream R implementation](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c)
+
 ### Reproduce the paper tables
 
 From an R session in the repository root, rebuild all three tables with base R and the bundled simulation replicates.
@@ -203,7 +227,7 @@ Rscript reproduce_tables.R
 
 Open `docs/hctgls-implementation.Rmd` in RStudio to run the chunks in order or select **Knit** to rebuild the guide. The **Code** menu on the HTML page lets you show or hide code and download the source. To rebuild the complete page, use the repository copy, which includes the stylesheet and package logo.
 
-With `hctGLS`, `rmarkdown`, `knitr` and Pandoc installed, run this command from the repository root. RStudio includes Pandoc.
+With `hctGLS` version 0.2.0 or later, its suggested comparator packages, `rmarkdown`, `knitr` and Pandoc installed, run this command from the repository root. RStudio includes Pandoc.
 
 ```r
 rmarkdown::render("docs/hctgls-implementation.Rmd")

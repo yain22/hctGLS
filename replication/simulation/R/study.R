@@ -51,5 +51,5 @@ load_simulation <- function(root) {
   for (name in c("gls_methods.R", "aipwr_methods.R", "penalty_methods.R",
                  "gao_methods.R", "study.R"))
     sys.source(file.path(root, "R", name), envir = .GlobalEnv)
-  gao_load_official(file.path(root, "vendor", "SelectiveIntegrative"))
+  gao_load_official(file.path(root, "..", "..", "inst", "vendor", "SelectiveIntegrative"))
 }

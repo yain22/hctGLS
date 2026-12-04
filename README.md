@@ -49,6 +49,30 @@ round(fixed_interval(fit)[c("lower", "upper")], 3)
 
 The trial control mean is 3.000 and the weighted external mean is 2.333. Borrowing lowers the estimated control mean and increases the treatment contrast. The interval uses the estimated sampling covariance from these ten observations.
 
+## Fit the comparator methods to your data
+
+Version 0.2.0 exposes the three comparators used in Tables 1, S3 and S5. Supply one data frame for the randomized trial and one for the external controls. In the example below, both contain the continuous outcome `change` and the two baseline covariates. The trial also contains `arm`, coded 1 for treatment and 0 for control. Set `treatment_prob` to the trial's known randomization probability.
+
+```r
+library(hctGLS)
+inputs <- list(trial = trial, external = external, covariates = c("age", "baseline"),
+               outcome = "change", treatment = "arm", treatment_prob = 0.5)
+fits <- lapply(list(AIPW = aipw_fit, ACW = acw_fit, adaptive_lasso = adaptive_lasso_fit),
+               function(method) do.call(method, inputs))
+t(vapply(fits, function(fit) unlist(fit[c("estimate", "se", "lower", "upper")]), numeric(4)))
+fits$adaptive_lasso$selected   # Row indices in the supplied external controls
+```
+
+| Function | Implementation used in the manuscript |
+| --- | --- |
+| `aipw_fit()` | Li et al., Section 2.4, implemented here with a pooled control regression and a unit working variance ratio. The authors also provide simulation code with their article. [Li et al. (2023)](https://doi.org/10.1111/biom.13583) |
+| `acw_fit()` | Gao et al., equation (1) and Remark 1, implemented here with entropy calibration and an estimated constant control-variance ratio. [Gao et al. (2025)](https://doi.org/10.1093/biomet/asae069) |
+| `adaptive_lasso_fit()` | Calls the authors’ `SelectiveIntegrative` v0.5 code and returns `acw.lasso` before matching. If no external control is selected, it returns the software’s trial-only AIPW fit. [Pinned upstream code](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c) |
+
+Each fit returns a treatment-minus-control estimate, standard error and approximate 95% interval. Li et al.’s original R routines estimate the variance ratio and use a stacked sandwich variance. The AIPW comparator here fixes the ratio at one and calculates the score variance within the three observed groups. For a runnable example with synthetic data, run `example(aipw_fit)` after loading the package. [Worked R example and output](https://yain22.github.io/hctGLS/hctgls-implementation.html#comparators) · [Li et al. supporting information](https://onlinelibrary.wiley.com/doi/abs/10.1111/biom.13583#support-information-section)
+
+For the two GLS benchmarks, `gls_fit(trial, method = "trial")` in the toy analysis gives RCT-only GLS. For unweighted full GLS, omit `inclusion_prob` in `external_regression()`, pass that unit-weight fit to `trial_moments()` and call `gls_fit()` with `method = "full"`.
+
 <a name="reproduce-the-paper-tables"></a>
 
 ## Run the toy example, simulations and clinical application
@@ -64,6 +88,7 @@ The command uses base R to calculate the tables from saved simulation replicates
 | Study | R script | Results |
 | --- | --- | --- |
 | Toy example | [toy_example.R](inst/reproduce/toy_example.R) | RCT-only, full-borrowing and bounded GLS estimates, with a bias-adjusted interval for the bounded estimate |
+| Supplementary worked examples | [worked_examples.R](replication/worked_examples.R) | Six synthetic records in Table S2 and the numerical illustrations in Figures S1–S5. Run `Rscript replication/worked_examples.R`. |
 | Table 1 · Five sampling settings | [recruitment_table.R](replication/simulation/recruitment_table.R) | Bias, RMSE, coverage and interval width for nine estimates. [View Table 1](replication/simulation/tests/published/table_1.csv) |
 | Table S3 · Choice of regression terms | [recruitment_table.R](replication/simulation/recruitment_table.R) | Linear and quadratic fits on the same 1,000 simulated trials in S2. [View Table S3](replication/simulation/tests/published/table_s3.csv) |
 | Table S4 · Unequal randomization | [paired_table.R](replication/simulation/paired/paired_table.R) | Coverage and width for four interval procedures on paired replicates. [View Table S4](replication/simulation/tests/published/table_s4.csv) |
@@ -93,4 +118,4 @@ For the package citation in R, use `citation("hctGLS")`.
 
 ## License and copyright
 
-Copyright © 2026 hctGLS contributors. The original package and replication code are released under the [MIT license](LICENSE.md). The simulation directory includes the licenses for third-party code. Clinical data are subject to the custodian’s access terms.
+Copyright © 2026 hctGLS contributors. The original package and replication code are released under the [MIT license](LICENSE.md). The [bundled upstream sources and license notices](inst/vendor/) accompany the adaptive-lasso implementation. Clinical data are subject to the custodian’s access terms.
