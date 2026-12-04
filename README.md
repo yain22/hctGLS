@@ -67,9 +67,11 @@ The command uses base R to calculate the tables from saved simulation replicates
 | Table 1 · Five sampling settings | [recruitment_table.R](replication/simulation/recruitment_table.R) | Bias, RMSE, coverage and interval width for nine estimates. [View Table 1](replication/simulation/tests/published/table_1.csv) |
 | Table S3 · Choice of regression terms | [recruitment_table.R](replication/simulation/recruitment_table.R) | Linear and quadratic fits on the same 1,000 simulated trials in S2. [View Table S3](replication/simulation/tests/published/table_s3.csv) |
 | Table S4 · Unequal randomization | [paired_table.R](replication/simulation/paired/paired_table.R) | Coverage and width for four interval procedures on paired replicates. [View Table S4](replication/simulation/tests/published/table_s4.csv) |
-| Continuous glucose monitoring | [reproduce.R](replication/clinical/reproduce.R) | Six-month HbA1c contrasts among 442 trial participants, using data from 273 external controls for borrowing. [Study archives and instructions](replication/clinical/README.md) |
+| Table S5 and clinical forest plots | [paper_results.R](replication/clinical/paper_results.R) | The nine six-month HbA1c estimates and their intervals, and the plotted values for Figure 2 and Figure S11. [Trial estimates](replication/clinical/reference/trial_estimates.csv) · [Published trials](replication/clinical/reference/published_trials.csv) |
 
-For seed-based refits, the [five-setting simulation instructions](replication/simulation/README.md) cover seven of the nine columns in Tables 1 and S3. The other two columns use archived fits at `B = 0.10` and `B = 0.25`. The [unequal-randomization instructions](replication/simulation/paired/README.md) give the refit commands for Table S4.
+To refit all nine columns of Tables 1 and S3 from their simulation seeds, follow the [five-setting simulation instructions](replication/simulation/README.md). The [unequal-randomization instructions](replication/simulation/paired/README.md) give the refit commands for Table S4.
+
+For Table S5, `Rscript replication/clinical/paper_results.R` formats the published aggregate estimates. With the two study archives, [reproduce.R](replication/clinical/reproduce.R) fits the methods using 442 trial participants and 273 external controls. The [clinical instructions](replication/clinical/README.md) give the data-access links and commands.
 
 The installed package also includes the toy analysis. Run it in R or RStudio with the following command.
 

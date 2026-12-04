@@ -2,13 +2,35 @@
 
 The paper compares six-month change in glycated haemoglobin (HbA1c) between the 229 trial participants assigned to continuous glucose monitoring and the 213 assigned to control. All 442 had complete trial records. We fit the external regression using the 273 registry controls with six-month outcomes and average its predictions over the 440 trial participants who met the registry baseline criteria. One participant in each trial arm had baseline HbA1c of 10% or higher. Both contribute to the randomized comparison.
 
-## Data
+## Table S5 and the clinical forest plots
+
+Run the following command from the repository root to format the reported aggregate estimates into Table S5 and the plotted values for main Figure 2 and supplementary Figure S11. This public replay uses base R.
+
+```sh
+Rscript replication/clinical/paper_results.R
+```
+
+The three CSVs appear in `replication/clinical/results/`. Table S5 has nine method columns and two rows (estimate and approximate 95% interval). Figure 2 uses five of the nine JDRF estimates. Figure S11 shows all nine. Both include the reported intervals from DIAMOND, GOLD and CITY. GOLD compared end-of-period HbA1c in a crossover design. The other studies compared change from baseline. [JDRF results as printed](reference/trial_estimates.csv) · [Published trials and source articles](reference/published_trials.csv)
+
+## Refit the estimates from the clinical records
 
 Obtain the two study archives directly from the Jaeb Center for Health Research under the custodian’s access terms. Use the JDRF randomized clinical trial archive and the longitudinal registry release dated 28 March 2025. The analysis and conclusions are the authors’ responsibility and have not been reviewed or approved by the study groups or the Jaeb Center. [JDRF trial, dataset 563](https://public.jaeb.org/dataset/563) and [T1D Exchange registry, dataset 536](https://public.jaeb.org/dataset/536).
 
-## Reproduce the analysis
+Install the R packages `digest`, `MASS`, `caret`, `glmnet` and `nleqslv`. From the repository root, supply the trial and registry ZIP files. This command estimates the nine methods from the study records and writes Table S5 and the two sets of forest-plot values to the same output directory.
 
-Install R with the packages `digest` and `lpSolve`. From the repository root, supply the trial and registry ZIP files to the R driver.
+```sh
+Rscript replication/clinical/reproduce.R --paper-only data/trial.zip data/registry.zip
+```
+
+For the supplementary cutoff check, rebuild the registry with no upper HbA1c limit and evaluate the same trial comparison. At `B = 0.10`, this gives −0.240 percentage points using 297 external controls and all 442 trial profiles.
+
+```sh
+Rscript replication/clinical/full_trial.R --no-upper-limit data/trial.zip data/registry.zip replication/clinical/results/full_trial_no_upper_limit.csv
+```
+
+## Additional clinical analyses
+
+The full run also requires `lpSolve` and includes the bootstrap and sensitivity analyses.
 
 ```sh
 Rscript replication/clinical/reproduce.R data/trial.zip data/registry.zip
@@ -27,6 +49,7 @@ The driver builds the cohorts, fits the trial and external regressions, and writ
 | `nonresponse_shift.csv` | Fixed-weight sensitivity to a difference in mean response between measured and unmeasured registry outcomes |
 | `stratified_gls.csv`, `stratified_intervals.csv` | Working sensitivity analyses using approximate trial randomization strata |
 | `full_trial.csv` | `Complete trial` gives the 442-participant contrasts and approximate intervals. The additional `Shared eligibility` rows give a separate contrast restricted to 440 participants. |
+| `full_trial_unweighted.csv`, `clinical_comparators.csv` | Unit-weight full GLS and the three augmented or selective comparators. The adaptive-lasso fit selected 15 registry controls. |
 | `projections.csv`, `paired_changes.csv`, `curvature_decomposition.csv` | Raw, response-weighted and quadratic predictions, paired changes and their standard errors |
 | `missing_outcome_envelope.csv`, `clinical_projection.pdf` | Sensitivity to missing registry outcomes and the clinical projection figure |
 | `retained_slopes.csv`, `bootstrap.csv` | Uncertainty from estimating the adjustment slopes and patient bootstrap intervals |
@@ -35,7 +58,9 @@ The driver builds the cohorts, fits the trial and external regressions, and writ
 
 The primary effect analysis uses response probabilities estimated in the 18,571 registry patients with complete baseline covariates. The imposed sampling experiment uses known probabilities in the 273 people with measured outcomes and an observed complete-cohort benchmark. The `design_` method names in the primary output refer to the fitted response-weighted regression. The primary clinical adaptive intervals use a discrepancy bound of 0.10 HbA1c percentage points. The proxy-stratified thresholds use the same point rule and the archived sensitivity intervals use a bound of 0.50.
 
-The four schematic figures in the supplement use no patient data. From the repository root, specify their output directory when running the illustration script.
+The paper-only refit also writes the counts for Figure S7 to `figure_s7_flow.csv`. For Figure S8, `outcome_visits.csv` gives each visit mean and its pointwise 95% interval, and `outcome_changes.csv` gives the group means and quantiles of paired change. For Figure S9, `clinical_balance.csv` and `clinical_source_scores.csv` describe trial membership among 440 trial profiles and 273 registry responders. The full analysis uses the paired projection changes and missing-outcome sensitivity results to produce `clinical_projection.pdf` for Figure S10.
+
+The repository also includes four conceptual illustrations of sampling and borrowing. To draw these in base R, supply an output directory from the repository root.
 
 ```sh
 Rscript replication/illustrations.R replication/simulation/results/figures

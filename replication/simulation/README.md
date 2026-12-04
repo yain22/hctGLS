@@ -14,14 +14,14 @@ For the optional refits, install the R dependencies once.
 install.packages(c("glmnet", "MASS", "nleqslv", "caret"))
 ```
 
-Run the commands below from `replication/simulation/`. The first refits seven of the nine columns from their seeds, including Design-weighted Borrowing GLS at 0 and 0.50. The second tabulates the supplied fits.
+Run the commands below from `replication/simulation/`. The first refits all nine columns from their seeds, including Design-weighted Borrowing GLS at all four bias bounds. The second tabulates those fits.
 
 ```sh
 Rscript refit_recruitment.R 1000 4
 Rscript recruitment_table.R results/informative_sampling/refitted.csv.gz
 ```
 
-A complete input file can supply all nine columns directly. If either 0.10 or 0.25 is missing, the script uses its saved fits only after matching the trial IDs and checking the RCT-only, full design-weighted and 0.50-bound estimates and interval half-widths against the archive. For new simulated trials, supply all nine fits for each replicate. The tabulator expects 1,000 replicates per setting and basis.
+The tabulator expects 1,000 replicates per setting and basis. The earlier archive stores the two bounds 0.10 and 0.25 separately. When reading an earlier seven-column file, the tabulator matches its trial IDs and the RCT-only, full design-weighted and 0.50-bound estimates and interval half-widths to the archive before using those saved fits.
 
 The two augmented estimates use normal intervals. AIPW uses a pooled control regression and a unit working variance ratio. ACW uses entropy calibration and an estimated constant variance ratio. Adaptive lasso uses the software estimate and standard error before post-selection matching. [Li et al., Section 2.4](https://doi.org/10.1111/biom.13583) and [Gao et al., equation (1) and Remark 1](https://doi.org/10.1093/biomet/asae069).
 
@@ -61,7 +61,7 @@ The `Gao_paper_ACW` comparator implements the baseline equation (1), using the a
 
 ## Additional R calculations
 
-From this directory, use the archived replicate file or supply a fresh simulation output file. Exhibits use paired replicates from all six study cells. To regenerate the critical values, install the R package `jsonlite`.
+The commands below produce exhibits for the additional 12-method study. Its historical filenames `table_0.tex`, `table_2.tex` and `table_4.tex` refer to that study. Use the paper-table command at the top of this page for Tables 1, S3 and S4. To regenerate the additional study’s critical values, install the R package `jsonlite`.
 
 ```sh
 Rscript exhibits.R reference/replicates.csv.gz results/exhibits

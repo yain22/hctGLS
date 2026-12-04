@@ -1,7 +1,8 @@
 # Write the paired performance summary and the supplementary interval comparison.
 script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])
 here <- dirname(normalizePath(script))
-results <- file.path(here, "strata_results")
+args <- commandArgs(trailingOnly = TRUE)
+results <- if (length(args)) args[1L] else file.path(here, "strata_results")
 source_dir <- results
 setting <- c("agreement", "one_stratum", "cancellation", "beyond_allowance")
 labels <- c("All groups agree", "High differs", "Opposite gaps cancel", "Middle and high differ")

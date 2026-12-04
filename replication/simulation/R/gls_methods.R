@@ -27,21 +27,27 @@ sample_source <- function(n, scenario, source) {
   do.call(rbind, answer)
 }
 
-regression_summary <- function(external, degree, design) {
-  h <- as.matrix(external['X'])
-  if (degree == 2L) h <- cbind(h, X2=external$X^2)
-  z <- cbind(1, h)
-  d <- if (design) 1/external$pi else rep(1, nrow(z))
-  bread <- crossprod(z, d*z)
-  bread_inv <- solve(bread)
-  gamma <- drop(bread_inv %*% crossprod(z, d*external$Y))
-  residual <- external$Y - drop(z %*% gamma)
-  influence <- z * (d*residual)
-  # Independent draws from the selected external law: sandwich about gamma_U
-  # after inverse-probability weighting; the normalizing weight cancels.
-  Vgamma <- bread_inv %*% crossprod(influence) %*% bread_inv
-  list(gamma=gamma, Vgamma=Vgamma)
-}
+regression_summary <- local({
+  # Parallel workers use sys.source(); interactive callers use source().
+  # Read the package fit from this checkout so both use identical arithmetic.
+  loaders <- which(vapply(seq_len(sys.nframe()), function(i) {
+    fn <- sys.function(i)
+    identical(fn, base::source) || identical(fn, base::sys.source)
+  }, logical(1)))
+  if (length(loaders)) {
+    caller <- sys.frame(tail(loaders, 1L))
+    path <- if (is.character(caller$ofile)) caller$ofile else caller$file
+    if (isTRUE(caller$chdir)) path <- basename(path)
+    rm(caller)
+  } else path <- sub("^--file=", "", grep("^--file=", commandArgs(), value=TRUE)[1L])
+  sys.source(file.path(dirname(path), "..", "..", "..", "R", "summaries.R"), envir=environment())
+  function(external, degree, design) {
+    h <- as.matrix(external['X'])
+    if (degree == 2L) h <- cbind(h, X2=external$X^2)
+    fit <- external_regression(external$Y, h, if (design) external$pi)
+    fit[c("gamma","Vgamma")]
+  }
+})
 
 moment_stack <- function(trial, external, degree=1L, design=TRUE) {
   h <- as.matrix(trial['X'])
@@ -115,12 +121,16 @@ moment_stack_from_summary <- function(Y, A, h, gamma, Vgamma) {
   eta <- sum(ze*gamma)
   scale_eta <- sum(abs(ze*gamma))
   low <- c(arm_t$correction,arm_c$correction)
-  refined <- any(c(low,pooled$correction) != 0)
+  intercept <- attr(gamma,"intercept_precision",exact=TRUE)
+  if (!is.null(intercept) && !identical(unname(gamma[1L]),intercept$snapshot)) intercept <- NULL
+  refined <- any(c(low,pooled$correction) != 0) || !is.null(intercept)
   if (refined || !is.finite(scale_eta) || (scale_eta > 0 && abs(eta) <= sqrt(.Machine$double.eps)*scale_eta)) {
     if (!requireNamespace("gmp", quietly=TRUE))
       stop("Install the R package gmp to evaluate this nearly cancelling prediction.")
     zq <- gmp::as.bigq(as.matrix(ze))+gmp::as.bigq(as.matrix(c(0,pooled$correction)))
-    exact_eta <- gmp::crossprod(zq,gmp::as.bigq(as.matrix(gamma)))[1L]
+    ge <- gmp::as.bigq(as.matrix(gamma))
+    if (!is.null(intercept)) ge[1L] <- intercept$exact
+    exact_eta <- gmp::crossprod(zq,ge)[1L]
     eta <- as.numeric(exact_eta)
   }
   ve <- drop(t(ze) %*% Vgamma %*% ze)

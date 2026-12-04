@@ -14,6 +14,15 @@ gaps <- c(0, .10, 0, .30)
 critical <- qnorm(.975)
 truth <- .25
 
+for (setting in settings) {
+  ids <- draws$replicate[draws$setting == setting]
+  stopifnot(identical(sort(ids), seq_len(1000L)))
+}
+stopifnot(all(draws$setting %in% settings),
+          all(is.finite(as.matrix(draws[c("gls_estimate", "lasso_estimate")]))))
+scales <- as.matrix(draws[c("gls_halfwidth", "gls_se", "lasso_halfwidth", "rct_only_se")])
+stopifnot(all(is.finite(scales)), all(scales > 0))
+
 interval <- function(estimate, halfwidth) {
   c(coverage = 100 * mean(abs(estimate - truth) <= halfwidth),
     width = 2 * mean(halfwidth))

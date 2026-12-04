@@ -16,6 +16,8 @@ jobs:
         run: |
           Rscript reproduce_tables.R
           Rscript replication/simulation/tests/paper-tables.R
+      - name: Check Table S5 and both clinical forest plot datasets
+        run: Rscript replication/clinical/tests/paper-results.R
       - uses: r-lib/actions/setup-r-dependencies@v2
       - name: Check bounded GLS interval on synthetic trials
         run: Rscript replication/simulation/tests/bounded-interval.R

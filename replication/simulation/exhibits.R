@@ -1,4 +1,4 @@
-# Tables and operating characteristics of the twelve primary estimators.
+# Exhibits for the additional 12-method simulation study.
 # Supply a replicate CSV (plain or gzipped) and an optional output directory.
 here <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value=TRUE))))
 args <- commandArgs(TRUE)

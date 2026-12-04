@@ -37,6 +37,19 @@ test_analysis <- function(trial, external) {
     shift[finite] <- abs(coefficient[finite])*d$B[finite]/d$sampling_se[finite]
     critical <- (d$upper-d$lower)/(2*d$sampling_se)
     stopifnot(max(abs(pnorm(critical-shift)-pnorm(-critical-shift)-.95))<1e-10)
+
+    # Nonrespondents contribute only to response weighting. A unit-weight refit
+    # should be identical when these registry rows are removed.
+    unit_fit <- function(registry) {
+        saveRDS(list(trial=trial,registry_indexed=registry),cache)
+        args <- c("--vanilla",script,"--unit-weights",cache,output)
+        stopifnot(system2(file.path(R.home("bin"),"Rscript"),shQuote(args))==0L)
+        read.csv(output)
+    }
+    unit <- unit_fit(external)
+    responders <- unit_fit(external[external$observed_Y, ])
+    stopifnot(nrow(unit)==2L,all(unit$B==0),
+              isTRUE(all.equal(unit,responders,tolerance=1e-12)))
     d
 }
 mixed <- test_analysis(trial,external)

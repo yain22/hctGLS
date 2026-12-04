@@ -9,7 +9,11 @@ cgm_read_registry_tables <- function(visits, labs, baseline_window = c(-3, 0),
                                      min_injection_frequency = NULL,
                                      baseline_assays = NULL,
                                      followup_assays = NULL,
-                                     require_same_assay = FALSE) {
+                                     require_same_assay = FALSE,
+                                     hba1c_upper = 10) {
+  if (!is.numeric(hba1c_upper) || length(hba1c_upper) != 1L ||
+      is.na(hba1c_upper) || hba1c_upper <= 0)
+    stop("The upper HbA1c threshold must be a positive number.", call. = FALSE)
   if (length(target_month) != 1L || !is.finite(target_month) || target_month <= 0 ||
     (!is.null(min_injection_frequency) && (length(min_injection_frequency) != 1L || !is.finite(min_injection_frequency) || min_injection_frequency < 0)))
     stop("Invalid target month or injection frequency sensitivity.", call. = FALSE)
@@ -230,7 +234,7 @@ cgm_read_registry_tables <- function(visits, labs, baseline_window = c(-3, 0),
   l$month_ticks <- millimonths(l$month)
   # No patient-by-laboratory Cartesian merge: patient-specific lists preserve
   # the same documented selection rule with a large longitudinal registry.
-  labs_by_id <- split(l, l$id, drop = TRUE)
+  labs_by_id <- list2env(split(l, l$id, drop = TRUE), hash = TRUE, parent = emptyenv())
   missing_sample <- list(
     value = NA_real_, month = NA_real_,
     assay = NA_character_, count = 0L
@@ -267,8 +271,8 @@ cgm_read_registry_tables <- function(visits, labs, baseline_window = c(-3, 0),
   v$baseline_lab_count <- vapply(baseline, function(x) as.integer(x$count), integer(1))
   v <- v[!is.na(v$hba1c0), , drop = FALSE]
   add_flow(paste0("Baseline HbA1c available within months ", paste(baseline_window, collapse = ' to ')), v)
-  v <- v[v$hba1c0 < 10, , drop = FALSE]
-  add_flow("Baseline HbA1c below 10 percent", v)
+  v <- v[v$hba1c0 < hba1c_upper, , drop = FALSE]
+  add_flow(paste("Baseline HbA1c below", hba1c_upper, "percent"), v)
 
   # Same-month eligible visits with different labels have no known ordering.
   # Refuse to assign an arbitrary index when their analysis fields conflict.
@@ -381,6 +385,7 @@ cgm_read_registry_tables <- function(visits, labs, baseline_window = c(-3, 0),
     baseline_assays = baseline_assays, followup_assays = followup_assays,
     require_same_assay = require_same_assay,
     target_followup_month = target_month,
+    hba1c_upper = hba1c_upper,
     min_injection_frequency = min_injection_frequency,
     assay_priority = assay_levels,
     lab_selection = paste(

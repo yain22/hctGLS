@@ -18,6 +18,10 @@ external_regression(y, h = NULL, inclusion_prob = NULL,
 The release has covariance
 \deqn{G^{-1}\left(\sum_j w_j^2 e_j^2 z_jz_j^T\right)G^{-1}.}
 The finite-frame option multiplies each score outer product by \eqn{1-\pi_j}.
+The weighted fit scales each design column internally and returns coefficients
+and covariances in the supplied units. If a covariate varies only slightly
+around a large common offset, centre it at the same reference value in both
+sources before fitting.
 The covariance with squared weights is first order for the reference-law projection under the independent sampling model. Finiteness of the limiting weighted score variance and regularity of the weighted design are required. For a complex survey, correlated records, or probabilities estimated using the same observations, construct the appropriate joint coefficient covariance externally and pass it to \code{trial_moments}.}
 \value{A list with \code{gamma} (intercept followed by slopes), \code{Vgamma} (their full covariance), \code{basis} (column names) and \code{variance} (covariance convention).}
 \examples{
