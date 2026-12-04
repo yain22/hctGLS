@@ -121,7 +121,7 @@ install.packages("remotes")
 remotes::install_local(".", dependencies = TRUE, upgrade = "never")
 ```
 
-The examples use `hctGLS` 0.2.0 or later. The proposed GLS method uses an analytic plug-in variance throughout the manuscript.
+The manuscript cites version 0.1.1 for the archived GLS estimator. Version 0.2.0 adds the AIPW, ACW and adaptive-lasso functions used below. Run the manual with version 0.2.0 or later. The proposed GLS method uses analytic plug-in variance throughout the manuscript.
 
 | Manuscript notation | R input | What to supply |
 |:--|:--|:--|
