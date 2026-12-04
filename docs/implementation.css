@@ -122,3 +122,174 @@ table {
     display: none;
   }
 }
+
+
+.record-pathways {
+  margin: 1.3em 0;
+  padding: 1em;
+  border: 1px solid #bdcbd3;
+  border-radius: 5px;
+}
+.record-pathways figcaption { margin-bottom: 1em; }
+.record-pathways figcaption strong { display: block; }
+.record-sources {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1em;
+}
+.record-source-title {
+  border-bottom: 1px solid #9caeb9;
+  padding: 0 0 .35em;
+  text-align: center;
+  font-weight: 600;
+}
+.record-source-title small, .record-arm summary small {
+  display: inline-block;
+  margin-left: .45em;
+  white-space: nowrap;
+  font-weight: normal;
+}
+.record-arms {
+  display: grid;
+  gap: .7em;
+  align-items: start;
+}
+.record-source-trial .record-arms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.record-arm {
+  position: relative;
+  margin: .65em 0 0;
+  border: 1px solid #b8c6cf;
+  border-radius: 4px;
+  min-width: 0;
+  font-size: .94em;
+}
+.record-arm::before {
+  content: "";
+  position: absolute;
+  height: .65em;
+  bottom: 100%;
+  left: 50%;
+  border-left: 1px solid #9caeb9;
+}
+.record-arm summary {
+  cursor: pointer;
+  padding: .55em .6em;
+  font-weight: 600;
+  color: #1f3445;
+}
+.record-arm summary:hover { text-decoration: underline; }
+.record-arm summary:focus-visible { outline: 3px solid #1e5b86; outline-offset: 2px; }
+.record-treated { --arm-fill: #d2e7d8; --arm-tint: #edf6ef; --arm-line: #47785b; }
+.record-concurrent { --arm-fill: #cddfee; --arm-tint: #ecf3f9; --arm-line: #486e8d; }
+.record-external { --arm-fill: #e0d5eb; --arm-tint: #f3eff7; --arm-line: #79648b; }
+.record-arm summary { background: var(--arm-tint); }
+.record-arm-body { padding: .65em; border-top: 1px solid #cbd3d7; }
+.record-shares {
+  display: flex;
+  border: 1px solid var(--arm-line);
+  color: #20313c;
+  font-variant-numeric: tabular-nums;
+}
+.record-shares span {
+  flex-basis: 0;
+  background: var(--arm-fill);
+  text-align: center;
+  line-height: 1.45;
+  padding: .25em 0;
+}
+.record-shares span + span { border-left: 1px solid var(--arm-line); background: var(--arm-tint); }
+.record-shares b { display: block; }
+.record-arm-body p { margin: .6em 0 0; line-height: 1.45; }
+@media (max-width: 720px) {
+  .record-sources { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) {
+  .record-source-trial .record-arms { grid-template-columns: minmax(0, 1fr); }
+  .record-source-trial .record-arm + .record-arm { margin-top: 0; }
+  .record-source-trial .record-arm + .record-arm::before { display: none; }
+}
+
+
+.allowance-explorer {
+  min-width: 0;
+  margin: 1em 0 1.5em;
+  padding: 0.4em 1em 0;
+  border: 1px solid #b4c6cb;
+  border-radius: 6px;
+}
+
+.allowance-explorer legend {
+  width: auto;
+  margin: 0 0 0.2em;
+  padding: 0 0.3em;
+  border: 0;
+  color: #263b42;
+  font: 600 1em/1.4 sans-serif;
+}
+
+.allowance-explorer input[type="radio"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.allowance-explorer label {
+  display: inline-block;
+  margin: 0.2em 0.25em 0.2em 0;
+  padding: 0.35em 0.65em;
+  border: 1px solid #acbdc3;
+  border-radius: 4px;
+  color: #21454c;
+  cursor: pointer;
+  font: 500 0.95em/1.45 sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.allowance-explorer label:hover { background: #e8f2f2; }
+.allowance-explorer input:checked + label {
+  background: #125a66;
+  border-color: #125a66;
+  color: white;
+  font-weight: bold;
+}
+.allowance-explorer input:focus-visible + label {
+  outline: 2px solid #204c7a;
+  outline-offset: 2px;
+}
+
+.curve-plot { position: relative; margin: 0.65em auto 0; max-width: 720px; }
+.curve-plot img { display: block; width: 100%; height: auto; }
+.curve-state { display: none; }
+#allowance-b000:checked ~ .curve-panel .b000,
+#allowance-b010:checked ~ .curve-panel .b010,
+#allowance-b025:checked ~ .curve-panel .b025,
+#allowance-b050:checked ~ .curve-panel .b050,
+#allowance-b075:checked ~ .curve-panel .b075,
+#allowance-b100:checked ~ .curve-panel .b100,
+#allowance-b160:checked ~ .curve-panel .b160 { display: inline; }
+
+.curve-marker {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #ac5422;
+}
+.curve-reading {
+  margin: 0.6em -1em 0;
+  padding: 0.65em 1em;
+  border-top: 1px solid #d5e0e3;
+  background: #f4f8f8;
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  .allowance-explorer label, .allowance-explorer input { display: none; }
+  .allowance-explorer { break-inside: avoid; }
+  .curve-marker { border-color: #333; }
+}

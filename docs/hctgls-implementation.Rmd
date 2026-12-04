@@ -53,6 +53,47 @@ knitr::kable(preview, format = "html", row.names = FALSE,
 
 \(X_1\) is a continuous baseline covariate, \(X_2\) is a binary baseline covariate, and \(Y\) is the observed numeric outcome. Use the same covariate coding, outcome units and follow-up time in both sources. The IDs label the example rows. The final numeric column contains the external design weight \(d_j\propto 1/\pi_{E,j}\). The dash means that an external weight does not apply to a trial participant. P05 has twice P06's weight because its inclusion probability was half as large.
 
+```{r participant-pathways, results='asis', echo=FALSE}
+tags <- htmltools::tags
+group_panel <- function(rows, label, group, external = FALSE) {
+  weights <- if (external) rows$d else rep(1, nrow(rows))
+  shares <- weights / sum(weights)
+  terms <- sprintf("%.1f", rows$Y)
+  if (external) terms <- paste(weights, "&times;", terms)
+  mean_label <- if (external) "Weighted mean" else "Arm mean"
+  mean_value <- weighted.mean(rows$Y, weights)
+  relation <- if (abs(mean_value - round(mean_value, 2)) < 1e-10) "=" else "&asymp;"
+  calculation <- sprintf("(%s) / %g %s %.2f", paste(terms, collapse = " + "),
+                         sum(weights), relation, mean_value)
+  segments <- lapply(seq_len(nrow(rows)), function(i) {
+    tags$span(style = sprintf("flex-grow: %.8f", shares[i]),
+              tags$b(rows$ID[i]), sprintf("%g%%", round(100 * shares[i], 1)))
+  })
+  tags$details(class = paste("record-arm", group), open = if (external) "open",
+    tags$summary(label, tags$small(sprintf("A = %d", unique(rows$A)))),
+    tags$div(class = "record-arm-body",
+      tags$div(class = "record-shares", segments),
+      tags$p(tags$strong(mean_label), tags$br(), htmltools::HTML(calculation))))
+}
+treated <- subset(records, R == 1 & A == 1)
+concurrent <- subset(records, R == 1 & A == 0)
+external_controls <- subset(records, R == 0 & A == 0)
+pathways <- tags$figure(id = "participant-pathways", class = "record-pathways",
+  tags$figcaption(tags$strong("How do the six records contribute?"),
+    "Open a group to see each participant's share of its mean outcome."),
+  tags$div(class = "record-sources",
+    tags$div(class = "record-source record-source-trial",
+      tags$div(class = "record-source-title", "Randomized trial", tags$small("R = 1")),
+      tags$div(class = "record-arms",
+        group_panel(treated, "Trial treatment", "record-treated"),
+        group_panel(concurrent, "Concurrent control", "record-concurrent"))),
+    tags$div(class = "record-source",
+      tags$div(class = "record-source-title", "External sample", tags$small("R = 0")),
+      tags$div(class = "record-arms",
+        group_panel(external_controls, "External control", "record-external", TRUE)))))
+cat("```{=html}\n", as.character(pathways), "\n```\n", sep = "")
+```
+
 Split the records by source before calling the R functions. Splitting by treatment alone would pool P03 and P04 with P05 and P06.
 
 ```{r split-six-records, comment="#>"}
@@ -62,7 +103,7 @@ c(trial_control_mean = mean(trial_rows$Y[trial_rows$A == 0]),
   weighted_external_mean = weighted.mean(external_rows$Y, external_rows$d))
 ```
 
-The two external records suffice to calculate the weighted mean. Estimating an intercept and two slopes requires more than two external records. The [common-cohort example](#shared-cohort) shows the two input data frames used for the adjusted GLS and comparator fits.
+The two external records suffice to calculate the weighted mean. Estimating an intercept and two slopes requires more than two external records. In a larger synthetic trial, you can [vary the bias allowance](#borrowing-curve-explorer) to see how borrowing changes the treatment estimate. The [common-cohort example](#shared-cohort) shows the two input data frames used for the adjusted GLS and comparator fits.
 
 ### Installation and function arguments
 
@@ -187,20 +228,69 @@ The finite-sample coverage guarantee requires Gaussian summaries, a known common
 4. Calculate the sampling standard error \(\widehat\sigma_B\) and use the maximum standardized bias \(\widehat u_B\) to calibrate the interval.
 :::
 
-Holding the data and fitted covariance fixed shows how the treatment contrast changes with the allowance. At zero the estimator borrows fully. As the allowance grows, the contrast approaches the trial-only estimate.
+### Explore the bias allowance {#borrowing-curve-explorer}
 
-```{r borrowing-curve, fig.width=6.7, fig.height=3.1, dpi=145, echo=FALSE, fig.alt="As the allowance increases, the fitted treatment contrast approaches the trial-only estimate.", fig.cap="Treatment contrast across bias allowances in the synthetic trial. The dashed line is the trial-only GLS estimate; the marked point uses the allowance from the worked example."}
-allowance <- seq(0, 1.6, length.out = 101)
-contrast <- vapply(allowance, function(bound) {
-  gls_fit(stack, method = "fixed", B = bound)$estimate
-}, numeric(1))
-par(mar = c(3.8, 4.2, .8, .8), mgp = c(2.35, .7, 0), las = 1,
-    family = "sans", bty = "l", fg = "#334752", col.axis = "#334752")
-plot(allowance, contrast, type = "n", ylim = range(contrast, trial_only$estimate),
-     xlab = "Bias allowance (outcome units)", ylab = "Treatment contrast")
-abline(h = trial_only$estimate, lty = 2, col = "#596c75")
-lines(allowance, contrast, col = "#125a66", lwd = 2.6)
-points(B, fixed$estimate, pch = 21, cex = 1.3, bg = "#bb672d", col = "white")
+Choose an allowance to move the point along the curve for the 12 trial participants and eight external controls in Steps 1–4. The records and fitted covariance stay fixed. At \(B=0\) the fit borrows fully. As \(B\) grows, the contrast approaches the RCT-only estimate on the dashed line.
+
+```{r borrowing-curve, results='asis', echo=FALSE}
+local({
+  bounds <- c(0, 0.10, 0.25, 0.50, 0.75, 1.00, 1.60)
+  allowance <- sort(unique(c(seq(0, 1.6, length.out = 101), bounds)))
+  contrast <- vapply(allowance, function(bound) {
+    gls_fit(stack, method = "fixed", B = bound)$estimate
+  }, numeric(1))
+  estimates <- contrast[match(bounds, allowance)]
+
+  chart <- tempfile(fileext = ".svg")
+  grDevices::svg(chart, width = 6.7, height = 3.0, pointsize = 11)
+  par(mar = c(3.6, 3.9, 0.7, 0.7), mgp = c(2.25, 0.65, 0), las = 1,
+      family = "sans", bty = "l", fg = "#334752", col.axis = "#334752")
+  plot(allowance, contrast, type = "n", ylim = range(contrast, trial_only$estimate),
+       xlab = "Bias allowance B (outcome units)", ylab = "Treatment contrast")
+  abline(h = trial_only$estimate, lty = 2, col = "#596c75")
+  lines(allowance, contrast, col = "#125a66", lwd = 2.6)
+  left <- 100 * grconvertX(bounds, from = "user", to = "ndc")
+  top <- 100 * (1 - grconvertY(estimates, from = "user", to = "ndc"))
+  grDevices::dev.off()
+  image_uri <- knitr::image_uri(chart)
+  unlink(chart)
+
+  tags <- htmltools::tags
+  keys <- sprintf("b%03d", round(100 * bounds))
+  controls <- lapply(seq_along(bounds), function(i) {
+    id <- paste0("allowance-", keys[i])
+    htmltools::tagList(
+      tags$input(type = "radio", name = "example-allowance", id = id,
+                 checked = if (bounds[i] == B) "checked",
+                 `aria-label` = sprintf("B = %.2f, treatment contrast %.3f",
+                                        bounds[i], estimates[i])),
+      tags$label(`for` = id, sprintf("%.2f", bounds[i]))
+    )
+  })
+  markers <- lapply(seq_along(bounds), function(i) {
+    tags$span(class = paste("curve-state curve-marker", keys[i]),
+              style = sprintf("left: %.4f%%; top: %.4f%%;", left[i], top[i]),
+              `aria-hidden` = "true")
+  })
+  readings <- lapply(seq_along(bounds), function(i) {
+    tags$span(class = paste("curve-state", keys[i]),
+              htmltools::HTML(sprintf("At B = %.2f, the treatment contrast is <strong>%.3f</strong>.",
+                                      bounds[i], estimates[i])))
+  })
+  explorer <- tags$fieldset(class = "allowance-explorer",
+    tags$legend("Bias allowance B (outcome units)"),
+    controls,
+    tags$div(class = "curve-panel",
+      tags$div(class = "curve-plot",
+        tags$img(src = image_uri, width = 670, height = 300,
+                 alt = "The fitted treatment contrast declines toward the dashed RCT-only estimate as the allowance grows."),
+        markers),
+      tags$p(class = "curve-reading", readings,
+             sprintf(" RCT-only GLS gives %.3f.", trial_only$estimate))
+    )
+  )
+  cat("```{=html}\n", as.character(explorer), "\n```\n", sep = "")
+})
 ```
 
 ## 4. Check the GLS calculation {#more-technical-details}
