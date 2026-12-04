@@ -7,7 +7,7 @@
 
 `hctGLS` estimates a treatment effect in a randomized trial by borrowing information from external controls. Use the R package to fit the estimators to your own data, or run the replication scripts to recover the results in the paper.
 
-**[R function manual with worked examples](https://yain22.github.io/hctGLS/hctgls-implementation.html)** · [R Markdown source](docs/hctgls-implementation.Rmd)
+**[R function manual with worked examples](https://yain22.github.io/hctGLS/hctgls-implementation.html)** · [Participant data structure](https://yain22.github.io/hctGLS/hctgls-implementation.html#data-structure) · [R Markdown source](docs/hctgls-implementation.Rmd)
 
 ## Contents
 

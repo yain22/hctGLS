@@ -30,6 +30,34 @@ table {
   margin: 1em 0;
 }
 
+.records-table table {
+  width: auto;
+  max-width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.records-table caption {
+  caption-side: top;
+  color: #303a42;
+  text-align: left;
+}
+
+.records-table th, .records-table td {
+  padding: 0.35em 0.7em;
+  border: 1px solid #cbd3d7;
+  white-space: nowrap;
+}
+
+.records-table th {
+  background: #ecf0f2;
+}
+
+.records-table tbody tr:nth-child(-n+2) { background: #edf6ef; }
+.records-table tbody tr:nth-child(n+3):nth-child(-n+4) { background: #ecf3f9; }
+.records-table tbody tr:nth-child(n+5) { background: #f3eff7; }
+.records-table td:first-child { font-weight: 600; }
+
 .step-tag {
   padding: 0.05em 0.25em;
   background: #ffff73;
