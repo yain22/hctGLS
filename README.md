@@ -11,14 +11,15 @@
 
 | | Section | What you can do |
 | ---: | --- | --- |
-| 1 | [Method and R manual](#method-and-r-manual) | See how the bias bound controls borrowing and how the paper calculates its intervals. |
-| 2 | [Repository map](#repository-map) | Find the R functions, editable manuals and replication scripts. |
-| 3 | [Installation](#installation) | Install the package and its comparator dependencies. |
-| 4 | [Reproduce the simulation tables](#reproduce-the-simulation-tables) | Rebuild Tables 1, S3 and S4 with one R command. |
-| 5 | [Worked GLS example](#worked-gls-example) | Calculate a treatment effect and interval using six trial participants and four external controls. |
-| 6 | [Comparator methods](#comparator-methods) | Fit AIPW, ACW and adaptive lasso to the same data. |
-| 7 | [Clinical application](#clinical-application) | Reproduce Table S5 and the values plotted in Figures 2 and S11. |
-| 8 | [References and license](#references-and-license) | Find the method references, package citation and reuse terms. |
+| 1 | [Interactive materials](#interactive-materials) | Open the two interactive R manuals to explore borrowing, compare estimators, and inspect the worked examples. |
+| 2 | [Method and R manual](#method-and-r-manual) | See how the bias bound controls borrowing and how the paper calculates its intervals. |
+| 3 | [Repository map](#repository-map) | Find the R functions, editable manuals and replication scripts. |
+| 4 | [Installation](#installation) | Install the package and its comparator dependencies. |
+| 5 | [Reproduce the simulation tables](#reproduce-the-simulation-tables) | Rebuild Tables 1, S3 and S4 with one R command. |
+| 6 | [Worked GLS example](#worked-gls-example) | Calculate a treatment effect and interval using six trial participants and four external controls. |
+| 7 | [Comparator methods](#comparator-methods) | Fit AIPW, ACW and adaptive lasso to the same data. |
+| 8 | [Clinical application](#clinical-application) | Reproduce Table S5 and the values plotted in Figures 2 and S11. |
+| 9 | [References and license](#references-and-license) | Find the method references, package citation and reuse terms. |
 
 ## Interactive materials
 
