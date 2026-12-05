@@ -47,11 +47,11 @@ records <- data.frame(
 preview <- records
 preview$X1 <- sprintf("%.2f", records$X1)
 preview$Y <- sprintf("%.1f", records$Y)
-preview$d <- ifelse(is.na(records$d), "—", as.character(records$d))
+preview$d <- ifelse(is.na(records$d), "&mdash;", as.character(records$d))
 preview$group <- ifelse(records$R == 0, "External control",
                         ifelse(records$A == 1, "Trial treatment", "Concurrent control"))
-knitr::kable(preview, format = "html", row.names = FALSE,
-             col.names = c("ID", "R", "A", "X₁", "X₂", "Y", "d", "Study group"),
+knitr::kable(preview, format = "html", row.names = FALSE, escape = FALSE,
+             col.names = c("ID", "R", "A", "X<sub>1</sub>", "X<sub>2</sub>", "Y", "d", "Study group"),
              align = c("l", rep("r", 6), "l"),
              caption = "Six illustrative participant records from Supplementary Table S2.")
 ```
