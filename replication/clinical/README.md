@@ -4,7 +4,7 @@ The paper compares six-month change in glycated haemoglobin (HbA1c) between the 
 
 ## Table S5 and the clinical forest plots
 
-For Design-weighted Borrowing GLS, the paper used an **analytic plug-in variance**. We combined the estimated variances of the RCT-only treatment contrast and the external-minus-trial control gap with their estimated covariance, then used a critical value calibrated to the bias bound `B`. All results in the paper and supplement were obtained **without bootstrapping**.
+For Design-weighted Borrowing GLS, the paper used an **analytic plug-in variance**. We combined the estimated variances of the RCT-only treatment contrast and the external-minus-trial control gap with their estimated covariance, then used a critical value calibrated to the bias bound `B`. The trial estimates and intervals fitted for this paper were calculated **without bootstrapping**. The participant bootstrap is an optional diagnostic.
 
 Run the following command from the repository root to format the reported aggregate estimates into Table S5 and the plotted values for main Figure 2 and supplementary Figure S11. This public replay uses base R.
 

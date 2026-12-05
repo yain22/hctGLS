@@ -1,6 +1,6 @@
 # Simulation tables
 
-From the repository root, run `Rscript reproduce_tables.R`. Base R reads the saved simulated trials and writes `table_1.csv`, `table_s3.csv` and `table_s4.csv` to `results/tables/`.
+From the repository root, run `Rscript reproduce_tables.R`. Base R reads the archived replicate-level fits and writes `table_1.csv`, `table_s3.csv` and `table_s4.csv` to `results/tables/`.
 
 Tables 1 and S3 compare nine estimates on the same 1,000 simulated trials per setting. Each trial has 200 participants per randomized arm and 800 external controls. Table 1 uses a quadratic fit in S2. Table S3 compares it with the linear fit on the same trials. The nine columns cover RCT-only GLS, unweighted full GLS, AIPW, ACW, adaptive lasso and Design-weighted Borrowing GLS at four bias bounds (0, 0.10, 0.25 and 0.50). Table S4 uses a separate [unequal-randomization experiment](paired/README.md).
 
@@ -13,7 +13,7 @@ For a worked example of how the bias bound changes the GLS estimate, see the [im
 For the optional refits, install the R dependencies once.
 
 ```r
-install.packages(c("glmnet", "MASS", "nleqslv", "caret"))
+install.packages(c("glmnet", "MASS", "nleqslv", "caret", "gmp"))
 ```
 
 Run the commands below from `replication/simulation/`. The first refits all nine columns from their seeds, including Design-weighted Borrowing GLS at all four bias bounds. The second tabulates those fits.

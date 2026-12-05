@@ -1,4 +1,4 @@
-# Numerical examples in Table S2 and Figures S1-S5. Run in base R.
+# Worked calculations for Table S2 and Figures S1, S2, S4 and S5. Run in base R.
 patients <- data.frame(
   patient = sprintf("P%02d", 1:6),
   R = c(1, 1, 1, 1, 0, 0), A = c(1, 1, 0, 0, 0, 0),
@@ -16,18 +16,6 @@ prediction <- weighted.mean(external$Y, external$d)
 print(c(control_mean = control_mean, raw_external = mean(external$Y),
         weighted_external = prediction, gap = prediction - control_mean))
 print(colMeans(model.matrix(~ X1 + X2, trial)))
-
-# Figure S3. Outcomes 4 and 6 are equally frequent in the eligible population.
-outcome <- c(4, 6)
-entry <- c(.10, .30)
-share <- entry / sum(entry)
-prediction <- mean(outcome)
-trial_mean <- sum(share * outcome)
-cat("\nFigure S3. Recruitment and prediction bias\n")
-print(data.frame(outcome, entry, trial_share = share))
-print(c(prediction = prediction, trial_mean = trial_mean, bias = prediction - trial_mean,
-        entry_probability = mean(entry),
-        entry_residual_covariance = mean((entry - mean(entry)) * (outcome - prediction))))
 
 # Figure S4. The endpoints enclose standard normal mass for signed bias v.
 coverage <- function(critical, v) pnorm(critical - v) - pnorm(-critical - v)

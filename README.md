@@ -11,7 +11,7 @@
 
 | | Section | What you can do |
 | ---: | --- | --- |
-| 1 | [Interactive materials](#interactive-materials) | Open the two interactive R manuals to explore borrowing, compare estimators, and inspect the worked examples. |
+| 1 | [Interactive materials](#interactive-materials) | Explore the GLS and comparator manuals, or compare all nine fits side by side. |
 | 2 | [Method and R manual](#method-and-r-manual) | See how the bias bound controls borrowing and how the paper calculates its intervals. |
 | 3 | [Repository map](#repository-map) | Find the R functions, editable manuals and replication scripts. |
 | 4 | [Installation](#installation) | Install the package and its comparator dependencies. |
@@ -27,6 +27,7 @@
 | --- | --- | --- |
 | [Design-weighted Borrowing GLS](https://yain22.github.io/hctGLS/hctgls-implementation.html) | [Choose which trial profiles to average over](https://yain22.github.io/hctGLS/hctgls-implementation.html#prediction-explorer). [Vary the bias allowance](https://yain22.github.io/hctGLS/hctgls-implementation.html#borrowing-curve-explorer) to see how far the estimate moves toward the randomized comparison. | [GLS source](docs/hctgls-implementation.Rmd) |
 | [AIPW, ACW and adaptive lasso](https://yain22.github.io/hctGLS/hctgls-comparators.html) | [Shift the external outcomes](https://yain22.github.io/hctGLS/hctgls-comparators.html#method-explorer). Compare the three estimates and intervals, and see how many external residuals adaptive lasso selects. | [Comparator source](docs/hctgls-comparators.Rmd) |
+| [Comparison of all methods](https://yain22.github.io/hctGLS/hctgls-comparators.html#all-methods) | Compare estimates, standard errors and 95% intervals for all nine fits on the same trial as you vary the external outcomes. | [Comparison source](docs/hctgls-comparators.Rmd) |
 
 <a name="hctgls-implementation"></a>
 
@@ -34,7 +35,7 @@
 
 Algorithm S1 fits a regression to external controls using inverse inclusion weights, averages its predictions over trial participants, and combines that prediction with the randomized arm estimates by generalized least squares (GLS). The analyst specifies `B`, a bound on the absolute bias of the predicted control mean, in outcome units. It determines how much to borrow and how to adjust the interval.
 
-The paper uses an **analytic plug-in variance** for Design-weighted Borrowing GLS and calibrates its 95% intervals to `B`. All intervals in the paper and supplement were calculated without bootstrapping. The clinical scripts include a patient bootstrap as an optional diagnostic.
+Design-weighted Borrowing GLS uses an **analytic plug-in variance** in the paper. Its 95% intervals are calibrated to the prespecified bias bound `B`. The bootstrap is an optional clinical diagnostic. The intervals shown for DIAMOND, GOLD and CITY come from their published reports.
 
 The GLS manual starts with six participant records and follows the five steps of Algorithm S1 through the estimate and its bias-calibrated interval. [Participant data structure](https://yain22.github.io/hctGLS/hctgls-implementation.html#data-structure) · [Work through Algorithm S1](https://yain22.github.io/hctGLS/hctgls-implementation.html#external-fit) · [Editable R Markdown](docs/hctgls-implementation.Rmd)
 
@@ -80,7 +81,7 @@ The three CSV files appear in `results/tables/`. From a terminal, the equivalent
 | Table S3 | Linear and quadratic regression terms on the same 1,000 simulated trials in setting S2 | [Table S3 CSV](replication/simulation/tests/published/table_s3.csv) |
 | Table S4 | Coverage and width for four interval procedures under unequal randomization | [Table S4 CSV](replication/simulation/tests/published/table_s4.csv) |
 
-To refit the methods from their simulation seeds, use the [instructions for Tables 1 and S3](replication/simulation/README.md) or the [instructions for Table S4](replication/simulation/paired/README.md). For the six synthetic records in Table S2 and the numerical illustrations in Figures S1–S5, run `Rscript replication/worked_examples.R` from the repository root. [Worked examples script](replication/worked_examples.R)
+To refit the methods from their simulation seeds, use the [instructions for Tables 1 and S3](replication/simulation/README.md) or the [instructions for Table S4](replication/simulation/paired/README.md). For the six patient records in Table S2 and the calculations that accompany Figures S1, S2, S4 and S5, run `Rscript replication/worked_examples.R` from the repository root. [Worked examples script](replication/worked_examples.R)
 
 <a name="toy-analysis"></a>
 

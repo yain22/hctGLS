@@ -65,60 +65,70 @@ draw_sampling <- function() {
 
 
 draw_projection <- function() {
-  ink <- "#203641"
-  teal <- "#1B6668"
-  trial <- "#945022"
-  layout(matrix(1:2,nrow=1),widths=c(0.97,1.18))
-  par(mar=c(.45,.15,2.0,.45),family="sans",xaxs="i",yaxs="i")
+  ink <- "#2A3235"
+  trial <- "#115F5C"
+  external <- "#92304F"
+  reference <- "#274170"
+  old <- par(mar = rep(0, 4), xaxs = "i", yaxs = "i", family = "serif", col = ink)
+  on.exit(par(old))
   plot.new()
-  plot.window(c(0,1),c(0,1))
-  mtext("(a) Fitting the reference regression",3,.44,adj=0,cex=.93,font=2,col=ink)
-  polygon(c(.04,.71,.98,.32),c(.16,.16,.43,.43),col="#E8EEED",border="#9BAEAC")
-  origin <- c(.20,.30)
-  foot <- c(.67,.30)
-  top <- c(.67,.84)
-  arrow <- function(a,b,colour,lty=1) arrows(a[1],a[2],b[1],b[2],length=.077,
-                                               angle=23,col=colour,lwd=1.65,lty=lty)
-  arrow(origin,top,ink)
-  arrow(origin,foot,teal)
-  arrow(foot,top,trial,2)
-  lines(c(.62,.62,.67),c(.30,.355,.355),col=ink,lwd=.85)
-  text(.52,.82,expression(italic(Y)^{(0)}),cex=1.03,col=ink)
-  text(.37,.237,expression(italic(q)[F](X)),cex=1.02,col=teal)
-  text(.86,.58,expression(epsilon),cex=1.22,col=trial)
-  text(.48,.07,"Span of the fitted terms",cex=.91,col=ink)
+  plot.window(c(-2, 405), c(70, 232))
 
-  par(mar=c(.45,.32,2.0,.18))
-  plot.new()
-  plot.window(c(0,1),c(0,1))
-  mtext("(b) Changing who enters the trial",3,.44,adj=0,cex=.93,font=2,col=ink)
-  outcome <- c(4,6)
-  eligible <- c(.5,.5)
-  entry <- c(.1,.3)
-  entrants <- eligible*entry / sum(eligible*entry)
-  prediction <- sum(eligible*outcome)
-  control_mean <- sum(entrants*outcome)
-  shade <- c("#C5DDDA","#E7CDB2")
-  bar <- function(y,population,name) {
-    text(.02,y+.109,name,adj=0,col=ink,font=2,cex=.88)
-    cut <- c(0,cumsum(population))
-    for (j in 1:2) {
-      rect(.02+.95*cut[j],y-.062,.02+.95*cut[j+1],y+.062,
-           col=shade[j],border="white")
-      text(.02+.95*mean(cut[c(j,j+1)]),y,sprintf("%d (%.0f%%)",outcome[j],100*population[j]),
-           cex=.88,col=ink)
-    }
+  arrow <- function(x1, y1, x2, y2, colour, lty = 1, lwd = 1) {
+    arrows(x1, y1, x2, y2, length = 0.055, angle = 23,
+           col = colour, lty = lty, lwd = lwd)
   }
-  bar(.77,eligible,"Eligible population")
-  bar(.49,entrants,"Trial entrants")
-  text(.495,.33,"Control outcome (population share)",cex=.84,col=ink)
-  xpred <- .26
-  xtrial <- .75
-  arrows(xtrial,.166,xpred,.166,length=.08,angle=23,col=ink,lwd=1.45)
-  text(.505,.218,bquote("Prediction error"~~delta[P] == .(prediction-control_mean)),
-       cex=.90,col=ink)
-  text(xpred,.067,sprintf("Prediction  %.0f",prediction),cex=.86,col=teal)
-  text(xtrial,.067,sprintf("Trial mean  %.1f",control_mean),cex=.86,col=trial)
+
+  # The external sample supplies the regression and both trial arms supply baseline profiles.
+  rect(40, 208, 158, 228, col = "#F6F7FA", border = reference)
+  text(99, 218, expression("Eligible-population law" ~ italic(F)))
+  rect(1, 153, 93, 179, col = "#F2F7F7", border = trial)
+  text(47, 171, "Trial participants")
+  text(47, 160, expression("Baseline profiles" ~ italic(X)[i]))
+  rect(107, 153, 205, 179, col = "#FAF4F6", border = external)
+  text(156, 171, "External controls")
+  text(156, 159, expression(group("(", list(italic(X)[j], italic(Y)[j]^{(0)}), ")")))
+  arrow(99, 208, 47, 179, trial)
+  arrow(99, 208, 156, 179, external)
+  text(63, 197, expression(pi[R]), col = trial)
+  text(141, 197, expression(pi[E]), col = external)
+
+  rect(104, 113, 208, 135, col = "#FBF6F8", border = external)
+  text(156, 124, expression("Fitted" ~ italic(h)(x)^plain(T) * hat(gamma)[E]))
+  arrow(156, 153, 156, 135, external)
+  text(162, 144, expression(italic(d)[j] == italic(c) / pi[E * "," * j] * "," ~~ italic(c) > 0),
+       adj = 0, cex = 0.76, col = external)
+  rect(14, 74, 198, 103, col = "#F6F7F7", border = ink)
+  text(93, 88.5, expression(italic(M) == frac(1, italic(n)[R])), adj = c(1, 0.5))
+  text(100, 89, expression(Sigma), cex = 1.35)
+  text(100, 98.5, expression(italic(n)[R]), cex = 0.65)
+  text(100, 78.5, expression(italic(i) == 1), cex = 0.65)
+  text(107, 89, expression(italic(h)(italic(X)[i])^plain(T) * hat(gamma)[E]),
+       adj = c(0, 0.5))
+  arrow(47, 153, 47, 103, trial)
+  text(52, 118, "both arms", adj = 0, cex = 0.85, col = trial)
+  arrow(156, 113, 156, 103, external)
+
+  # Projection and perpendicular residual under the eligible-population law F.
+  segments(158, 218, 222, 218, lty = 3, col = reference)
+  text(228, 218, expression(italic(E)[F] * group("{", italic(h)(italic(X)) * epsilon, "}") == 0),
+       adj = 0, col = reference)
+  polygon(c(223, 371, 398, 250), c(136, 136, 159, 159),
+          col = "#EFF1F6", border = "#7084A9")
+  arrow(252, 148, 330, 197, ink, lwd = 1.5)
+  arrow(252, 148, 330, 148, reference, lwd = 1.5)
+  arrow(330, 148, 330, 197, ink, lty = 2, lwd = 1.5)
+  lines(c(322, 322, 330), c(148, 156, 156), col = ink)
+  text(330, 205, expression(italic(Y)^{(0)}))
+  text(340, 175, expression(epsilon))
+  text(286, 141, expression(italic(q)[F](italic(X))), col = reference)
+  text(355, 145, expression(italic(S)), col = reference)
+  arrow(208, 124, 227, 121, external, lty = 2)
+  text(232, 121, expression(italic(q)[F](x) == italic(h)(x)^plain(T) * gamma[F]),
+       adj = 0, cex = 0.91)
+  text(232, 105, expression(italic(S) == plain(span) *
+         group("{", list(italic(h)[1], plain("..."), italic(h)[p]), "}")),
+       adj = 0, cex = 0.91)
 }
 
 
@@ -245,7 +255,7 @@ draw_methods <- function() {
 # Dimensions are in inches. The graphic is scaled to the manuscript text width.
 panels <- list(sampling_structure=draw_sampling, recruitment_discrepancy=draw_projection,
                gls_borrowing=draw_gls, borrowing_methods=draw_methods)
-height <- c(3.64, 2.45, 2.95, 4.92)
+height <- c(3.64, 2.56, 2.95, 4.92)
 for (i in seq_along(panels)) {
   cairo_pdf(file.path(out, paste0(names(panels)[i], '.pdf')), width=6.4, height=height[i],
             family='sans', pointsize=10, symbolfamily=cairoSymbolFont('sans', usePUA=FALSE))

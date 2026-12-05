@@ -96,7 +96,7 @@ All three methods target a treatment-minus-control contrast in the trial. Write 
 | [ACW](#acw) | A regression fitted to the concurrent controls. | All external residuals enter. Their weights depend on covariate calibration and the estimated control-variance ratio. |
 | [Adaptive lasso](#adaptive-lasso) | A regression fitted to the concurrent controls. A separate external regression helps set the penalty. | All external covariates enter calibration. Only residuals selected by the penalized fit enter the final contrast. |
 
-### Augmented inverse probability weighting (AIPW) {#aipw}
+### 2-1. Augmented inverse probability weighting (AIPW) {#aipw}
 
 Suppose the two control sources have the same mean outcome at a given baseline profile, \(m_{1,0}(x)=m_0(x)\). Then a pooled control regression can predict the control outcome for a trial participant with that profile. AIPW averages the predicted treatment-minus-control differences over the randomized participants and uses the observed outcomes in all three groups to correct these predictions. Supplementary Section S2.5 implements Li et al.'s estimator with known treatment probability \(e=\pi_A\) and a working control-variance ratio of one. [Li et al. (2023), Section 2.4](https://doi.org/10.1111/biom.13583)
 
@@ -126,6 +126,43 @@ aipw_data$mP <- predict(aipw_control, newdata = aipw_data)
 aipw_data$p_raw <- fitted(aipw_source)
 aipw_data$p <- pmin(1 - 1e-6, pmax(1e-6, aipw_data$p_raw))
 ```
+
+#### Identify the trial effect and derive the robustness property {#aipw-identification}
+
+The target is the average effect among trial participants. For a common outcome measured at the same follow-up, suppose the observed outcome equals the potential outcome under the assigned treatment, and that trial treatment is randomized with known probability \(0<e<1\). Write \(m_1(x)\) and \(m_{1,0}(x)\) for the trial treatment and control means. Randomization identifies the target as the trial average of \(\tau(x)=m_1(x)-m_{1,0}(x)\). Borrowing outcomes from external controls introduces a further condition at shared profiles, \(m_0(x)=m_{1,0}(x)\), where \(m_0(x)\) is the mean among *sampled* external controls. A profile seen only in the trial can still contribute through both randomized arms. [Li et al. (2023), Sections 2.1–2.4](https://doi.org/10.1111/biom.13583)
+
+Why can either the source model or the control regression suffice? Fix a profile \(x\) and suppress it in the notation. Write \(p\) for the actual probability of trial membership, \(\widetilde p\) for the limiting probability used in the weights (after any truncation), and \(\widetilde m_1,\widetilde m_P\) for the limiting predictions. At this profile, the probabilities of trial treatment, concurrent control and external control are \(pe\), \(p(1-e)\) and \(1-p\), respectively. Thus the treated residual divided by \(e\) has conditional expectation \(p(m_1-\widetilde m_1)\). Adding it to the fitted trial contrast \(p(\widetilde m_1-\widetilde m_P)\) leaves \(p(m_1-\widetilde m_P)\). This cancellation uses the randomized assignment probability.
+
+The two control residuals have a common coefficient when the working variance ratio is one. Define the control prediction error \(u=m_{1,0}-\widetilde m_P\) and the between-source difference \(d=m_0-m_{1,0}\). The trial-control residual has mean \(u\) and the external residual has mean \(u+d\). Their contributions before applying the control weight therefore sum in expectation to
+
+\[
+\begin{aligned}
+&p(1-e)u+(1-p)(u+d)\\
+&\qquad=(1-ep)u+(1-p)d.
+\end{aligned}
+\]
+
+Let \(H\) be one record's numerator contribution as tabulated below and let \(w=\widetilde p/(1-e\widetilde p)\). Subtracting \(w\) times this residual average gives the following conditional error relative to the trial target.
+
+\[
+\begin{aligned}
+D(x)&=E(H\mid X=x)-p\,\tau(x),\\
+&=\frac{p-\widetilde p}{1-e\widetilde p}\,u
+   -w(1-p)d .
+\end{aligned}
+\]
+
+The large-sample bias is \(E\{D(X)\}/\Pr(R=1)\), with the expectation over the assembled records and a positive limiting trial fraction. Under conditional mean comparability, \(d=0\). Then either a correct control regression (\(u=0\)) or a correct trial-membership probability in the weights (\(\widetilde p=p\)) makes \(D(x)=0\). Thus the point estimator can remain consistent if the other fit is misspecified. The simplification for the treatment regression follows from knowing \(e\). If truncation changes the limiting source probabilities, the second argument applies only where the probabilities used in the score remain correct.
+
+When \(\widetilde p=p\) but the control means differ, the bias simplifies further. Writing \(E_R\) for an average over trial profiles gives
+
+\[
+-\;E_R\!\left[
+  \frac{1-p(X)}{1-e\,p(X)}\,d(X)
+\right].
+\]
+
+The fraction is the probability that a control record at \(X\) comes from the external source. In Li et al.'s general score a conditional control-variance ratio can give the sources different residual coefficients. Fixing it at one can affect efficiency when their variances differ. Conditional mean comparability remains the requirement for the robustness calculation above. [Li et al. (2023), Section 2.4](https://doi.org/10.1111/biom.13583)
 
 #### Inspect overlap before using the pooled controls {#aipw-overlap}
 
@@ -182,7 +219,7 @@ round(rbind(Package = aipw_package, Reconstruction = aipw_check), 3)
 
 Li et al. allow the conditional control-variance ratio to vary with the covariates. In the manuscript implementation the ratio is fixed at one, and the standard error above treats the fitted regressions as fixed. A calculation that jointly estimates the regression parameters and the treatment contrast can give a different standard error. [Li et al. (2023), Section 2.4 and supporting information](https://doi.org/10.1111/biom.13583)
 
-### Augmented calibration weighting (ACW) {#acw}
+### 2-2. Augmented calibration weighting (ACW) {#acw}
 
 ACW estimates the trial treatment effect using both randomized arms and the external controls. It asks whether an external control's observed outcome is above or below the value predicted by the concurrent controls. To combine those residuals, it estimates how common each baseline profile is in the trial relative to the external sample. The following calculation implements Gao et al.'s equation (1) with the constant variance ratio in their Remark 1, as specified in Supplementary Section S2.5. [Gao et al. (2025), Section 2.2](https://doi.org/10.1093/biomet/asae069)
 
@@ -222,6 +259,25 @@ round(balance, 3)
 ```
 
 The first column of each row equals \(\,n_R\,\). The remaining columns are the age and baseline-score totals, in their original units. The function reports the largest absolute difference between these totals, including the count, as `calibration_error`.
+
+#### Why the weights are exponential {#acw-tilt}
+
+Among positive weights that satisfy the balance equations, entropy calibration minimizes \(\sum_{j\in\mathcal E} q_j(\log q_j-1)\). Differentiating with respect to each weight gives \(\log q_j=h_j^\top\alpha\), where \(\alpha\) contains the multipliers for the balance constraints. Substitution gives the unconstrained objective
+
+\[
+ L(\alpha)=\sum_{j\in\mathcal E}\exp(h_j^\top\alpha)
+            -\alpha^\top\sum_{i\in\mathcal R}h_i .
+\]
+
+Its gradient is the vector of differences between the weighted external totals and the trial totals. Its Hessian is \(\sum_{j\in\mathcal E}q_jh_jh_j^\top\), positive definite when the external design matrix has full column rank. This explains why the package's Newton update uses the weighted cross-product matrix and why a redundant baseline column prevents a unique coefficient solution.
+
+Check weight concentration as well as balance. The effective sample size \((\sum_j q_j)^2/\sum_j q_j^2\) equals the number of external controls for equal weights and falls when a few controls account for much of the weighted total. It describes the baseline calibration. The outcome residuals receive a further adjustment for the control-variance ratio. [Gao et al. (2025), Section 2.2](https://doi.org/10.1093/biomet/asae069)
+
+```{r acw-weight-concentration, comment="#>"}
+round(c(external_records = length(qE),
+        effective_sample_size = sum(qE)^2 / sum(qE^2),
+        largest_weight_percent = 100 * max(qE) / sum(qE)), 2)
+```
 
 #### Predict outcomes in the randomized arms and estimate the variance ratio
 
@@ -269,6 +325,29 @@ round(c(parts, estimate = theta_acw), 4)
 
 On this cohort the trial terms contribute `r sprintf("%.3f", parts["trial"])` outcome units and the external residuals contribute `r sprintf("%.3f", parts["external"])`. Their sum is the ACW estimate. The external term quantifies its contribution to this formula at the fitted weights and variance ratio.
 
+#### When the residual correction recovers the trial mean {#acw-identification}
+
+At a fixed profile \(x\), let \(p=\Pr(R=1\mid X=x)\) in the assembled records. Suppose the calibrated odds converge to the true \(q=p/(1-p)\) there. Write \(v=(1-e)q+r\). A concurrent control receives residual multiplier \(a_C=q/v\) and an external control receives \(a_E=rq/v\). Their expected total multiplier per assembled record is
+
+\[
+ p(1-e)a_C+(1-p)a_E=p .
+\]
+
+The first term comes from a trial record assigned control and the second from an external record. To see the equality, substitute \((1-p)q=p\) and factor out \(p/v\). If the control sources share a conditional mean, their residuals about any working control regression have the same expectation at \(x\). The two terms therefore recover \(p\) times the control regression error. Averaging and dividing by the trial fraction corrects the predicted control mean for that error. Known randomization likewise corrects the treatment regression inside the trial. Conversely, if the working control regression equals the shared conditional mean, each control residual already has mean zero conditional on \(x\), even with misspecified working odds. These are population statements under comparability, overlap in the profiles used for borrowing, and regularity of the fits.
+
+Now suppose the sampled external mean differs by \(\Delta_0(x)=m_0(x)-m_{1,0}(x)\). Let \(r\) denote the limiting fitted residual ratio. When the means differ, its denominator includes the squared discrepancy from the trial control prediction. With correct odds the external share of the expected residual correction at \(x\) is \(r/v(x)\). Relative to the trial treatment effect, the resulting population bias is
+
+\[
+ -E_R\!\left\{\frac{r}{v(X)}\Delta_0(X)\right\}.
+\]
+
+The minus sign is for treatment minus control. Positive external discrepancies raise the estimated control mean. Consequently, balanced age and baseline-score totals can coexist with bias when external sampling favours higher outcomes within those profiles. The calculation below shows the range of the fitted external shares over the trial participants in this example.
+
+```{r acw-profile-shares, comment="#>"}
+external_share <- r_acw / ((1 - e) * qR + r_acw)
+round(quantile(external_share, c(0, 0.5, 1)), 3)
+```
+
 #### Calculate the standard error and interval
 
 The manuscript holds the fitted regressions, calibration weights and ratio fixed. Centre \(T_i\) within the entire trial and \(U_j\) within the external sample. Write the two sample means as \(\bar T_R\) and \(\bar U_E\). The sums of squared deviations contributed by the two sources are
@@ -293,7 +372,7 @@ round(rbind(manual = manual_acw, package = unlist(acw[names(manual_acw)])), 4)
 
 Gao et al.'s released software also provides an ACW fit with its own variance-ratio and standard-error calculations. The two rows above reproduce the ACW convention used in this manuscript. [Authors' R implementation](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c/R)
 
-### Adaptive lasso {#adaptive-lasso}
+### 2-3. Adaptive lasso {#adaptive-lasso}
 
 Which sampled external controls supply outcome information when the sources disagree? Supplementary Section S2.5 uses the `acw.lasso` estimate from Gao et al.'s `SelectiveIntegrative` version 0.5. It uses all external baseline profiles to calibrate the weights, then selects a subset of the external **outcome residuals** for the treatment contrast. The published procedure and the implementation differ in how that subset is chosen. [Gao et al. (2025), Section 2.3](https://doi.org/10.1093/biomet/asae069) · [Authors' version 0.5 source](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c/R)
 
@@ -383,6 +462,98 @@ The 16 retained residuals together contribute about +0.00013 outcome units to th
 
 The paper reports the estimate **before post-selection matching**. Step 4 of Gao et al.'s published algorithm would match at most \(n_T-n_C\) selected controls here. With 80 treated and 80 concurrent controls, that cap is zero. If the lasso itself selects no external residuals, the wrapper returns the upstream augmented RCT-only estimate and standard error. Supplementary Table S4 examines how well the software interval covers the effect after selection. [Published algorithm](https://doi.org/10.1093/biomet/asae069)
 
+#### Reproduce the tuning score for a single external source {#lasso-tuning-score}
+
+How does the software choose between two candidate sets of residuals? For a given exponent \(\nu\) and penalty \(\lambda\), put \(k_j=1\) if \(|\widehat\xi_j|<10^{-8}\), and \(k_j=0\) otherwise. Form a score vector \(v\) with one zero per trial participant and \(k_j z_j\) for each external control. Let \(N=n_R+n_E\) and \(\bar v=N^{-1}\sum_i v_i\). For one external source the exact version 0.5 tuning criterion reduces to
+
+\[
+\begin{aligned}
+ V_{\nu,\lambda}&=n_R^{-1}\sum_{i=1}^{N}(v_i-\bar v)^2,\\
+ b_{\nu,\lambda}&=n_R^{-1}\sum_{j\in\mathcal E} k_j z_j,\\
+ C_{\nu,\lambda}&=V_{\nu,\lambda}+b_{\nu,\lambda}^2 .
+\end{aligned}
+\]
+
+The mean used for centring has denominator \(N\), whereas both terms of the criterion use \(n_R\). Opposite signed residuals can cancel in \(b_{\nu,\lambda}\) and still contribute to \(V_{\nu,\lambda}\). These are proxies for variability and bias used during selection. They use the unweighted residuals \(z_j\) and differ from the variance of the final treatment estimate. The criterion is evaluated on the observed cohort at each penalty. It uses no held-out folds or prediction-error cross-validation.
+
+For each \(\nu\in\{1,2\}\), the default grid has 100 equally spaced penalties from \(n_E^{-(1+\nu/5)}/2\) to \(n_E^{-0.1}\). The Gaussian lasso returns its penalty path in decreasing order. The software selects the first minimum in that order, then the first minimizing exponent in the supplied order. The following code displays the best candidate for each exponent and checks the selected positions against the package. [Tuning criterion and grid](https://github.com/IntegrativeStats/SelectiveIntegrative/blob/9aa23352402c467892ae8f817630bc98d312603c/R/cvLasso.R) · [Selection across exponents](https://github.com/IntegrativeStats/SelectiveIntegrative/blob/9aa23352402c467892ae8f817630bc98d312603c/R/estimateLASSO.R)
+
+```{r lasso-tuning-candidates, comment="#>"}
+nE <- nrow(external)
+z <- selection$outcome_residual
+keep_paths <- vector("list", 2)
+best <- vector("list", 2)
+for (nu in 1:2) {
+  penalty <- abs(selection$fitted_gap)^(-nu)
+  grid <- seq(nE^(-(1 + nu / 5)) / 2, nE^(-0.1), length.out = 100)
+  path <- glmnet::glmnet(diag(nE), z, lambda = grid, intercept = FALSE,
+                         standardize = FALSE, penalty.factor = penalty / mean(penalty))
+  keep <- abs(as.matrix(coef(path))[-1, , drop = FALSE]) < 1e-8
+  score <- apply(keep, 2, function(k) {
+    v <- c(numeric(nR), k * z)
+    c(variance = sum((v - mean(v))^2) / nR, bias = sum(k * z) / nR)
+  })
+  criterion <- score["variance", ] + score["bias", ]^2
+  j <- which.min(criterion)
+  keep_paths[[nu]] <- which(keep[, j])
+  best[[nu]] <- data.frame(nu, lambda = path$lambda[j], retained = sum(keep[, j]),
+                           variance = unname(score["variance", j]),
+                           bias = unname(score["bias", j]), criterion = unname(criterion[j]))
+}
+tuning <- do.call(rbind, best)
+stopifnot(identical(unname(keep_paths[[which.min(tuning$criterion)]]), as.integer(K)))
+print(tuning, digits = 5, row.names = FALSE)
+```
+
+For this cohort each exponent favours the smallest penalty on its grid. The best candidate for \(\nu=1\) retains 51 residuals and has criterion 0.003016. For \(\nu=2\), \(\lambda=0.00021607\) retains 16 and gives the smaller criterion, 0.00012158. Both the dispersion and the magnitude of the signed average residual fall for that set.
+
+#### Trace calibration uncertainty into the reported interval {#lasso-software-variance}
+
+An external participant whose outcome residual was omitted can still contribute to the standard error through the calibration of \(q\). Let \(h_i=(1,b(X_i)^\top)^\top\) and define the calibration score \(s_i=-h_i\) in the trial and \(s_j=q_j h_j\) in the external sample. The matrix governing the adjustment is
+\[
+ J=\frac{1}{n_R}\sum_{j\in\mathcal E}q_jh_jh_j^\top .
+\]
+Write \(v_i=(1-e)q_i+r_K\) for a trial participant and \(v_j=(1-\bar A_R)q_j+r_K\) for a retained external control. For each source the derivative of its fitted control-mean contribution with respect to the calibration coefficients can be written as a sum of \(h_i\) times a scalar. The scalars are
+\[
+\begin{aligned}
+ d_i^{R}&=\frac{r_K q_i(1-A_i)(Y_i-\widehat m_{1,0,i})}{v_i^2},\\
+ d_j^{E}&=\frac{r_K^2 q_j z_j}{v_j^2},\qquad j\in\mathcal K .
+\end{aligned}
+\]
+Set \(D=(\sum_{i\in\mathcal R}h_i d_i^R+\sum_{j\in\mathcal K}h_j d_j^E)/n_R\). Start with the point-estimate contributions \(t_i\) above, putting \(t_j=0\) for omitted external residuals. Subtracting the adjusted control mean in the treatment contrast gives the **plus** sign in the adjusted score \(\psi_i=t_i+s_i^\top J^+D\), where \(J^+\) is the Moore–Penrose inverse. Calibration makes the adjustments sum to zero, so they can change uncertainty without changing the estimate.
+
+The software centres trial scores at \(m_\psi=\sum_{i=1}^N\psi_i/n_R\) and external scores at zero. This gives
+\[
+ \widehat{\mathrm{se}}=
+ \frac{\sqrt{\sum_{i\in\mathcal R}(\psi_i-m_\psi)^2+
+              \sum_{j\in\mathcal E}\psi_j^2}}{n_R}.
+\]
+The reconstruction below uses the full-rank calibration matrix of this cohort. It compares the resulting standard error and both normal interval endpoints with the public function. [Control-mean derivatives and calibration scores](https://github.com/IntegrativeStats/SelectiveIntegrative/blob/9aa23352402c467892ae8f817630bc98d312603c/R/estimateEC.R) · [Score centring](https://github.com/IntegrativeStats/SelectiveIntegrative/blob/9aa23352402c467892ae8f817630bc98d312603c/R/estimateACW.R) · [Final standard-error scaling](https://github.com/IntegrativeStats/SelectiveIntegrative/blob/9aa23352402c467892ae8f817630bc98d312603c/R/srEC.R)
+
+```{r lasso-calibrated-se, comment="#>"}
+hR <- cbind(1, xR)
+hE <- cbind(1, xE)
+vR <- (1 - e) * qR + rK
+vK <- (1 - mean(trial$A)) * qE[K] + rK
+dR <- rK * qR * (1 - trial$A) * resid0R / vR^2
+dK <- rK^2 * qE[K] * z[K] / vK^2
+D <- (crossprod(hR, dR) + crossprod(hE[K, , drop = FALSE], dK)) / nR
+J <- crossprod(hE, qE * hE) / nR
+adjustment <- drop(rbind(-hR, qE * hE) %*% solve(J, D))
+point <- c(T_lasso, numeric(nE))
+point[nR + K] <- U_lasso
+psi <- point + adjustment
+centre <- c(rep(sum(psi) / nR, nR), numeric(nE))
+se <- sqrt(sum((psi - centre)^2)) / nR
+limits <- sum(point) / nR + c(-1, 1) * qnorm(0.975) * se
+reconstructed <- c(se = se, lower = limits[1], upper = limits[2])
+reported <- unlist(lasso[names(reconstructed)])
+stopifnot(max(abs(reconstructed - reported)) < 1e-8)
+round(rbind(reconstructed, reported), 6)
+```
+
+The calculation includes the effect of estimating the calibration coefficients. It evaluates the score at the selected set and working ratio from this fit. It contains no separate correction for searching the penalty grid or uncertainty about which external residuals would be selected in another sample. Supplementary Table S4 evaluates the resulting interval's coverage in repeated trials.
+
 ## 3. Explore a change in external outcomes {#method-explorer}
 
 Suppose every sampled external control's outcome had been recorded 0.25 points higher or lower. Choose an offset below. The trial data, external participants and baseline covariates stay fixed, and each comparator is refitted after shifting the external outcomes. The dot is the estimate, and the line is its approximate 95% interval. All panels share the same outcome scale.
@@ -445,9 +616,9 @@ cat("```{=html}\n", as.character(figure), "\n```\n", sep = "")
 
 Adding 0.25 raises the observed external control mean by exactly 0.25 points while the trial arm means stay fixed. AIPW and ACW both move towards a more negative treatment-minus-control contrast. The two methods weight control residuals differently, and ACW also re-estimates its variance ratio. Adaptive lasso selects `r shift_fits[[2]][["Adaptive lasso"]]$n_external_used` external residuals with the observed outcomes and `r shift_fits[[3]][["Adaptive lasso"]]$n_external_used` after adding 0.25. Its estimate changes little in this cohort.
 
-## 4. Compare all nine fits on the example cohort {#all-methods}
+## 4. Comparison of all methods {#all-methods}
 
-The nine rows below follow the method order in Table 1. Each row gives a treatment effect and interval for the original synthetic cohort. The RCT-only GLS row uses both randomized arms. Unweighted full GLS gives each external control unit weight. The remaining four GLS fits use the known external inclusion probabilities and vary the bias allowance \(B\), with \(B=0\) giving full borrowing. [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
+The nine rows below follow the method order in Table 1. Each row gives a treatment-effect estimate and interval for the selected external outcome shift. The RCT-only GLS row uses both randomized arms. Unweighted full GLS gives each external control unit weight. The remaining four GLS fits use the known external inclusion probabilities and vary the bias allowance \(B\), with \(B=0\) giving full borrowing. [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
 
 ```{r shared-cohort-stacks, comment="#>", class.source='fold-hide'}
 trial_x <- as.matrix(trial[terms])
@@ -477,17 +648,100 @@ gls_results <- t(vapply(gls_fits, function(fit) {
 }, numeric(4)))
 ```
 
-```{r comparator-summary-table, comment="#>"}
+```{r comparator-summary-table, class.source='fold-hide'}
 fits <- observed_fits
 fields <- c("estimate", "se", "lower", "upper")
 comparator_results <- t(vapply(fits, function(fit) unlist(fit[fields]), numeric(4)))
 comparison <- rbind(gls_results[1:2, ], comparator_results, gls_results[-(1:2), ])
-round(comparison, 3)
 ```
 
-Here AIPW and ACW use all `r nrow(external)` external controls. The adaptive lasso selects `r lasso$n_external_used` and estimates a contrast of `r sprintf("%.3f", lasso$estimate)` outcome units. How much the selected controls shift the estimate depends on their weights and their residuals.
+Choose a change to every external control outcome. The trial records, baseline covariates and external inclusion probabilities stay fixed. All estimates are treatment minus control, in outcome units.
 
-For the three comparator rows, `lower` and `upper` are approximate 95% limits formed as the estimate plus or minus \(1.96\) times the method's standard error. For adaptive lasso, `se` is the authors' pre-matching software standard error. Table S4 of the supplement also examines an interval centred at **the same lasso estimate** using an augmented RCT-only standard error. That simulation diagnostic illustrates the effect of the standard error after selection. In the setting where only the high group differed, coverage was 72.5% with the software standard error and 94.0% with the RCT-only standard error.
+```{r all-method-refits, class.source='fold-hide'}
+outcome_changes <- c(minus = -0.25, observed = 0, plus = 0.25)
+all_method_results <- lapply(seq_along(outcome_changes), function(i) {
+  y_ext <- external$Y + outcome_changes[[i]]
+  unit <- external_regression(y_ext, h = external_x)
+  design <- external_regression(y_ext, h = external_x,
+                                inclusion_prob = external$pi_ext)
+  unit_stack <- trial_moments(trial$Y, trial$A, h = trial_x, external = unit)
+  design_stack <- trial_moments(trial$Y, trial$A, h = trial_x, external = design)
+  gls <- c(list(gls_fit(trial_stack, method = "trial"),
+                gls_fit(unit_stack, method = "full")),
+           lapply(bounds, function(B) gls_fit(design_stack, method = "fixed", B = B)))
+  gls <- t(vapply(gls, function(fit) fixed_interval(fit)[fields], numeric(4)))
+  rownames(gls) <- names(gls_fits)
+  comparators <- t(vapply(shift_fits[[i]], function(fit) unlist(fit[fields]),
+                          numeric(4)))
+  rbind(gls, comparators)[rownames(comparison), fields, drop = FALSE]
+})
+names(all_method_results) <- names(outcome_changes)
+```
+
+```{=html}
+<style>
+.all-method-explorer .all-method-view { display: none; margin-top: .75em; }
+#all-shift-minus:checked ~ #all-methods-minus-view,
+#all-shift-observed:checked ~ #all-methods-observed-view,
+#all-shift-plus:checked ~ #all-methods-plus-view { display: block; }
+.all-method-view table { width: 100%; font-variant-numeric: tabular-nums; }
+.all-method-view caption { text-align: left; color: inherit; }
+.all-method-view th, .all-method-view td { padding: .25em .4em; }
+.all-method-view th[scope="row"] { text-align: left; font-weight: normal; }
+.all-method-view td, .all-method-view th[scope="col"]:not(:first-child) { text-align: right; }
+@media (max-width: 500px) {
+  .all-method-view table { font-size: .9em; }
+  .all-method-view th, .all-method-view td { padding: .2em; }
+}
+@media print {
+  .all-method-explorer { break-inside: auto; }
+  .all-method-explorer .all-method-view { display: block !important; break-inside: avoid; }
+}
+</style>
+```
+
+```{r all-method-explorer, results='asis', echo=FALSE}
+tags <- htmltools::tags
+keys <- names(all_method_results)
+control_labels <- c("Subtract 0.25", "Observed outcomes", "Add 0.25")
+table_captions <- c("External outcomes decreased by 0.25", "Observed external outcomes",
+                    "External outcomes increased by 0.25")
+controls <- lapply(seq_along(keys), function(i) {
+  id <- paste0("all-shift-", keys[i])
+  htmltools::tagList(
+    tags$input(type = "radio", name = "all-method-shift", id = id,
+               checked = if (keys[i] == "observed") "checked",
+               `aria-controls` = paste0("all-methods-", keys[i], "-view")),
+    tags$label(`for` = id, control_labels[i]))
+})
+panels <- lapply(seq_along(keys), function(i) {
+  values <- all_method_results[[i]]
+  method_names <- rownames(values)
+  method_names[method_names == "Design-weighted Borrowing GLS, B = 0.00"] <-
+    "Design-weighted Borrowing GLS, B = 0 (Full borrowing)"
+  rows <- lapply(seq_len(nrow(values)), function(j) {
+    fit <- values[j, ]
+    tags$tr(tags$th(scope = "row", method_names[j]),
+            tags$td(sprintf("%.3f", fit["estimate"])),
+            tags$td(sprintf("%.3f", fit["se"])),
+            tags$td(sprintf("(%.3f, %.3f)", fit["lower"], fit["upper"])))
+  })
+  headings <- c("Method", "Estimate", "SE", "95% interval")
+  tags$div(class = "all-method-view", id = paste0("all-methods-", keys[i], "-view"),
+    tags$table(tags$caption(table_captions[i]),
+               tags$thead(tags$tr(lapply(headings, function(x) tags$th(scope = "col", x)))),
+               tags$tbody(rows)))
+})
+widget <- tags$fieldset(class = "allowance-explorer all-method-explorer",
+  tags$legend("Change in each external outcome"), controls, panels)
+cat("```{=html}\n", as.character(widget), "\n```\n", sep = "")
+```
+
+The RCT-only estimate stays at `r sprintf("%.3f", comparison["RCT-only GLS", "estimate"])` in all three views because it uses only the randomized arms. Within design-weighted Borrowing GLS, compare the estimate at \(B=0\) with the one at \(B=0.50\) to see how the bias allowance limits the influence of the shifted external outcomes.
+
+At the observed outcomes, AIPW and ACW use all `r nrow(external)` external controls. The adaptive lasso selects `r lasso$n_external_used` and estimates a contrast of `r sprintf("%.3f", lasso$estimate)` outcome units. How much the selected controls shift the estimate depends on their weights and their residuals.
+
+For the three comparator rows, the approximate 95% interval uses the estimate plus or minus \(1.96\) times the method's standard error. For adaptive lasso, `se` is the authors' pre-matching software standard error. Table S4 of the supplement also examines an interval centred at **the same lasso estimate** using an augmented RCT-only standard error. That simulation diagnostic illustrates the effect of the standard error after selection. In the setting where only the high group differed, coverage was 72.5% with the software standard error and 94.0% with the RCT-only standard error.
 
 ## 5. Reproduce the manuscript comparisons
 

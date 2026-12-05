@@ -1,6 +1,6 @@
 # Table S4. Paired interval comparison
 
-From the repository root, run `Rscript reproduce_tables.R`. The script uses base R to summarize the saved simulated trials and writes Table S4 to `results/tables/table_s4.csv`, alongside Tables 1 and S3.
+From the repository root, run `Rscript reproduce_tables.R`. The script uses base R to summarize the archived replicate-level fits and writes Table S4 to `results/tables/table_s4.csv`, alongside Tables 1 and S3.
 
 The same trial of 200 treated and 80 concurrent controls and the same 120 external controls are used for both methods in each replicate. Four settings change which baseline groups have a discrepancy. The trial effect is 0.25 and the fixed GLS allowance is 0.10 in all settings. The external design weights are equal in this experiment.
 
@@ -10,7 +10,7 @@ The [implementation guide](https://yain22.github.io/hctGLS/hctgls-implementation
 
 ## Optional refit
 
-Install the R packages `MASS`, `glmnet`, `nleqslv` and `caret`. Run these commands from `replication/simulation/paired/`.
+Install the R packages `MASS`, `glmnet`, `nleqslv`, `caret` and `gmp`. Run these commands from `replication/simulation/paired/`.
 
 ```sh
 Rscript strata_comparison.R 1000 4
