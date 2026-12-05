@@ -7,13 +7,6 @@
 
 `hctGLS` estimates a treatment effect in a randomized trial by borrowing information from external controls. Use the R package to fit the estimators to your own data, or run the replication scripts to recover the results in the paper.
 
-## Interactive materials
-
-| Manual | What you can explore | R Markdown |
-| --- | --- | --- |
-| [Design-weighted Borrowing GLS](https://yain22.github.io/hctGLS/hctgls-implementation.html) | [Choose which trial profiles to average over](https://yain22.github.io/hctGLS/hctgls-implementation.html#prediction-explorer). [Vary the bias allowance](https://yain22.github.io/hctGLS/hctgls-implementation.html#borrowing-curve-explorer) to see how far the estimate moves toward the randomized comparison. | [GLS source](docs/hctgls-implementation.Rmd) |
-| [AIPW, ACW and adaptive lasso](https://yain22.github.io/hctGLS/hctgls-comparators.html) | [Shift the external outcomes](https://yain22.github.io/hctGLS/hctgls-comparators.html#method-explorer). Compare the three estimates and intervals, and see how many external residuals adaptive lasso selects. | [Comparator source](docs/hctgls-comparators.Rmd) |
-
 ## Contents
 
 | | Section | What you can do |
@@ -26,6 +19,13 @@
 | 6 | [Comparator methods](#comparator-methods) | Fit AIPW, ACW and adaptive lasso to the same data. |
 | 7 | [Clinical application](#clinical-application) | Reproduce Table S5 and the values plotted in Figures 2 and S11. |
 | 8 | [References and license](#references-and-license) | Find the method references, package citation and reuse terms. |
+
+## Interactive materials
+
+| Manual | What you can explore | R Markdown |
+| --- | --- | --- |
+| [Design-weighted Borrowing GLS](https://yain22.github.io/hctGLS/hctgls-implementation.html) | [Choose which trial profiles to average over](https://yain22.github.io/hctGLS/hctgls-implementation.html#prediction-explorer). [Vary the bias allowance](https://yain22.github.io/hctGLS/hctgls-implementation.html#borrowing-curve-explorer) to see how far the estimate moves toward the randomized comparison. | [GLS source](docs/hctgls-implementation.Rmd) |
+| [AIPW, ACW and adaptive lasso](https://yain22.github.io/hctGLS/hctgls-comparators.html) | [Shift the external outcomes](https://yain22.github.io/hctGLS/hctgls-comparators.html#method-explorer). Compare the three estimates and intervals, and see how many external residuals adaptive lasso selects. | [Comparator source](docs/hctgls-comparators.Rmd) |
 
 <a name="hctgls-implementation"></a>
 
