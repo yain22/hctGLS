@@ -661,7 +661,7 @@ local({
   coverage <- coverage[match(c("Linear", "Quadratic"), coverage$Basis), ]
   columns <- c("RCT-only GLS", "Design-weighted B=0", "Design-weighted B=0.10",
                "Design-weighted B=0.25")
-  labels <- c("RCT-only GLS", "Full borrowing", "B = 0.10", "B = 0.25")
+  labels <- c("RCT-only GLS", "B = 0 (Full borrowing)", "B = 0.10", "B = 0.25")
   keys <- c("rct", "full", "b010", "b025")
   tags <- htmltools::tags
 
