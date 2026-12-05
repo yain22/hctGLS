@@ -162,7 +162,7 @@ Each fit returns a treatment-minus-control estimate, standard error and approxim
 
 ## Clinical application
 
-The bootstrap is an optional clinical diagnostic. The intervals for DIAMOND, GOLD and CITY come from their published reports.
+The standalone RCT-only interval in Table S5 uses a within-arm delete-one jackknife on the 442 complete trial records. Fixed-bound GLS and TAP use the analytic joint covariance. TAP reports its selection-adjusted interval even when the test selects the RCT-only estimate. The intervals for DIAMOND, GOLD and CITY come from their published reports.
 
 The application compares six-month HbA1c change for continuous glucose monitoring versus control. All 442 participants with complete randomized trial records contribute to the treatment comparison. We fit the external regression to 273 registry controls, then average its predictions over the 440 trial participants whose baseline profiles meet the registry criteria.
 

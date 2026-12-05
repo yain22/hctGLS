@@ -142,7 +142,7 @@ $$
 C_\xi(t,h)=E_t\!\left[\Phi\{h-\xi(t-K)\}-\Phi\{-h-\xi(t-K)\}\right].
 $$
 
-Choose \(h\) so that \(\inf_{t\in\mathbb R}C_\xi(t,h)\geq1-\alpha\). The package evaluates the Gaussian coverage numerically, checks the resulting critical value, and uses a conservative analytic bound when needed. It substitutes \(\widehat\xi=\widehat\omega\widehat s_*/\widehat\sigma_0\) and reports \(\widehat\theta_{\mathrm{TAP}}\pm h\widehat\sigma_0\). The coverage calculation uses the known-covariance Gaussian model. Estimating that covariance gives the approximate interval used in the paper.
+Choose \(h\) so that \(\inf_{t\in\mathbb R}C_\xi(t,h)\geq1-\alpha\). The package evaluates the Gaussian coverage numerically, checks the resulting critical value, and uses a conservative analytic bound when needed. It substitutes \(\widehat\xi=\widehat\omega\widehat s_*/\widehat\sigma_0\) and reports \(\widehat\theta_{\mathrm{TAP}}\pm h\widehat\sigma_0\). The coverage calculation averages over repeated trials that may select either branch. The nominal level applies to the full procedure under the known-covariance Gaussian model. Estimating that covariance gives the approximate interval used in the paper.
 
 ```{r tap-interval-r, comment="#>"}
 round(c(estimate = tap$estimate, critical_value = tap$critical,
@@ -346,7 +346,7 @@ For an independent check at the fixed 20% first-stage level, we generated 5,000 
 
 For the descriptive comparison in 442 complete trial records, the design-weighted registry prediction was averaged over 440 trial profiles below the baseline HbA1c cutoff and compared with 212 concurrent controls below that cutoff. The external regression used 273 registry controls. Its weights describe follow-up among registry members. Probabilities of entering the registry were unknown.
 
-The adjusted control gap was 0.11488 HbA1c percentage points with standard error 0.05753. The application used a 50% first-stage level, so the pooling cutoff was 0.67449. The absolute test statistic was 1.997 (two-sided \(p=0.046\)). TAP selected RCT-only GLS and reported −0.226 percentage points with a selection-adjusted 95% interval of (−0.330, −0.122). A negative contrast means the mean change in HbA1c was lower in the retained CGM arm. [Clinical replication and target population](hctgls-implementation.html#clinical-application)
+The adjusted control gap was 0.11488 HbA1c percentage points with standard error 0.05753. The application used a 50% first-stage level, so the pooling cutoff was 0.67449. The absolute test statistic was 1.997 (two-sided \(p=0.046\)). TAP selected RCT-only GLS and reported −0.226 percentage points with a selection-adjusted 95% interval of (−0.330, −0.122). TAP uses the same point estimate as the standalone RCT-only fit in this example. Its selection-adjusted interval accounts for both possible decisions. The standalone RCT-only 95% interval uses the within-arm jackknife and is (−0.331, −0.121). A negative contrast means the mean change in HbA1c was lower in the retained CGM arm. [Clinical replication and target population](hctgls-implementation.html#clinical-application)
 
 To rebuild this manual with the package installed, run the following from the replication repository root.
 

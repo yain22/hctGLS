@@ -3,7 +3,8 @@
 \title{RCT-only GLS contrast with a within-arm jackknife interval}
 \description{Fits the covariate-adjusted trial-only GLS contrast and estimates its
 sampling variance by deleting one randomized participant at a time within each arm.
-This is the standalone trial interval reported in Tables 1 and S3 and Figure S6.}
+This is the standalone trial interval reported in Tables 1, S3 and S5
+and Figures 2, S6 and S12.}
 \usage{
 rct_gls_jackknife(y, a, h = NULL, level = .95)
 }

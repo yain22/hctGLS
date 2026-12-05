@@ -34,7 +34,11 @@ stopifnot(inputs$trial_n == 442L, inputs$borrowing_n == 440L)
 moments <- clinical_moments(inputs)
 bounds <- c(0, .25, .50)
 fixed <- lapply(bounds, function(B) fixed_interval(gls_fit(moments, method = "fixed", B = B)))
-trial_fit <- fixed_interval(gls_fit(moments, method = "trial"))
+stopifnot(length(inputs$rct_jackknife_se) == 1L, is.finite(inputs$rct_jackknife_se),
+          inputs$rct_jackknife_se > 0)
+trial_half <- qnorm(.975) * inputs$rct_jackknife_se
+trial_fit <- c(estimate = inputs$estimate, lower = inputs$estimate - trial_half,
+               upper = inputs$estimate + trial_half)
 tap <- test_and_pool(moments, test_level = .50, level = .95)
 fits_to_print <- c(list(trial_fit), fixed, list(unlist(tap[values])))
 for (name in values)

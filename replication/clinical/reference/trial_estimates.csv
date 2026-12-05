@@ -1,5 +1,5 @@
 method,B,estimate,lower,upper
-RCT-only GLS,,-0.226,-0.329,-0.122
+RCT-only GLS,,-0.226,-0.331,-0.121
 Unweighted full GLS,0,-0.265,-0.361,-0.169
 AIPW,,-0.290,-0.389,-0.191
 ACW,,-0.265,-0.363,-0.166
