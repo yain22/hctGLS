@@ -1,7 +1,8 @@
 # Independent selected-source samples and full-covariance GLS.
 # All paths are relative to this simulation script.
 
-sample_source <- function(n, scenario, source) {
+sample_source <- function(n, scenario, source, n_baseline=10L) {
+  stopifnot(n_baseline %in% c(1L,10L))
   answer <- vector('list', 0L)
   remaining <- n
   while (remaining > 0L) {
@@ -21,10 +22,31 @@ sample_source <- function(n, scenario, source) {
       prob <- prob * plogis(eps)
     keep <- which(runif(size) < prob)
     keep <- head(keep, remaining)
-    answer[[length(answer)+1L]] <- data.frame(X=x[keep], Y=y0[keep], pi=prob[keep])
+    answer[[length(answer)+1L]] <- data.frame(X1=x[keep], Y=y0[keep], pi=prob[keep])
     remaining <- remaining - length(keep)
   }
-  do.call(rbind, answer)
+  selected <- do.call(rbind, answer)
+  if (n_baseline == 1L) {
+    # Reproduce the separate one-covariate, 12-method archive.
+    return(data.frame(X=selected$X1, X2=selected$X1^2, Y=selected$Y, pi=selected$pi))
+  }
+  # X2,...,X10 are independent of X1, the residual and both sampling designs.
+  # Their distribution among selected participants is therefore still uniform.
+  others <- matrix(runif(n * 9L, -1, 1), nrow=n,
+                   dimnames=list(NULL, paste0('X', 2:10)))
+  slopes <- rep(c(.20, -.20), length.out=9L)
+  data.frame(X1=selected$X1, others, X1_sq=selected$X1^2,
+             Y=selected$Y + drop(others %*% slopes), pi=selected$pi)
+}
+
+# The quadratic model adds one transformation of the first measured covariate.
+study_basis <- function(data, degree=1L) {
+  stopifnot(length(degree)==1L, degree %in% 1:2)
+  terms <- if ('X1' %in% names(data)) {
+    c(paste0('X',1:10), if (degree == 2L) 'X1_sq')
+  } else c('X', if (degree == 2L) 'X2')
+  stopifnot(all(terms %in% names(data)))
+  terms
 }
 
 regression_summary <- local({
@@ -42,16 +64,14 @@ regression_summary <- local({
   } else path <- sub("^--file=", "", grep("^--file=", commandArgs(), value=TRUE)[1L])
   sys.source(file.path(dirname(path), "..", "..", "..", "R", "summaries.R"), envir=environment())
   function(external, degree, design) {
-    h <- as.matrix(external['X'])
-    if (degree == 2L) h <- cbind(h, X2=external$X^2)
+    h <- as.matrix(external[study_basis(external, degree)])
     fit <- external_regression(external$Y, h, if (design) external$pi)
     fit[c("gamma","Vgamma")]
   }
 })
 
 moment_stack <- function(trial, external, degree=1L, design=TRUE) {
-  h <- as.matrix(trial['X'])
-  if (degree == 2L) h <- cbind(h, X2=trial$X^2)
+  h <- as.matrix(trial[study_basis(trial, degree)])
   summary <- regression_summary(external, degree, design)
   moment_stack_from_summary(trial$Y, trial$A, h, summary$gamma, summary$Vgamma)
 }

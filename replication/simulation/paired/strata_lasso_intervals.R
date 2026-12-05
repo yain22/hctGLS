@@ -9,14 +9,14 @@ con <- gzfile(file.path(out, "strata_draws.csv.gz"), "rt")
 lasso <- subset(read.csv(con), method == "acw.lasso")
 close(con)
 
-# Saturated treatment-by-stratum regressions give the observed cell means.
+# Fit each randomized arm using all ten covariates and the quadratic stratum term.
 # The package divides the second central moment of the AIPW scores by trial size.
 trial_aipw <- function(trial) {
   arm <- trial$A
   y <- trial$Y
-  x <- factor(trial$X, levels = -1:1)
-  m0 <- tapply(y[arm == 0], x[arm == 0], mean)[as.integer(x)]
-  m1 <- tapply(y[arm == 1], x[arm == 1], mean)[as.integer(x)]
+  h <- cbind(1, as.matrix(trial[, c(paste0("X", 1:10), "X1_sq")]))
+  m0 <- drop(h %*% lm.fit(h[arm == 0, , drop = FALSE], y[arm == 0])$coefficients)
+  m1 <- drop(h %*% lm.fit(h[arm == 1, , drop = FALSE], y[arm == 1])$coefficients)
   p <- mean(arm)
   score <- m1 - m0 + arm*(y - m1)/p - (1-arm)*(y - m0)/(1-p)
   center <- mean(score)

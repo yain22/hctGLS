@@ -24,8 +24,6 @@ refit <- function(j) {
     trial <- sample_source(300L,settings[s],"trial")
     trial$A <- sample(rep(0:1,c(100L,200L)))
     external <- sample_source(1000L,settings[s],"external")
-    trial$X2 <- trial$X^2
-    external$X2 <- external$X^2
     degree <- if(s==3L) 1:2 else 1L
     rows <- lapply(degree,function(k) {
         weighted <- moment_stack(trial,external,k)
@@ -33,7 +31,7 @@ refit <- function(j) {
         gls <- rbind(trial_gls=gls_estimate(weighted,trial_only=TRUE),raw_gls=gls_estimate(raw),
                      design_gls=gls_estimate(weighted),
                      design_gls_B025=gls_estimate(weighted,B=.25),design_gls_B05=gls_estimate(weighted,B=.50))
-        basis <- c("X","X2")[seq_len(k)]
+        basis <- study_basis(trial, k)
         aipw <- fit_aipwr(trial,external,k)
         acw <- gao_paper_acw(trial,external,basis,e=mean(trial$A))
         selective <- gao_official(trial,external,official,basis,e=mean(trial$A))
@@ -61,7 +59,7 @@ run <- function() {
     parallel::parLapplyLB(cl,jobs,refit)
 }
 fits <- do.call(rbind,run())
-tap <- test_pool_fits(fits)
+tap <- test_pool_fits(fits, test_level=.20)
 tap$selected_external <- NA_integer_
 fits <- rbind(fits, tap[names(fits)])
 stopifnot(nrow(fits)==54L*n,all(is.finite(fits$estimate)),all(is.finite(fits$halfwidth)))

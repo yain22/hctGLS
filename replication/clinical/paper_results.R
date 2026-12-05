@@ -57,4 +57,7 @@ trial <- data.frame(source = "JDRF", label = labels, fits[values])
 reports <- data.frame(source = "Published randomized trial", label = published$study, published[values])
 main <- rbind(trial[fits$method %in% c("RCT-only GLS", "TAP") | design, ], reports)
 write.csv(main, file.path(out, "figure_2.csv"), row.names = FALSE)
-write.csv(rbind(trial, reports), file.path(out, "figure_s11.csv"), row.names = FALSE)
+supp <- rbind(trial, reports)
+write.csv(supp, file.path(out, "figure_s12.csv"), row.names = FALSE)
+# Keep the earlier output filename for existing replication scripts.
+write.csv(supp, file.path(out, "figure_s11.csv"), row.names = FALSE)

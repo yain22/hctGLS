@@ -1,4 +1,4 @@
-# Numerical inputs to Figures S7–S9 from the six-month cohort.
+# Numerical inputs to Figures S8–S10 from the six-month cohort.
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 2L) stop("Supply the cohort RDS and output directory.")
 cohort <- readRDS(args[1L])
@@ -11,7 +11,7 @@ registry <- cohort$registry_indexed
 responders <- subset(registry, complete_X & observed_Y)
 profiles <- subset(retained, age >= 8 & duration >= 1 & hba1c0 < 10)
 
-# S7. Count participants, including registry members with no qualifying visit.
+# S8. Count participants, including registry members with no qualifying visit.
 arm_counts <- function(d) c(
   randomized = nrow(d),
   missing_week_26 = sum(!d$observed_hba1c_followup),
@@ -33,9 +33,11 @@ counts <- list(
 )
 flow <- do.call(rbind, lapply(names(counts), function(g)
   data.frame(group = g, stage = names(counts[[g]]), n = unname(counts[[g]]))))
+write.csv(flow, file.path(out, "figure_s8_flow.csv"), row.names = FALSE)
+# Keep the earlier output filename for existing replication scripts.
 write.csv(flow, file.path(out, "figure_s7_flow.csv"), row.names = FALSE)
 
-# S8. Use available measurements at each visit and within-person change at six months.
+# S9. Use available measurements at each visit and within-person change at six months.
 groups <- list(CGM = subset(retained, A == 1), Control = subset(retained, A == 0),
                Registry = responders)
 visits <- c(Baseline = "hba1c0", Week13 = "hba1c3", SixMonths = "hba1c6")
@@ -58,7 +60,7 @@ for (g in names(groups)) {
 write.csv(do.call(rbind, visit_rows), file.path(out, "outcome_visits.csv"), row.names = FALSE)
 write.csv(do.call(rbind, change_rows), file.path(out, "outcome_changes.csv"), row.names = FALSE)
 
-# S9. The membership model compares trial profiles with registry responders.
+# S10. The membership model compares trial profiles with registry responders.
 # Both standardized differences use the same unweighted pooled standard deviation.
 terms <- c("hba1c0", "age", "duration", "male", "pump")
 x <- rbind(profiles[terms], responders[terms])

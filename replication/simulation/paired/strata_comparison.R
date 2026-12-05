@@ -26,7 +26,8 @@ fit_study <- function(j) {
   n <- nrow(draws$trials[[1L]])
   nt <- sum(draws$trials[[1L]]$A)
   nc <- n - nt
-  formula <- Y ~ A * (X + X2)
+  basis <- study_basis(external, degree = 2L)
+  formula <- as.formula(paste("Y ~ A * (", paste(basis, collapse = " + "), ")"))
   de <- official$dataInput(external, formula, A ~ 1)
   rows <- lapply(names(draws$trials), function(setting) {
     trial <- draws$trials[[setting]]
@@ -49,8 +50,8 @@ fit_study <- function(j) {
     # Preserve the upstream combined fit for the historical archive. Both paper tables use acw.lasso.
     # In this one-source design acw.final reuses the lasso score variance as its cross-covariance.
     combined <- if (length(selected)) fit$acw.final else fit$aipw
-    count <- tabulate(external$X[selected] + 2L, nbins = 3L)
-    available <- tabulate(external$X + 2L, nbins = 3L)
+    count <- tabulate(external$X1[selected] + 2L, nbins = 3L)
+    available <- tabulate(external$X1 + 2L, nbins = 3L)
     estimate <- c(gls["estimate"], lasso$tau.hat, combined$tau.hat, trial_only["estimate"], full["estimate"])
     halfwidth <- c(gls["halfwidth"], qnorm(.975)*lasso$sd.hat, qnorm(.975)*combined$sd.hat,
                    trial_only["halfwidth"], full["halfwidth"])

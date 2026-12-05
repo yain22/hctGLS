@@ -20,7 +20,7 @@ local({
     status <- system2(rscript, shQuote(c("--vanilla", file.path(simulation, script), ...)))
     if (status != 0L) stop("Could not reproduce tables with ", script, call. = FALSE)
   }
-  run("recruitment_table.R", file.path(simulation, "reference", "replicates.csv.gz"), staging)
+  run("recruitment_table.R", file.path(simulation, "reference", "paper_replicates.csv.gz"), staging)
   run(file.path("paired", "paired_table.R"), staging)
 
   out <- file.path(root, "results", "tables")

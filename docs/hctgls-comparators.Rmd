@@ -627,7 +627,7 @@ Adding 0.25 raises the observed external control mean by exactly 0.25 points whi
 
 ## 4. Comparison of all methods {#all-methods}
 
-The nine rows below follow the method order in Table 1. Each row gives a treatment-effect estimate and interval for the selected external outcome shift. The RCT-only GLS row uses both randomized arms. Unweighted full GLS gives each external control unit weight. The final four fits all use the design-weighted prediction. Three specify the bias allowance \(B\), and TAP uses a 50% borrowing screen on the adjusted control gap to choose between full borrowing and RCT-only. Its interval accounts for both branches. [TAP variance and interval](hctgls-implementation.html#tap-variance) [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
+The nine rows below follow the method order in Table 1. Each row gives a treatment-effect estimate and interval for the selected external outcome shift. The RCT-only GLS row uses both randomized arms. Unweighted full GLS gives each external control unit weight. The final four fits all use the design-weighted prediction. Three specify the bias allowance \(B\), and TAP uses a two-sided first-stage test of zero adjusted control gap at a 20% significance level. It selects full borrowing on nonrejection and RCT-only GLS on rejection. Its interval accounts for both branches. [TAP variance and interval](hctgls-implementation.html#tap-variance) [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
 
 ```{r shared-cohort-stacks, comment="#>", class.source='fold-hide'}
 trial_x <- as.matrix(trial[terms])
@@ -662,7 +662,7 @@ fits <- observed_fits
 fields <- c("estimate", "se", "lower", "upper")
 comparator_results <- t(vapply(fits, function(fit) unlist(fit[fields]), numeric(4)))
 tap_row <- function(stack) {
-  fit <- test_and_pool(stack, test_level = 0.50)
+  fit <- test_and_pool(stack, test_level = 0.20)
   c(estimate = fit$estimate, se = NA_real_, lower = fit$lower, upper = fit$upper)
 }
 comparison <- rbind(gls_results[1:2, ], comparator_results, gls_results[-(1:2), ],
@@ -755,11 +755,18 @@ The RCT-only estimate stays at `r sprintf("%.3f", comparison["RCT-only GLS", "es
 
 At the observed outcomes, AIPW and ACW use all `r nrow(external)` external controls. The adaptive lasso selects `r lasso$n_external_used` and estimates a contrast of `r sprintf("%.3f", lasso$estimate)` outcome units. How much the selected controls shift the estimate depends on their weights and their residuals.
 
-For the three comparator rows, the approximate 95% interval uses the estimate plus or minus \(1.96\) times its standard error. For adaptive lasso, `se` is the authors' pre-matching software standard error. Table S4 also uses an augmented RCT-only standard error around **the same lasso estimate**. When only the high group differed, the two intervals covered the true effect in 73.6% and 94.1% of trials, respectively.
+```{r high-stratum-coverage, include=FALSE}
+s4_path <- file.path("replication", "simulation", "tests", "published", "table_s4.csv")
+if (!file.exists(s4_path)) s4_path <- file.path("..", s4_path)
+high_group <- subset(read.csv(s4_path), group_differences == "High differs")
+stopifnot(nrow(high_group) == 1L)
+```
+
+For the three comparator rows, the approximate 95% interval uses the estimate plus or minus \(1.96\) times its standard error. For adaptive lasso, `se` is the authors' pre-matching software standard error. Table S4 also uses an augmented RCT-only standard error around **the same lasso estimate**. When only the high group differed, the two intervals covered the true effect in `r sprintf("%.1f%%", high_group$software_coverage)` and `r sprintf("%.1f%%", high_group$rct_only_se_coverage)` of trials, respectively.
 
 ## 5. Reproduce the manuscript comparisons
 
-The worked cohort above illustrates one fit. Each replicate in the paper's simulation tables uses 200 treated participants, 100 concurrent controls and 1,000 external controls. From the repository root, run the following in R to recreate the three tables from the archived fits.
+The worked cohort above illustrates one fit. Each replicate in the paper's simulation tables uses 200 treated participants, 100 concurrent controls and 1,000 external controls. For Tables 1 and S3, all estimators use all ten measured baseline covariates. Table 1 adds the square of the first covariate in S2, and Table S3 compares the two fits on the same records. From the repository root, run the following in R to recreate the three tables from the archived fits.
 
 ```r
 source("reproduce_tables.R")

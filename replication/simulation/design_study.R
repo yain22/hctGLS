@@ -19,7 +19,8 @@ pop <- vector("list", 2)
 performance <- vector("list", 2)
 contrasts <- vector("list", 2)
 
-# Integrate over the independent uniform covariate and standard-normal residual.
+# Integrate over X1 and the normal residual. The other nine covariates are
+# independent of selection, have mean zero and enter the fitted model linearly.
 gx <- gauss_rule(160)
 gz <- gauss_rule(100, "normal")
 x <- rep(gx$x, times = length(gz$x))
@@ -54,7 +55,7 @@ for (k in seq_along(settings)) {
     weighted <- moment_stack(trial, external, degree = 1L, design = TRUE)
     fit <- rbind(gls_estimate(raw), gls_estimate(weighted), gls_estimate(weighted, B = .5))
     aipw <- fit_aipwr(trial, external)
-    acw <- gao_paper_acw(trial, external, e = mean(trial$A))
+    acw <- gao_paper_acw(trial, external, study_basis(trial), e = mean(trial$A))
     estimate[j, ] <- c(fit[, "estimate"], aipw[["estimate"]], acw$estimate)
     half[j, ] <- c(fit[, "halfwidth"], aipw[["halfwidth"]], qnorm(.975)*acw$se)
   }

@@ -1,4 +1,4 @@
-# Screening-level sensitivity on the 5,000 two-to-one trials in Table 1.
+# Sensitivity to the first-stage significance level on the 5,000 two-to-one trials in Table 1.
 # Rscript tap_screen_sensitivity.R [output directory] [replicate CSV]
 script <- sub("^--file=", "", grep("^--file=", commandArgs(), value=TRUE)[1])
 here <- dirname(normalizePath(script))
@@ -7,7 +7,7 @@ source(file.path(here, "R", "test_pool_fits.R"), local=TRUE)
 args <- commandArgs(trailingOnly=TRUE)
 out <- if (length(args)) args[1] else file.path(here, "results", "screen_sensitivity")
 dir.create(out, recursive=TRUE, showWarnings=FALSE)
-input <- if (length(args) >= 2L) args[2L] else file.path(here, "reference", "replicates.csv.gz")
+input <- if (length(args) >= 2L) args[2L] else file.path(here, "reference", "paper_replicates.csv.gz")
 fits <- read.csv(input)
 fits$scenario <- substr(fits$scenario, 1, 2)
 fits <- subset(fits, degree == ifelse(scenario=="S2", 2L, 1L) &
@@ -16,7 +16,7 @@ fits <- subset(fits, degree == ifelse(scenario=="S2", 2L, 1L) &
 summarize_fits <- function(fit) {
     c(replicates=nrow(fit), pool_pct=100*mean(fit$pooled),
       coverage_pct=100*mean(abs(fit$estimate) <= fit$halfwidth),
-      mean_width=2*mean(fit$halfwidth))
+      mean_width=2*mean(fit$halfwidth), rmse=sqrt(mean(fit$estimate^2)))
 }
 
 # Supplementary illustration at the median fitted ratio |xi|.
@@ -28,8 +28,8 @@ gaussian_coverage <- function(t, r, h, cutoff) {
         integrate(outside, cutoff-t, Inf)$value
 }
 
-# The primary 50% screen was fixed before evaluating the 2:1 design.
-# Figure S12 compares all eight levels on those same trials.
+# Figure S7 compares all eight levels on the same ten-covariate trials.
+# The 20% first-stage significance level is the primary simulation choice.
 screens <- c(.01, .05, .10, .20, .30, .40, .50, .75)
 empirical <- gaussian <- vector("list", length(screens))
 for (i in seq_along(screens)) {
@@ -40,7 +40,7 @@ for (i in seq_along(screens)) {
               all(vapply(groups, nrow, integer(1)) == 1000L))
     groups$Overall <- tap
     empirical[[i]] <- data.frame(screen_level=alpha, setting=names(groups),
-                                 t(vapply(groups, summarize_fits, numeric(4))), row.names=NULL)
+                                 t(vapply(groups, summarize_fits, numeric(5))), row.names=NULL)
 
     r <- median(tap$ratio)
     h <- tap_critical(r, test_level=alpha)

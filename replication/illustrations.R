@@ -212,7 +212,7 @@ draw_methods <- function() {
     "Match external covariate totals to trial totals.\nUse all external controls in the weighted\nresidual correction.",
     "Select external controls by adaptive lasso.\nUse their residuals without further matching.",
     "Average design-weighted predictions over the\ntrial. Use the full adjustment at B = 0 and a\nsmaller adjustment at B = 0.25 or 0.50.",
-    "Use the full adjustment when the absolute\nstandardized gap is at most 0.67449 (50%\nscreen). Otherwise use RCT-only GLS.")
+    "Use full GLS when the absolute standardized\ngap is at most 1.28155 (20% first-stage level).\nOtherwise use RCT-only GLS.")
   text(0.7, y, name, adj = 0, font = 2, cex = 0.99, col = ink)
   text(50.4, y, explanation, adj = 0, cex = 0.98, col = ink)
 

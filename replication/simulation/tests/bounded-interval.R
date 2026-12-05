@@ -16,7 +16,7 @@ stopifnot(gls_interval_halfwidth(0, .3) == .3)
 sample <- strata_samples(1)
 m <- moment_stack(sample$trials$one_stratum, sample$external, degree=2L)
 tr <- sample$trials$one_stratum
-h <- cbind(X=tr$X, X2=tr$X2)
+h <- as.matrix(tr[study_basis(tr, 2L)])
 ext <- regression_summary(sample$external, degree=2L, design=TRUE)
 from_summary <- moment_stack_from_summary(tr$Y,tr$A,h,ext$gamma,ext$Vgamma)
 stopifnot(isTRUE(all.equal(from_summary,m,tolerance=1e-14)))
@@ -37,14 +37,16 @@ for (B in c(0,.4,2)) {
   stopifnot(full["estimate"] == 0,abs(full["se"]-expected_se) < 1e-14)
 }
 release <- function(gamma,V,htrial=h) moment_stack_from_summary(tr$Y,tr$A,htrial,gamma,V)
-swapped <- c(1L,3L,2L)
+basis_order <- seq_len(ncol(h))
+basis_order[1:2] <- 2:1
+swapped <- c(1L, 1L+basis_order)
 is_error <- function(expr) inherits(try(expr,silent=TRUE),"try-error")
 stopifnot(is_error(release(ext$gamma[swapped],ext$Vgamma[swapped,swapped])),
           is_error(release(ext$gamma,ext$Vgamma[swapped,swapped])),
           is_error(release(ext$gamma,ext$Vgamma[swapped,swapped],unname(h))),
-          is_error(release(setNames(ext$gamma,c("1","X","")),ext$Vgamma)),
+          is_error(release(setNames(ext$gamma,replace(names(ext$gamma),3L,"")),ext$Vgamma)),
           isTRUE(all.equal(release(unname(ext$gamma),unname(ext$Vgamma)),m)))
-permuted <- release(ext$gamma[swapped],ext$Vgamma[swapped,swapped],h[,2:1])
+permuted <- release(ext$gamma[swapped],ext$Vgamma[swapped,swapped],h[,basis_order])
 stopifnot(abs(permuted$eta-m$eta) < 1e-12,
           abs(gls_estimate(permuted)[1]-gls_estimate(m)[1]) < 1e-12)
 if (requireNamespace("gmp",quietly=TRUE)) {

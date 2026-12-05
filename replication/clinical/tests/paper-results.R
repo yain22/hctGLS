@@ -9,7 +9,8 @@ trial <- read(file.path(folder, "reference"), "trial_estimates.csv")
 published <- read(file.path(folder, "reference"), "published_trials.csv")
 table <- read(out, "table_s5.csv")
 main <- read(out, "figure_2.csv")
-supp <- read(out, "figure_s11.csv")
+supp <- read(out, "figure_s12.csv")
+stopifnot(identical(supp, read(out, "figure_s11.csv")))
 stopifnot(nrow(trial) == 9L, nrow(published) == 3L, nrow(main) == 8L, nrow(supp) == 12L,
           identical(names(table)[-1L], head(supp$label, 9L)),
           identical(unlist(table[1L, -1L], use.names = FALSE), trial$estimate),

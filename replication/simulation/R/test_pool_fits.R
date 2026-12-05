@@ -1,7 +1,7 @@
 # For optimal full GLS, the full fit and the adjusted discrepancy are orthogonal.
 # The variance of (full - RCT) therefore equals var(RCT) - var(full). This recovers
 # the absolute adjusted-gap test statistic from the archived paired linear fits.
-test_pool_fits <- function(fits, test_level=.50) {
+test_pool_fits <- function(fits, test_level) {
     key <- c("scenario", "degree", "rep")
     cols <- c(key, "estimate", "halfwidth")
     trial <- fits[fits$method == "trial_gls", cols]

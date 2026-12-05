@@ -4,15 +4,13 @@ scenarios <- c("S0_covariates", "S1_external_selection", "S2_projection",
 fit_replication <- function(scenario_id, replicate_id, official) {
   scenario <- scenarios[scenario_id]
   set.seed(20261119L + scenario_id * 100000L + replicate_id)
-  trial <- sample_source(300L, scenario, "trial")
+  trial <- sample_source(300L, scenario, "trial", n_baseline=1L)
   trial$A <- sample(rep(0:1, c(100L, 200L)))
-  external <- sample_source(1000L, scenario, "external")
-  trial$X2 <- trial$X^2
-  external$X2 <- external$X^2
+  external <- sample_source(1000L, scenario, "external", n_baseline=1L)
   degrees <- if (scenario == "S2_projection") 1:2 else 1L
 
   fits <- lapply(degrees, function(degree) {
-    basis <- c("X", "X2")[seq_len(degree)]
+    basis <- study_basis(trial, degree)
     weighted <- moment_stack(trial, external, degree, TRUE)
     raw <- moment_stack(trial, external, degree, FALSE)
     fixed <- rbind(trial_gls = gls_estimate(weighted, trial_only = TRUE),

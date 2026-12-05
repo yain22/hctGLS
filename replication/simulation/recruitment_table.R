@@ -6,7 +6,7 @@ source(file.path(here, "..", "..", "R", "test_pool.R"), local=TRUE)
 source(file.path(here, "R", "test_pool_fits.R"), local=TRUE)
 args <- commandArgs(trailingOnly = TRUE)
 reference <- file.path(here, "reference")
-input <- if (length(args)) args[1] else file.path(reference, "replicates.csv.gz")
+input <- if (length(args)) args[1] else file.path(reference, "paper_replicates.csv.gz")
 out <- if (length(args) >= 2L) args[2] else file.path(here, "results", "informative_sampling")
 
 methods <- c("trial_gls", "raw_gls", "AIPW_R", "Gao_paper_ACW", "Gao_official_acw.lasso",
@@ -40,7 +40,7 @@ if (length(missing)) {
   extra <- read_fits(file.path(reference, "bounded_replicates.csv.gz"))
   fits <- rbind(fits, extra[extra$method %in% missing, ])
 }
-tap <- test_pool_fits(fits)
+tap <- test_pool_fits(fits, test_level=.20)
 given <- fits[fits$method == "test_and_pool", ]
 if (nrow(given)) {
   verified <- merge(given, tap, by=key, all=TRUE)
