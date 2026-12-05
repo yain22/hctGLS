@@ -2,6 +2,8 @@
 
 The paper compares six-month change in glycated haemoglobin (HbA1c) between the 229 trial participants assigned to continuous glucose monitoring and the 213 assigned to control. All 442 had complete trial records. We fit the external regression using the 273 registry controls with six-month outcomes and average its predictions over the 440 trial participants who met the registry baseline criteria. One participant in each trial arm had baseline HbA1c of 10% or higher. Both contribute to the adjusted comparison of the two retained trial arms.
 
+We estimated the probability of six-month follow-up among registry members with complete baseline covariates. Each observed control received the inverse of its fitted probability. Registry entry probabilities were unknown, and the clinical comparison is descriptive. A separate sampling experiment imposes known probabilities on the 273 measured registry controls.
+
 ## Table S5 and the clinical forest plots
 
 ANOVA compares the two randomized arm means. ANCOVA adjusts for baseline HbA1c, age, diabetes duration, sex and pump use with common slopes. Both use HC2 standard errors. Design-weighted Borrowing GLS combines the randomized GLS contrast with the adjusted external-minus-trial control gap using their estimated joint covariance. The fixed-bound interval accounts for the chosen bias allowance. As the bound increases, the fit approaches RCT-only GLS.
@@ -32,6 +34,8 @@ To run the cutoff check, rebuild the registry with no upper HbA1c limit and eval
 Rscript replication/clinical/full_trial.R --no-upper-limit data/trial.zip data/registry.zip replication/clinical/results/full_trial_no_upper_limit.csv
 ```
 
+The paper-only refit writes the counts for Figure S8 to `figure_s8_flow.csv`. For Figure S9, `outcome_visits.csv` gives each visit mean and its pointwise 95% interval, and `outcome_changes.csv` gives the group means and quantiles of paired change. For Figure S10, `clinical_balance.csv` and `clinical_source_scores.csv` describe trial membership among 440 trial profiles and 273 registry responders. The paired projection changes and missing-outcome sensitivity results produce `clinical_projection.pdf` for Figure S11.
+
 ## Additional clinical analyses
 
 The full run also requires `lpSolve` and includes additional sensitivity analyses and an optional patient bootstrap. The `--paper-only` command above skips the bootstrap.
@@ -61,13 +65,3 @@ The driver builds the cohorts, fits the trial and external regressions, and writ
 | `bootstrap.csv` | Optional diagnostic only. Patient-bootstrap standard errors and percentile intervals |
 | `known_sampling_experiment.csv` | Bias and root mean squared error over 3000 imposed probability samples of the 273 measured registry controls |
 | `adaptive_points.csv`, `calibration_check.csv` | Inputs and checks for the complete adaptive borrowing rules |
-
-The primary effect analysis uses response probabilities estimated in the 18,571 registry patients with complete baseline covariates. The imposed sampling experiment uses known probabilities in the 273 people with measured outcomes and an observed complete-cohort benchmark. The `design_` method names in the primary output refer to the fitted response-weighted regression. Table S5 illustrates discrepancy bounds of 0, 0.25 and 0.50 HbA1c percentage points and TAP with a first-stage significance level of 0.50.
-
-The paper-only refit writes the counts for Figure S8 to `figure_s8_flow.csv`. For Figure S9, `outcome_visits.csv` gives each visit mean and its pointwise 95% interval, and `outcome_changes.csv` gives the group means and quantiles of paired change. For Figure S10, `clinical_balance.csv` and `clinical_source_scores.csv` describe trial membership among 440 trial profiles and 273 registry responders. The paired projection changes and missing-outcome sensitivity results produce `clinical_projection.pdf` for Figure S11.
-
-The [repository map](../../README.md#repository-map) also lists three diagrams of sampling and borrowing and the eleven treatment-effect estimates with 95% confidence intervals in Figure S6. To draw these in base R, supply an output directory from the repository root.
-
-```sh
-Rscript replication/illustrations.R results/illustrations
-```

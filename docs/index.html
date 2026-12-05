@@ -26,20 +26,20 @@
           <p>Compare the randomized arm means, then see how baseline adjustment changes the treatment estimate and its 95% confidence interval.</p>
         </li>
         <li>
-          <h2><a href="hctgls-implementation.html">Fixed-bound Design-weighted Borrowing GLS</a></h2>
-          <p>Follow the five steps of Algorithm S1 from the external control regression to the trial treatment contrast and its bias-calibrated 95% interval.</p>
-        </li>
-        <li>
-          <h2><a href="hctgls-tap.html">Design-weighted Borrowing GLS with test-and-pool</a></h2>
-          <p>Follow Algorithm S2, vary the adjusted control gap and first-stage level, and read the selection-adjusted treatment-effect interval.</p>
-        </li>
-        <li>
           <h2><a href="hctgls-comparators.html">AIPW, ACW and adaptive lasso</a></h2>
           <p>Fit the three comparators in R on one synthetic cohort. Trace how each uses external controls and calculates its standard error.</p>
         </li>
         <li>
+          <h2><a href="hctgls-implementation.html">Fixed-bound Design-weighted Borrowing GLS</a></h2>
+          <p>Follow the five steps of Algorithm S1 from the external control regression to the trial treatment contrast and its bias-calibrated 95% interval.</p>
+        </li>
+        <li>
+          <h2><a href="hctgls-tap.html">Design-weighted Borrowing GLS with Test-and-pool (TAP)</a></h2>
+          <p>Follow Algorithm S2, vary the adjusted control gap and first-stage level, and read the selection-adjusted treatment-effect interval.</p>
+        </li>
+        <li>
           <h2><a href="hctgls-comparators.html#all-methods">Comparison of all methods</a></h2>
-          <p>Shift the external control outcomes while holding the trial fixed. Compare estimates, standard errors and 95% intervals for all eleven fits.</p>
+          <p>Compare the fits as external outcomes change, then <a href="hctgls-comparators.html#point-estimates-95-ci">read the eleven estimates and 95% intervals for the first S0 trial (Figure S6)</a>.</p>
         </li>
       </ul>
     </nav>

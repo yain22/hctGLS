@@ -280,7 +280,7 @@ cat("```{=html}\n", as.character(tap_view), "\n```\n", sep = "")
 
 ## Sampling variance at a specified true gap {#tap-variance}
 
-The variance describes what would happen if the study and its borrowing decision were repeated at the same true \(\delta_P\). In the working Gaussian model, initially treat the covariance as known. Set \(t=\delta_P/s_*\), \(\sigma_0^2=\operatorname{var}(\widehat\theta_0)\) and \(T=D_*/s_*\). Then \(T\sim N(t,1)\). By the definition of \(\omega\),
+The explorer changes the observed gap in one trial. To describe sampling variation, hold the population gap \(\delta_P\) fixed and repeat the entire rule across trials. As in Step 4, take the covariance as known, write \(t=\delta_P/s_*\), \(\sigma_0^2=\operatorname{var}(\widehat\theta_0)\) and \(T=D_*/s_*\), and let \(k=z_{1-\eta/2}\). Then \(T\sim N(t,1)\). By the definition of \(\omega\),
 
 $$
 \operatorname{cov}(\widehat\theta_0,D_*)=
@@ -317,8 +317,8 @@ data.frame(true_gap = delta, gap_in_SEs = delta / tap$gap_se,
 Each row answers a different scientific assumption about the true control gap. Using the observed \(D_*\) to choose that assumption introduces the same noisy decision a second time. In particular, an observed \(T\) near the cutoff gives limited information about the true standardized gap \(t\). Variance also describes dispersion around the estimator's own mean. Its bias for \(\theta\) is \(\omega s_*\{t-E_t(K)\}\), so variance alone does not determine treatment-effect coverage.
 
 ## How the first-stage significance level changes coverage and borrowing {#tap-screen-sensitivity}
-Table 1 uses a zero treatment effect and ten prognostic baseline covariates. The primary S2 fit also includes the square of the first covariate. S0 selects on baseline alone. S1 adds outcome-dependent external selection. S2 has a curved control regression and nonlinear trial entry. S3 selects trial entrants on the control outcome even at fixed baseline. In S4 both sources share an outcome-dependent selection factor. The design-weighted prediction has zero population discrepancy in S0–S2 and underpredicts the trial control mean in S3 and S4.
 
+Table 1 uses a zero treatment effect and ten prognostic baseline covariates. The primary S2 fit also includes the square of the first covariate. S0 selects on baseline alone. S1 adds outcome-dependent external selection. S2 has a curved control regression and nonlinear trial entry. S3 selects trial entrants on the control outcome even at fixed baseline. In S4 both sources share an outcome-dependent selection factor. The design-weighted prediction has zero population discrepancy in S0–S2 and underpredicts the trial control mean in S3 and S4.
 
 ```{r tap-simulation-results, include=FALSE}
 reference <- file.path("replication", "simulation", "reference")
@@ -334,7 +334,7 @@ stopifnot(identical(primary$setting, paste0("S", 0:4)), identical(validation$set
 
 Each scenario in Supplementary Figure S7 uses the same 1,000 trials at all eight first-stage significance levels. Each trial has 300 treated participants, 150 concurrent controls and 1,000 external controls. Raising the first-stage significance level requires closer agreement before borrowing, and the treatment-effect interval is recalibrated to 95% at each level. [Download Figure S7](tap-screen-coverage.pdf)
 
-We selected 50% from the eight levels by minimizing the largest absolute difference between empirical and nominal 95% coverage across S0–S4. At that level, TAP borrowed in roughly half the trials in S0–S2 and reduced RMSE slightly relative to RCT-only GLS. In S3 and S4, every Table 1 trial selected RCT-only GLS. The table uses the Table 1 trials and the true treatment effect of zero. [Download RMSE, borrowing frequency, coverage and mean interval width at all eight levels](tap-screen-sensitivity.csv)
+We selected 50% from the eight levels by minimizing the largest absolute difference between empirical and nominal 95% coverage across S0–S4. At that level, TAP borrowed in roughly half the trials in S0–S2 and reduced RMSE slightly relative to RCT-only GLS. In S3 and S4, every Table 1 trial selected RCT-only GLS. The table below compares RMSE at the selected level. [Download RMSE, borrowing frequency, coverage and mean interval width at all eight levels](tap-screen-sensitivity.csv)
 
 ```{r tap-rmse-comparison, echo=FALSE}
 paper_fits <- read.csv(file.path(reference, "paper_replicates.csv.gz"))
@@ -354,7 +354,7 @@ With the first-stage level fixed at 50%, we evaluated TAP on 5,000 new trials pe
 
 For the descriptive comparison in 442 complete trial records, the design-weighted registry prediction was averaged over 440 trial profiles below the baseline HbA1c cutoff and compared with 212 concurrent controls below that cutoff. The external regression used 273 registry controls. Its weights describe follow-up among registry members. Probabilities of entering the registry were unknown.
 
-The adjusted control gap was 0.11488 HbA1c percentage points with standard error 0.05753. The application used a 50% first-stage level, so the pooling cutoff was 0.67449. The absolute test statistic was 1.997 (two-sided \(p=0.046\)). TAP selected RCT-only GLS and reported −0.226 percentage points with a selection-adjusted 95% interval of (−0.330, −0.122). TAP and the no-borrowing GLS endpoint give the same point estimate in this trial. Its own 95% interval is (−0.329, −0.122). A negative contrast means the mean change in HbA1c was lower in the retained CGM arm. [Clinical replication and target population](hctgls-implementation.html#clinical-application)
+The adjusted control gap was 0.11488 HbA1c percentage points with standard error 0.05753. The application used a 50% first-stage level, so the pooling cutoff was 0.67449. The absolute test statistic was 1.997 (two-sided \(p=0.046\)). TAP selected RCT-only GLS and reported −0.226 percentage points with a selection-adjusted 95% interval of (−0.330, −0.122). TAP and the no-borrowing GLS endpoint give the same point estimate in this trial. The RCT-only GLS interval is (−0.329, −0.122). A negative contrast means the mean change in HbA1c was lower in the retained CGM arm. [Clinical replication and target population](hctgls-implementation.html#clinical-application)
 
 To rebuild this manual with the package installed, run the following from the replication repository root.
 

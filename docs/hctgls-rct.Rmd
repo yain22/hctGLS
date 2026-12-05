@@ -25,9 +25,9 @@ if (!l10n_info()[["UTF-8"]]) {
 }
 ```
 
-ANOVA estimates the treatment effect by subtracting the concurrent-control mean from the treated mean. ANCOVA adjusts that contrast for chance imbalances in prespecified baseline covariates. Both use only the randomized participants and estimate the mean treatment effect in the trial.
+Analysis of variance (ANOVA) estimates the treatment effect by subtracting the concurrent-control mean from the treated mean. Analysis of covariance (ANCOVA) adjusts that contrast for chance imbalances in prespecified baseline covariates. Both estimate the mean treatment effect among randomized participants.
 
-[Editable R Markdown source](hctgls-rct.Rmd)
+[Explore baseline adjustment](#rct-explorer) · [Editable R Markdown source](hctgls-rct.Rmd)
 
 ```{r trial-records, include=FALSE}
 set.seed(42)
@@ -52,7 +52,38 @@ trial_result <- function(fit) {
 results <- as.data.frame(t(vapply(models, trial_result, numeric(3))))
 ```
 
-## 1. Explore baseline adjustment {#rct-explorer}
+## 1. Estimate the trial contrast {#rct-estimators}
+
+Let \(A_i=1\) for treatment and \(A_i=0\) for concurrent control. ANOVA fits \(Y_i=\alpha+\theta A_i+e_i\). Its fitted treatment coefficient is
+
+\[
+\widehat\theta_{\mathrm{ANOVA}}=\bar Y_T-\bar Y_C.
+\]
+
+For prespecified baseline terms \(b_i\), ANCOVA fits \(Y_i=\alpha+\theta A_i+b_i^\top\beta+e_i\), with the same slope vector in both arms. The normal equations give
+
+\[
+\widehat\theta_{\mathrm{ANCOVA}}=\bar Y_T-\bar Y_C-
+      (\bar b_T-\bar b_C)^\top\widehat\beta.
+\]
+
+The subtracted term is the fitted outcome difference attributable to baseline imbalance. In expectation randomization balances the two arms, but their baseline means can differ in a realized trial. Prognostic covariates can also account for within-arm outcome variation, improving precision.
+
+For either regression let \(W\) be its model matrix, \(w_i^\top\) its \(i\)th row, \(\widehat e_i\) the residual and \(h_{ii}=w_i^\top(W^\top W)^{-1}w_i\) the leverage. The HC2 covariance estimate is
+
+\[
+\widehat V=(W^\top W)^{-1}
+  \left(\sum_i \frac{\widehat e_i^2}{1-h_{ii}}\,w_iw_i^\top\right)(W^\top W)^{-1}.
+\]
+
+The diagonal entry \(\widehat V_{AA}\) corresponding to treatment gives the standard error \(\widehat s_m=\sqrt{\widehat V_{AA}}\). For \(m\) equal to ANOVA or ANCOVA, the two-sided 95% confidence interval is
+
+\[
+C_m=[\widehat\theta_m-z_{0.975}\widehat s_m,\
+       \widehat\theta_m+z_{0.975}\widehat s_m].
+\]
+
+## 2. Explore baseline adjustment {#rct-explorer}
 
 These are the 300 treated participants and 150 concurrent controls from the [worked comparator cohort](hctgls-comparators.html#shared-cohort). The outcome is change from baseline. A negative estimate means the treated arm had a smaller mean change. The simulated treatment effect is −0.35 outcome units.
 
@@ -129,37 +160,6 @@ cat("```{=html}\n", as.character(explorer), "\n```\n", sep = "")
 ```
 
 In this cohort, adjusting for age accounts for most of the change in the point estimate. Including baseline score as well narrows the interval further. [Figure S6](hctgls-comparators.html#point-estimates-95-ci) shows the two trial benchmarks alongside the borrowing methods in a different example, the first S0 trial from the paper's simulations.
-
-## 2. Estimate the trial contrast {#rct-estimators}
-
-Let \(A_i=1\) for treatment and \(A_i=0\) for concurrent control. ANOVA fits \(Y_i=\alpha+\theta A_i+e_i\). Its fitted treatment coefficient is
-
-\[
-\widehat\theta_{\mathrm{ANOVA}}=\bar Y_T-\bar Y_C.
-\]
-
-For prespecified baseline terms \(b_i\), ANCOVA fits \(Y_i=\alpha+\theta A_i+b_i^\top\beta+e_i\), with the same slope vector in both arms. The normal equations give
-
-\[
-\widehat\theta_{\mathrm{ANCOVA}}=\bar Y_T-\bar Y_C-
-      (\bar b_T-\bar b_C)^\top\widehat\beta.
-\]
-
-The subtracted term is the fitted outcome difference attributable to baseline imbalance. In expectation randomization balances the two arms, but their baseline means can differ in a realized trial. Prognostic covariates can also account for within-arm outcome variation, improving precision.
-
-For either regression let \(W\) be its model matrix, \(w_i^\top\) its \(i\)th row, \(\widehat e_i\) the residual and \(h_{ii}=w_i^\top(W^\top W)^{-1}w_i\) the leverage. The HC2 covariance estimate is
-
-\[
-\widehat V=(W^\top W)^{-1}
-  \left(\sum_i \frac{\widehat e_i^2}{1-h_{ii}}\,w_iw_i^\top\right)(W^\top W)^{-1}.
-\]
-
-The treatment coefficient has standard error \(\widehat s_m=\sqrt{\widehat V_{AA}}\). For \(m\) equal to ANOVA or ANCOVA, the two-sided 95% confidence interval is
-
-\[
-C_m=[\widehat\theta_m-z_{0.975}\widehat s_m,\
-       \widehat\theta_m+z_{0.975}\widehat s_m].
-\]
 
 ## 3. Reproduce the fits in R {#rct-code}
 

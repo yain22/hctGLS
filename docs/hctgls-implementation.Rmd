@@ -31,13 +31,13 @@ In a hybrid randomized trial, both randomized arms provide outcomes. External co
 |:--|:--|:--|
 | Arrange trial and external observations for an analysis | [Six participant records](#data-structure) | Supplement §S1.1, Table S2 |
 | Fit Design-weighted Borrowing GLS and calculate its interval | [Five steps with one synthetic trial](#implementation-steps) | Main §§3–4, Supplement Algorithm S1 |
-| See how the estimate changes as the bias allowance increases | [GLS estimates on one synthetic cohort](#shared-cohort) | Main §5, Table 1 |
+| See how the estimate changes as the bias allowance increases | [Vary the bound from full borrowing to RCT-only GLS](#borrowing-curve-explorer) | Main equation (4) |
 | Use a first-stage test to decide whether to borrow | [Separate interactive TAP manual](hctgls-tap.html#test-and-pool) | Main Table 1, Supplement §S2.5, Algorithm S2 |
 | Recover the numerical results reported in the paper | [Simulation tables](#reproduce-the-paper-tables) or [CGM application](#clinical-application) | Table 1, Tables S3–S5, Figures 2 and S12 |
 
 [Editable R Markdown source](hctgls-implementation.Rmd)
 
-The [companion manual](hctgls-comparators.html#method-explorer){#comparators} uses the same cohort to illustrate [AIPW](hctgls-comparators.html#aipw){#aipw}, [ACW](hctgls-comparators.html#acw){#acw} and [adaptive lasso](hctgls-comparators.html#adaptive-lasso){#adaptive-lasso} and to [compare all eleven estimates](hctgls-comparators.html#all-methods){#all-methods}.
+The [companion manual](hctgls-comparators.html#shared-cohort){#comparators} uses the [age and baseline-score cohort](#shared-cohort) to illustrate [AIPW](hctgls-comparators.html#aipw){#aipw}, [ACW](hctgls-comparators.html#acw){#acw} and [adaptive lasso](hctgls-comparators.html#adaptive-lasso){#adaptive-lasso}. Its [all-method comparison](hctgls-comparators.html#all-methods){#all-methods} includes both the worked cohort and the first S0 trial from the manuscript.
 
 ## 1. Data and notation
 
@@ -125,24 +125,6 @@ c(trial_control_mean = mean(trial_rows$Y[trial_rows$A == 0]),
 
 The two external records suffice for an intercept-only prediction. Their weighted mean is \(\{2(6.9)+8.0\}/3=7.27\) after rounding. The concurrent-control mean is \(7.85\). Their observed difference is about \(-0.58\) outcome units. To estimate an intercept and two slopes, the external regression would need three linearly independent columns in its design matrix. The [five-step example](#implementation-steps) therefore uses a larger synthetic dataset for a covariate-adjusted analysis.
 
-### Installation and function arguments
-
-Download the hctGLS source repository (**Code → Download ZIP** on GitHub) and unzip it. Start R in the directory containing both `DESCRIPTION` and `reproduce_tables.R`, then install the package. Use that directory for the replication commands at the end of the guide. [Find the hctGLS repository on GitHub](https://github.com/search?q=hctGLS+in%3Aname+language%3AR&type=repositories)
-
-```r
-install.packages("remotes")
-remotes::install_local(".", upgrade = "never")
-```
-
-The manuscript cites version 0.1.1 for the archived GLS estimator. This guide uses version 0.3.0. Both the worked examples and the manuscript use analytic plug-in variance for Design-weighted Borrowing GLS.
-
-| Manuscript notation | R input | What to supply |
-|:--|:--|:--|
-| \(Y_i, A_i\) | `y`, `a` for GLS | The trial outcome and 0/1 assignment vectors. The external regression takes only its sample's outcome vector and baseline terms, with optional inclusion probabilities. |
-| \(b(X_i),\ h(X_i)=(1,b(X_i)^\top)^\top\) | `h` for GLS | A numeric matrix of the baseline terms \(b(X_i)\), one row per person, in the same column order in both sources. The function adds the intercept. Omit `h` for a comparison of means. |
-| \(\pi_{E,j},\ d_j\propto1/\pi_{E,j}\) | `inclusion_prob` | A vector of external inclusion probabilities in (0, 1]. The function takes their inverses internally. Table S2 supplies relative weights \(d_j\) and leaves the absolute probabilities unspecified. |
-| \(B\) | `B` for GLS | A prespecified bound on \(\lvert\delta_P\rvert\) in outcome units. For HbA1c measured in percentage points, `B = 0.25` means 0.25 percentage points. |
-
 ### When can an external prediction inform the trial? {#borrowing-assumptions}
 
 The trial and external source must measure the same control regimen and endpoint over comparable follow-up (Assumption 1). Under the trial's randomized allocation with known constant probability \(0<\pi_A<1\) (Assumption 2), the two trial arms identify \(\theta\). The external sampling information enters when estimating \(\mu_0\) more precisely.
@@ -152,6 +134,24 @@ Fix a baseline profile \(X=x\). Write \(m_{1,0}(x)\), \(m_F(x)\), and \(m_0(x)\)
 For example, suppose that among eligible people at one profile, control outcomes 0 and 2 are equally likely. If trial entry is equally likely for both outcomes, the trial control mean is 1. If external inclusion is three times as likely for outcome 2, the sampled external mean is 1.5. Giving each sampled low outcome three times the weight of a high outcome restores 1. If trial entry also favours outcome 2 in the same proportion, both sampled means equal 1.5. The same external weights still recover 1. This is the distinction examined in main §2.2 and Supplement §S2.1.
 
 Even with valid design weights, the analyst must choose the baseline terms used for prediction. Let \(q_F(x)=h(x)^\top\gamma_F\) be the least-squares projection under the eligible-population law \(F\). Its trial average is \(\eta_E=E_R\{q_F(X)\}\), estimated by \(M\). The population prediction error is \(\delta_P=\eta_E-\mu_0\). Under Assumption 3, this error is zero if either the eligible control mean or the trial recruitment probability lies in the span of the fitted terms (main Proposition 1). A positive \(\delta_P\) means overprediction. Choose \(B\), in outcome units, before fitting the model. The observed gap \(M-\bar Y_C\) includes sampling error and by itself cannot establish a bound on \(|\delta_P|\).
+
+### Installation and function arguments
+
+Download the hctGLS source repository (**Code → Download ZIP** on GitHub) and unzip it. Start R in the directory containing both `DESCRIPTION` and `reproduce_tables.R`, then install the package. Use that directory for the replication commands at the end of the guide. [Find the hctGLS repository on GitHub](https://github.com/search?q=hctGLS+in%3Aname+language%3AR&type=repositories)
+
+```r
+install.packages("remotes")
+remotes::install_local(".", upgrade = "never")
+```
+
+This guide uses hctGLS version 0.3.0. The fixed-bound estimator is available from version 0.1.1 and test-and-pool from version 0.3.0.
+
+| Manuscript notation | R input | What to supply |
+|:--|:--|:--|
+| \(Y_i, A_i\) | `y`, `a` for GLS | The trial outcome and 0/1 assignment vectors. The external regression takes only its sample's outcome vector and baseline terms, with optional inclusion probabilities. |
+| \(b(X_i),\ h(X_i)=(1,b(X_i)^\top)^\top\) | `h` for GLS | A numeric matrix of the baseline terms \(b(X_i)\), one row per person, in the same column order in both sources. The function adds the intercept. Omit `h` for a comparison of means. |
+| \(\pi_{E,j},\ d_j\propto1/\pi_{E,j}\) | `inclusion_prob` | A vector of external inclusion probabilities in (0, 1]. The function takes their inverses internally. Table S2 supplies relative weights \(d_j\) and leaves the absolute probabilities unspecified. |
+| \(B\) | `B` for GLS | A prespecified bound on \(\lvert\delta_P\rvert\) in outcome units. For HbA1c measured in percentage points, `B = 0.25` means 0.25 percentage points. |
 
 ## 2. Algorithm S1. GLS with a fixed bias bound {#implementation-steps}
 
@@ -315,7 +315,7 @@ round(c(trial_only = trial_only$estimate, full = full$estimate,
         fixed = fixed$estimate), 3)
 ```
 
-Main equation (4) explains the movement between these fits. Let \(D_*\) be the external prediction minus the concurrent-control mean after adjusting for the randomized baseline imbalance, and let \(s_*^2=\operatorname{var}(D_*)\). When \(s_*^2>0\), setting \(\kappa=B\) retains \(s_*^2/(s_*^2+B^2)\) of the full adjustment to the RCT-only estimate. If \(B=s_*\), the adjustment is halved. The squared allowance changes the weight on \(M\). Sampling uncertainty in the resulting contrast is computed from \(\widehat V\) in the next step.
+When the prespecified bound equals \(\widehat s_*>0\), the estimate retains half the full adjustment in main equation (4). The sampling variance of the resulting contrast and the allowed bias determine the interval.
 
 ### [Step 5]{.step-tag} Construct the bias-calibrated interval {#interval}
 
@@ -323,7 +323,7 @@ The fitted coefficient on the external prediction is \(\widehat a_B=\widehat w_B
 
 $$
 \Phi(c-\widehat u_B)-\Phi(-c-\widehat u_B)=1-\alpha,\qquad
-I_B=[\widehat\theta_B-c\widehat\sigma_B,\;\widehat\theta_B+c\widehat\sigma_B].
+C_{\mathrm{GLS},\,B}=[\widehat\theta_B-c\widehat\sigma_B,\;\widehat\theta_B+c\widehat\sigma_B].
 $$
 
 Here \(\Phi\) denotes the standard normal distribution function. For \(B=0\), the usual normal critical value follows. `fixed_interval()` defaults to the allowance stored in the fit.
@@ -390,19 +390,9 @@ local({
 })
 ```
 
-## 3. Algorithm summary
+<span id="algorithm-summary"></span>
 
-::: {.algorithm-box}
-**Algorithm S1 in the worked example**
-
-1. [Predict the trial control mean](#external-fit). Fit the external regression with \(d_j\) and average its predictions over both randomized arms to obtain \(M\).
-2. [Form the trial summaries](#trial-summaries). Append \(M\) to the arm-specific baseline and outcome means in \(\mathbf W\) to obtain \(Z\).
-3. [Estimate the joint covariance](#joint-covariance). Use the trial and external sampling designs to obtain \(\widehat V\), including the covariance induced by the shared trial baselines.
-4. [Compute the treatment contrast](#fixed-borrowing). Use \(\widehat\Omega_B=\widehat V+B^2e_Me_M^\top\) to determine the weights, then compute \(\widehat\theta_B=\widehat w_B^\top Z\).
-5. [Construct the interval](#interval). Compute the sampling standard error from \(\widehat V\) and calibrate the critical value using \(|\widehat a_B|B/\widehat\sigma_B\).
-:::
-
-### Explore the bias allowance {#borrowing-curve-explorer}
+## 3. Explore the bias allowance {#borrowing-curve-explorer}
 
 Choose an allowance for the same 12 trial participants and eight external controls used in Algorithm S1. The records and fitted covariance stay fixed. At \(B=0\) the fit borrows fully. As \(B\) grows, the contrast approaches the dashed line. Select \(\infty\) to see the RCT-only GLS estimate at the no-borrowing limit.
 
@@ -683,7 +673,7 @@ system2(rscript, c("replication/clinical/reproduce.R", "--paper-only",
                    shQuote("data/trial.zip"), shQuote("data/registry.zip")))
 ```
 
-Negative differences favour CGM. On the same 442 records, ANOVA gave −0.225 (95% CI −0.341 to −0.109), and ANCOVA gave −0.226 (−0.331 to −0.121). The RCT-only GLS endpoint estimated −0.226 percentage points with a 95% interval of (−0.329, −0.122). Full design-weighted borrowing gave −0.265, and the estimate at `B = 0.25` was −0.228. The CGM analysis used a 50% first-stage significance level. TAP selected RCT-only (two-sided gap-test `p = 0.046`) and gave −0.226 with a selection-adjusted 95% interval of (−0.330, −0.122). The manuscript uses analytic plug-in variance for Design-weighted Borrowing GLS. A participant bootstrap is available as an optional diagnostic in the full clinical workflow. The paper-only command skips it.
+Negative differences favour CGM. On the same 442 records, ANOVA gave −0.225 (95% CI −0.341 to −0.109), and ANCOVA gave −0.226 (−0.331 to −0.121). The RCT-only GLS endpoint estimated −0.226 percentage points with a 95% interval of (−0.329, −0.122). Full design-weighted borrowing gave −0.265, and the estimate at `B = 0.25` was −0.228. The CGM analysis used a 50% first-stage significance level. TAP selected RCT-only (two-sided gap-test `p = 0.046`) and gave −0.226 with a selection-adjusted 95% interval of (−0.330, −0.122).
 
 The DIAMOND, GOLD and CITY estimates in Figures 2 and S12 are published trial results displayed for clinical context. GOLD compared end-of-period HbA1c in a crossover design. DIAMOND and CITY compared change from baseline. The clinical replication directory records the endpoint, estimate, interval and article DOI for each in `reference/published_trials.csv`.
 
