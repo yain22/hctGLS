@@ -3,9 +3,6 @@
 # Add --unit-weights to obtain unweighted full GLS on the same eligible profiles.
 # With both ZIP files, --no-upper-limit rebuilds the registry without the baseline HbA1c cutoff.
 args <- commandArgs(trailingOnly = TRUE)
-script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
-clinical <- dirname(normalizePath(script))
-source(file.path(clinical, "..", "..", "R", "rct_jackknife.R"))
 unit_weights <- "--unit-weights" %in% args
 no_limit <- "--no-upper-limit" %in% args
 args <- args[!args %in% c("--unit-weights", "--no-upper-limit")]
@@ -13,7 +10,8 @@ if (length(args) == 2L) {
   if (no_limit) stop("Supply both study ZIP files to rebuild the registry without its HbA1c limit.")
   cohort <- readRDS(args[1L])
 } else if (length(args) == 3L) {
-  adapter <- file.path(clinical, "cohort")
+  script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
+  adapter <- file.path(dirname(normalizePath(script)), "cohort")
   builder <- file.path(adapter, "cohort_6m.R")
   source(builder)
   spec <- cgm_6m_spec(args[1L], args[2L], hba1c_upper = if (no_limit) Inf else 10)
@@ -91,7 +89,7 @@ eligible_rate <- ave(as.numeric(eligible), trial$A)
 share_if <- (trial$A - sub$fraction) * (eligible - eligible_rate) / sum(eligible)
 pooled_gap_if <- sub$gap_if + sum(sub$imbalance * beta) * share_if
 
-intervals <- function(name, fit, gap_if, rows) {
+intervals <- function(name, fit, gap_if, n) {
   var_effect <- sum(fit$effect_if^2)
   var_gap <- sum(gap_if^2) + sum(external_if^2)
   joint <- sum(fit$effect_if * gap_if)
@@ -104,24 +102,12 @@ intervals <- function(name, fit, gap_if, rows) {
   shift[finite] <- abs(a[finite]) * bound[finite] / se[finite]
   critical <- vapply(shift, function(u) uniroot(
     function(t) pnorm(t-u) - pnorm(-t-u) - .95, c(0,u+8), tol=1e-12)$root, numeric(1))
-  lower <- estimate - critical * se
-  upper <- estimate + critical * se
-  jackknife_se <- rep(NA_real_, length(bound))
-  if (!unit_weights) {
-    jk <- rct_gls_jackknife(trial$Y[rows], trial$A[rows], x[rows, , drop = FALSE])
-    stopifnot(abs(jk[["estimate"]] - fit$estimate) < 1e-10,
-              abs(jk[["joint_variance"]] - var_effect) < 1e-10)
-    standalone <- is.infinite(bound)
-    jackknife_se[standalone] <- jk[["se"]]
-    lower[standalone] <- jk[["lower"]]
-    upper[standalone] <- jk[["upper"]]
-  }
-  data.frame(target = name, trial_n = length(rows), borrowing_n = sum(eligible), B = bound,
+  data.frame(target = name, trial_n = n, borrowing_n = sum(eligible), B = bound,
              gap = sub$gap, gap_se = sqrt(var_gap), covariance = joint,
              coefficient = a, estimate = estimate, sampling_se = se,
-             rct_jackknife_se = jackknife_se, lower = lower, upper = upper,
+             lower = estimate - critical * se, upper = estimate + critical * se,
              registry_responders = sum(response))
 }
-result <- rbind(intervals("Complete trial", full, pooled_gap_if, seq_len(nrow(trial))),
-                intervals("Shared eligibility", sub, sub$gap_if, which(eligible)))
+result <- rbind(intervals("Complete trial", full, pooled_gap_if, nrow(trial)),
+                intervals("Shared eligibility", sub, sub$gap_if, sum(eligible)))
 write.csv(result, tail(args, 1L), row.names = FALSE)

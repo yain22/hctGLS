@@ -36,17 +36,8 @@ test_analysis <- function(trial, external) {
     finite <- is.finite(d$B)
     shift <- numeric(nrow(d))
     shift[finite] <- abs(coefficient[finite])*d$B[finite]/d$sampling_se[finite]
-    interval_se <- ifelse(finite, d$sampling_se, d$rct_jackknife_se)
-    critical <- (d$upper-d$lower)/(2*interval_se)
+    critical <- (d$upper-d$lower)/(2*d$sampling_se)
     stopifnot(max(abs(pnorm(critical-shift)-pnorm(-critical-shift)-.95))<1e-10)
-    source(file.path("R","rct_jackknife.R"),local=TRUE)
-    for (i in seq_len(nrow(base))) {
-        rows <- if (base$target[i] == "Complete trial") seq_len(nrow(trial)) else which(sub)
-        x <- as.matrix(trial[rows, c("hba1c0","age","duration","male","pump")])
-        ref <- rct_gls_jackknife(trial$Y[rows], trial$A[rows], x)
-        stopifnot(abs(ref["se"] - base$rct_jackknife_se[i]) < 1e-10,
-                  abs(ref["joint_variance"] - base$sampling_se[i]^2) < 1e-10)
-    }
 
     # Nonrespondents contribute only to response weighting. A unit-weight refit
     # should be identical when these registry rows are removed.

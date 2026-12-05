@@ -56,7 +56,7 @@ Each row represents one participant. The outcome \(Y\) must have the same defini
 | `covariates` | Names of the shared baseline columns. Use consistent coding and complete observations. Factors are coded jointly. To include a quadratic term, add that column to both data frames. |
 | `treatment_prob` | The known, constant probability \(e=\pi_A\) of assignment to treatment within the trial. Use 0.5 for equal randomization. |
 
-Use `outcome` and `treatment` to specify other column names. This worked cohort has 200 treated participants, 100 concurrent controls and 1,000 external controls. Its treatment effect is a 0.35-point reduction in the follow-up change. At the same age and baseline score, larger outcomes increase the probability of external inclusion. Each method below uses these same two data frames.
+Use `outcome` and `treatment` to specify other column names. This worked cohort has 300 treated participants, 150 concurrent controls and 1,000 external controls. Its treatment effect is a 0.35-point reduction in the follow-up change. At the same age and baseline score, larger outcomes increase the probability of external inclusion. Each method below uses these same two data frames.
 
 ```{r shared-cohort-data, comment="#>"}
 library(hctGLS)
@@ -70,8 +70,8 @@ control_change <- function(d) {
     rnorm(nrow(d), sd = 0.6)
 }
 
-trial <- make_baseline(300)
-trial$A <- sample(rep(c(1, 0), c(200, 100)))
+trial <- make_baseline(450)
+trial$A <- sample(rep(c(1, 0), c(300, 150)))
 trial$Y <- control_change(trial) - 0.35 * trial$A
 
 # Keep the first 1,000 accepted draws from independent eligible patients.
@@ -469,7 +469,7 @@ if (is.finite(rK)) {
 
 The retained residuals together contribute `r sprintf('%+.5f', parts_lasso['external'])` outcome units. The contrast is `r sprintf('%.3f', lasso$estimate)`, with software standard error `r sprintf('%.3f', lasso$se)` and approximate 95% interval `r sprintf('(%.3f, %.3f)', lasso$lower, lasso$upper)`. The software adjusts the score contributions for estimation of the calibration weights.
 
-The paper uses the estimate **before post-selection matching**. The next step of Gao et al.'s published algorithm would match at most \(n_T-n_C=100\) selected external controls under this allocation. When no external residuals are selected, the wrapper returns the upstream augmented RCT-only estimate and standard error. [Published algorithm](https://doi.org/10.1093/biomet/asae069)
+The paper uses the estimate **before post-selection matching**. The next step of Gao et al.'s published algorithm would match at most \(n_T-n_C=150\) selected external controls under this allocation. When no external residuals are selected, the wrapper returns the upstream augmented RCT-only estimate and standard error. [Published algorithm](https://doi.org/10.1093/biomet/asae069)
 
 #### Reproduce the tuning score for a single external source {#lasso-tuning-score}
 
@@ -629,7 +629,7 @@ Adding 0.25 raises the observed external control mean by exactly 0.25 points whi
 
 ### 4-1. Point estimates and 95% confidence intervals {#point-estimates-95-ci}
 
-The first simulated trial in setting S0 of Table 1 has 200 treated participants and 100 concurrent controls. All nine methods use that trial and its ten baseline covariates. The borrowing methods have the same 1,000 external controls available. The adaptive lasso retains four of their outcome residuals. Both sources were selected on baseline covariates. The true treatment-minus-control contrast is zero.
+The first simulated trial in setting S0 of Table 1 has 300 treated participants and 150 concurrent controls. All nine methods use that trial and its ten baseline covariates. The borrowing methods have the same 1,000 external controls available. Both sources were selected on baseline covariates. The true treatment-minus-control contrast is zero.
 
 Each dot marks a point estimate and each horizontal line spans its two-sided 95% confidence interval in outcome units. The dashed line marks zero. Open a method row to see how its point estimate and interval were calculated. In the formulas, \(C_m\) denotes the two-sided 95% confidence interval for method \(m\).
 
@@ -676,7 +676,7 @@ stopifnot(nrow(s0) == 9L, identical(s0$confidence_level, rep(.95, 9L)))
 fixed_labels <- c("B = 0 (full borrowing)", "B = 0.25", "B = 0.50")
 labels <- c(s0$method[1:5], fixed_labels, "Test-and-pool (TAP)")
 fit_notes <- c(
-  "All 300 randomized participants contribute to the point estimate. Subtract the component of the randomized outcome contrast predicted by baseline imbalance. For the jackknife standard error, delete each participant in turn and refit the baseline adjustment. Within each arm, centre the leave-one-out estimates at their arm-specific mean. Multiply the sum of squared deviations by (arm size - 1) / arm size. Add the two arm contributions and take the square root.",
+  "All 450 randomized participants contribute to the point estimate. Subtract the component of the randomized outcome contrast predicted by baseline imbalance. Apply the same contrast weights to the estimated covariance of the arm summaries to obtain the analytic variance.",
   "Fit the external control regression with unit weights and average its predictions over the trial. Full GLS adjusts the trial contrast by the estimated coefficient on the adjusted external-minus-concurrent gap. Its standard error uses the joint covariance of all summaries.",
   "Sum the fitted score contributions from trial-treated participants, concurrent controls and external controls, then divide by the number randomized. The standard error centres scores separately in each of the three groups.",
   "Sum the trial and external residual-corrected contributions and divide by the number randomized. Calibration balances the ten baseline terms. The standard error centres contributions separately within the trial and external samples.",
@@ -705,7 +705,7 @@ estimate_formula <- c(
   paste0("\\widehat w_{", c("0", "0.25", "0.50"), "}^{\\top}Z"),
   "\\widehat\\theta_0\\,\\mathbf 1\\{|T|\\le k\\}+\\widehat\\theta_R\\,\\mathbf 1\\{|T|>k\\}")
 theta <- paste0("\\widehat\\theta_{", symbols, "}")
-radius <- c("z_{0.975}\\widehat\\sigma_{\\mathrm{JK}}", paste0("z_{0.975}\\widehat\\sigma_{", symbols[2:6], "}"),
+radius <- c(paste0("z_{0.975}\\widehat\\sigma_{", symbols[1:6], "}"),
   paste0("c_{0.05}(\\widehat u_{", symbols[7:8], "})\\widehat\\sigma_{", symbols[7:8], "}"),
   "h\\widehat\\sigma_0")
 # Use the manual's native MathML rendering for the equations inside each disclosure.
@@ -754,14 +754,14 @@ To refit this trial and write full-precision 95% endpoints, run `Rscript replica
 
 ### 4-2. External outcome shifts in the worked cohort {#all-method-shifts}
 
-Return to the age and baseline-score cohort in [Section 1](#shared-cohort). Each row gives a treatment-effect estimate and approximate 95% interval for the selected external outcome shift. RCT-only GLS uses both randomized arms for its point estimate and a within-arm jackknife for its standard error in all three views. Unweighted full GLS gives each external control unit weight. The final four fits all use the design-weighted prediction. Three specify the bias allowance \(B\), and TAP uses a two-sided first-stage test of zero adjusted control gap at a 20% significance level. It selects full borrowing on nonrejection and RCT-only GLS on rejection. Its interval accounts for both branches. [TAP variance and interval](hctgls-tap.html#tap-variance) · [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
+Return to the age and baseline-score cohort in [Section 1](#shared-cohort). Each row gives a treatment-effect estimate and approximate 95% interval for the selected external outcome shift. RCT-only GLS uses both randomized arms for its point estimate and the analytic trial covariance for its standard error in all three views. Unweighted full GLS gives each external control unit weight. The final four fits all use the design-weighted prediction. Three specify the bias allowance \(B\), and TAP uses a two-sided first-stage test of zero adjusted control gap at a 20% significance level. It selects full borrowing on nonrejection and RCT-only GLS on rejection. Its interval accounts for both branches. [TAP variance and interval](hctgls-tap.html#tap-variance) · [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
 
 ```{r shared-cohort-stacks, comment="#>", class.source='fold-hide'}
 trial_x <- as.matrix(trial[terms])
 external_x <- as.matrix(external[terms])
 
 fields <- c("estimate", "se", "lower", "upper")
-rct <- rct_gls_jackknife(trial$Y, trial$A, trial_x)[fields]
+rct <- fixed_interval(gls_fit(trial_moments(trial$Y, trial$A, h = trial_x), method = "trial"))[fields]
 
 unit_reg <- external_regression(external$Y, h = external_x)
 unit_stack <- trial_moments(trial$Y, trial$A, h = trial_x, external = unit_reg)
@@ -891,7 +891,7 @@ For the three comparator rows, the approximate 95% interval uses the estimate pl
 
 ## 5. Reproduce the manuscript comparisons
 
-The worked cohort above illustrates one fit. Each replicate in the paper's simulation tables uses 200 treated participants, 100 concurrent controls and 1,000 external controls. For Tables 1 and S3, all estimators use all ten measured baseline covariates. Table 1 adds the square of the first covariate in S2, and Table S3 compares the two fits on the same records. From the repository root, run the following in R to recreate the three tables from the archived fits.
+The worked cohort above illustrates one fit. Each replicate in the paper's simulation tables uses 300 treated participants, 150 concurrent controls and 1,000 external controls. For Tables 1 and S3, all estimators use all ten measured baseline covariates. Table 1 adds the square of the first covariate in S2, and Table S3 compares the two fits on the same records. From the repository root, run the following in R to recreate the three tables from the archived fits.
 
 ```r
 source("reproduce_tables.R")

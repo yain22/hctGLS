@@ -1,8 +1,8 @@
 # One external sample and the same randomized patients in all four settings.
 strata_samples <- function(replicate) {
   set.seed(641830L + replicate)
-  nt <- 200L
-  nc <- 100L
+  nt <- 300L
+  nc <- 150L
   ne <- 1000L
   n <- nt + nc
   pr <- c(.25, .50, .25)

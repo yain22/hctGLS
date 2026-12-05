@@ -482,7 +482,7 @@ With no baseline covariates and independent treated, concurrent-control and exte
 
 ## 5. Design weighting and the bias allowance in a synthetic cohort {#shared-cohort}
 
-This synthetic cohort uses the paper's group sizes: 200 treated participants, 100 concurrent controls and 1,000 independently sampled external controls. The model here uses age and a baseline score and gives treatment a 0.35-point reduction in follow-up change. Among potential external controls, a higher outcome makes inclusion more likely at the same baseline profile. Varying the bias allowance on these records shows how much the weighted external prediction influences the trial contrast. [Five simulation settings used in the paper](#reproduce-the-paper-tables)
+This synthetic cohort uses the paper's group sizes: 300 treated participants, 150 concurrent controls and 1,000 independently sampled external controls. The model here uses age and a baseline score and gives treatment a 0.35-point reduction in follow-up change. Among potential external controls, a higher outcome makes inclusion more likely at the same baseline profile. Varying the bias allowance on these records shows how much the weighted external prediction influences the trial contrast. [Five simulation settings used in the paper](#reproduce-the-paper-tables)
 
 ```{r shared-cohort-data, comment="#>"}
 library(hctGLS)
@@ -496,8 +496,8 @@ control_change <- function(d) {
     rnorm(nrow(d), sd = 0.6)
 }
 
-trial <- make_baseline(300)
-trial$A <- sample(rep(c(1, 0), c(200, 100)))
+trial <- make_baseline(450)
+trial$A <- sample(rep(c(1, 0), c(300, 150)))
 trial$Y <- control_change(trial) - 0.35 * trial$A
 
 # Keep the first 1,000 accepted draws from independent eligible patients.
@@ -574,7 +574,7 @@ The [separate TAP manual](hctgls-tap.html#test-and-pool) starts with this same d
 
 ### Simulation tables {#reproduce-the-paper-tables}
 
-Each simulation replicate contains 200 treated participants, 100 concurrent controls and 1,000 external controls. For Table 1, ten baseline covariates are independent uniform draws on [−1, 1]. All ten predict the outcome and enter each fitted model. Each of the five sampling settings has 1,000 replicates with true treatment effect zero. Table S3 compares two regressions on the same S2 trials. Table S4 uses the same group sizes in a separate experiment with three baseline strata and true effect 0.25 (Supplementary Section S2.5). In an R session at the repository root, run the following to summarize the archived fits.
+Each simulation replicate contains 300 treated participants, 150 concurrent controls and 1,000 external controls. In the eligible population for Table 1, the ten baseline covariates are independent uniform draws on [−1, 1]. All ten predict the outcome and enter each fitted model. Each of the five sampling settings has 1,000 replicates with true treatment effect zero. Table S3 compares two regressions on the same S2 trials. Table S4 uses the same group sizes in a separate experiment with three baseline strata and true effect 0.25 (Supplementary Section S2.5). In an R session at the repository root, run the following to summarize the archived fits.
 
 ```r
 source("reproduce_tables.R")
@@ -594,7 +594,7 @@ Rscript reproduce_tables.R
 
 Read Table 1 across a row to compare estimators on the same records. In S0 both samples select on the first covariate, \(X_1\), alone and the control mean is linear. In S1, external inclusion also favours high control outcomes. In S3, outcome-dependent selection occurs at trial entry. In S4, it acts on both sources through the same factor, so the sampled control means can agree even when trial entry violates Assumption 3. In S2 both recruitment and the control mean depend on \(X_1^2\). Its primary fit includes the quadratic term, and Table S3 removes that term on the same trials to show what changes.
 
-To generate the fits from the study seeds, use the refit commands in `replication/simulation/README.md` for Tables 1 and S3 and in `replication/simulation/paired/README.md` for Table S4. Fixed-bound GLS and TAP use the analytic joint covariance. The standalone RCT-only comparator in Tables 1 and S3 uses a within-arm delete-one jackknife standard error.
+To generate the fits from the study seeds, use the refit commands in `replication/simulation/README.md` for Tables 1 and S3 and in `replication/simulation/paired/README.md` for Table S4. Fixed-bound GLS and TAP use the analytic joint covariance. The standalone RCT-only comparator uses the analytic variance of the adjusted randomized contrast.
 
 #### How does the choice of regression terms affect coverage? {#basis-explorer}
 
@@ -648,7 +648,7 @@ Table S5 reports the adjusted CGM-minus-control difference in six-month HbA1c ch
 
 The paper estimated follow-up probabilities within 18,571 registry members with complete baseline covariates. Registry entry probabilities were unknown. The analytic joint covariance used for borrowing includes uncertainty from fitting the follow-up model and the covariance induced by overlapping trial profiles. It holds the fitted trial adjustment slopes fixed. The standalone RCT-only interval refits its baseline adjustment after each within-arm deletion.
 
-The first command uses the trial contrast and its jackknife standard error for the standalone RCT-only interval. It uses the unrounded trial contrast, adjusted gap and their analytic covariance for fixed-bound GLS and TAP. It reads the four remaining estimates and the published trial results from aggregate reference tables, then produces Table S5 and the plotting data for Figure 2 and Supplementary Figure S12. The second command refits Table S5 from participant records and requires the two study archives and packages listed in `replication/clinical/README.md`.
+The first command uses the trial contrast and its analytic standard error for the standalone RCT-only interval. It uses the unrounded trial contrast, adjusted gap and their analytic covariance for fixed-bound GLS and TAP. It reads the four remaining estimates and the published trial results from aggregate reference tables, then produces Table S5 and the plotting data for Figure 2 and Supplementary Figure S12. The second command refits Table S5 from participant records and requires the two study archives and packages listed in `replication/clinical/README.md`.
 
 ```r
 rscript <- file.path(R.home("bin"), "Rscript")
@@ -658,7 +658,7 @@ system2(rscript, c("replication/clinical/reproduce.R", "--paper-only",
                    shQuote("data/trial.zip"), shQuote("data/registry.zip")))
 ```
 
-Negative differences favour CGM. RCT-only GLS estimated −0.226 percentage points with a jackknife 95% interval of (−0.331, −0.121). Full design-weighted borrowing gave −0.265, and the estimate at `B = 0.25` was −0.228. The CGM analysis used a 50% first-stage significance level. TAP selected RCT-only (two-sided gap-test `p = 0.046`) and gave −0.226 with a selection-adjusted 95% interval of (−0.330, −0.122). The manuscript uses analytic plug-in variance for Design-weighted Borrowing GLS. A participant bootstrap is available as an optional diagnostic in the full clinical workflow. The paper-only command skips it.
+Negative differences favour CGM. RCT-only GLS estimated −0.226 percentage points with an analytic 95% interval of (−0.329, −0.122). Full design-weighted borrowing gave −0.265, and the estimate at `B = 0.25` was −0.228. The CGM analysis used a 50% first-stage significance level. TAP selected RCT-only (two-sided gap-test `p = 0.046`) and gave −0.226 with a selection-adjusted 95% interval of (−0.330, −0.122). The manuscript uses analytic plug-in variance for Design-weighted Borrowing GLS. A participant bootstrap is available as an optional diagnostic in the full clinical workflow. The paper-only command skips it.
 
 The DIAMOND, GOLD and CITY estimates in Figures 2 and S12 are published trial results displayed for clinical context. GOLD compared end-of-period HbA1c in a crossover design. DIAMOND and CITY compared change from baseline. The clinical replication directory records the endpoint, estimate, interval and article DOI for each in `reference/published_trials.csv`.
 

@@ -76,7 +76,7 @@ remotes::install_github("yain22/hctGLS", dependencies = TRUE)
 source("reproduce_tables.R")
 ```
 
-The three CSV files appear in `results/tables/`. From a terminal, the equivalent command is `Rscript reproduce_tables.R`. Each setting uses 1,000 replicates with 200 treated participants, 100 concurrent controls and 1,000 external controls. Tables 1 and S3 use ten independently generated, prognostic baseline covariates and a true treatment effect of zero. Table S4 uses a three-stratum model with a true effect of 0.25.
+The three CSV files appear in `results/tables/`. From a terminal, the equivalent command is `Rscript reproduce_tables.R`. Each setting uses 1,000 replicates with 300 treated participants, 150 concurrent controls and 1,000 external controls. Tables 1 and S3 use ten independently generated, prognostic baseline covariates and a true treatment effect of zero. Table S4 uses a three-stratum model with a true effect of 0.25.
 
 | Manuscript table | What it compares | Reported values |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ The three CSV files appear in `results/tables/`. From a terminal, the equivalent
 | Table S3 | Linear and quadratic regression terms on the same 1,000 simulated trials in setting S2 | [Table S3 CSV](replication/simulation/tests/published/table_s3.csv) |
 | Table S4 | Coverage and width for six interval procedures under unequal randomization | [Table S4 CSV](replication/simulation/tests/published/table_s4.csv) |
 
-Figure S6 shows the point estimate and 95% confidence interval for every method on the first S0 trial. The RCT-only interval in Tables 1 and S3 and Figure S6 uses a within-arm delete-one jackknife. Fixed-bound GLS and TAP use their joint sampling covariance. [View the nine estimates and intervals](replication/simulation/README.md#point-estimates-and-95-intervals-for-one-trial-figure-s6). [Download the full-precision CSV](replication/simulation/reference/method_intervals.csv).
+Figure S6 shows the point estimate and 95% confidence interval for every method on the first S0 trial. The RCT-only interval in Tables 1 and S3 and Figure S6 uses the analytic variance of the adjusted randomized contrast. Fixed-bound GLS and TAP use their joint sampling covariance. [View the nine estimates and intervals](replication/simulation/README.md#point-estimates-and-95-intervals-for-one-trial-figure-s6). [Download the full-precision CSV](replication/simulation/reference/method_intervals.csv).
 
 The TAP comparison uses a 20% first-stage significance level and a 95% treatment-effect interval. Figure S7 plots coverage against the first-stage significance level for S0–S4. The sensitivity results also give RMSE and the percentage of trials that borrow at each of the eight levels. The validation script repeats the calculation on 5,000 fresh trials per setting with the first-stage level fixed at 20%. [Figure S7 (PDF)](docs/tap-screen-coverage.pdf) · [Results by level](replication/simulation/reference/tap_screen_sensitivity.csv) · [First-stage sensitivity analysis in R](replication/simulation/tap_screen_sensitivity.R) · [Independent validation in R](replication/simulation/validate_tap_screen.R) · [Independent validation results](replication/simulation/reference/tap_screen_validation.csv)
 
@@ -138,7 +138,7 @@ Version 0.2.0 provides the three comparators used in Tables 1, S3 and S5. Each t
 ```r
 library(hctGLS)
 set.seed(17)
-trial_data <- data.frame(x = rnorm(300), A = sample(rep(0:1, c(100, 200))))
+trial_data <- data.frame(x = rnorm(450), A = sample(rep(0:1, c(150, 300))))
 trial_data$Y <- 0.4 * trial_data$A + trial_data$x + rnorm(nrow(trial_data))
 external_data <- data.frame(x = rnorm(1000))
 external_data$Y <- external_data$x + rnorm(nrow(external_data))
@@ -162,7 +162,7 @@ Each fit returns a treatment-minus-control estimate, standard error and approxim
 
 ## Clinical application
 
-The standalone RCT-only interval in Table S5 uses a within-arm delete-one jackknife on the 442 complete trial records. Fixed-bound GLS and TAP use the analytic joint covariance. TAP reports its selection-adjusted interval even when the test selects the RCT-only estimate. The intervals for DIAMOND, GOLD and CITY come from their published reports.
+The standalone RCT-only interval in Table S5 uses the analytic variance of the adjusted contrast among the 442 complete trial participants. Fixed-bound GLS and TAP use the analytic joint covariance. TAP reports its selection-adjusted interval even when the test selects the RCT-only estimate. The intervals for DIAMOND, GOLD and CITY come from their published reports.
 
 The application compares six-month HbA1c change for continuous glucose monitoring versus control. All 442 participants with complete randomized trial records contribute to the treatment comparison. We fit the external regression to 273 registry controls, then average its predictions over the 440 trial participants whose baseline profiles meet the registry criteria.
 

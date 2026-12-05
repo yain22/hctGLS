@@ -53,7 +53,7 @@ for (setting in unique(d$setting)) {
                rbind(rates(ref$select_minus,ref$n_minus), rates(ref$select_middle,ref$n_middle),
                      rates(ref$select_plus,ref$n_plus), rates(ref$selected,ref$n_minus+ref$n_middle+ref$n_plus)),
                minimum_selected = min(ref$selected), maximum_selected = max(ref$selected),
-               none_selected = sum(ref$selected == 0L), exceeding_matching_cap = sum(ref$selected > 100L))
+               none_selected = sum(ref$selected == 0L), exceeding_matching_cap = sum(ref$selected > 150L))
 }
 write.csv(do.call(rbind, summary), file.path(out, "strata_summary.csv"), row.names = FALSE)
 write.csv(do.call(rbind, paired), file.path(out, "strata_paired.csv"), row.names = FALSE)

@@ -27,7 +27,7 @@ Supplementary Algorithm S2 in §S2.5 has four steps. Specify the baseline terms,
 
 Each trial record has a randomized assignment \(A\) (1 for treatment, 0 for concurrent control), baseline covariates \(X\), and an observed outcome \(Y\). Each external control has \(X,Y\) and a design weight \(d_j\propto1/\pi_{E,j}\). The same prespecified terms \(b(X)\) enter both analyses. Algorithm S1, Steps 1–3, fit the external regression using \(h(X)=(1,b(X)^\top)^\top\), average its predictions over **both** randomized arms to obtain \(M\), and estimate the joint covariance of \(M\) and the arm means. Even with independent samples these quantities share the trial baseline measurements. [Data structure](hctgls-implementation.html#data-structure) · [Joint covariance calculation](hctgls-implementation.html#joint-covariance)
 
-Run the code below with the package installed. The synthetic cohort has 200 treated participants, 100 concurrent controls and 1,000 external controls. Age and a baseline score predict outcome change. External sampling favours higher control outcomes at the same baseline profile. This two-covariate teaching example is shared with the other manuals. The manuscript simulations use ten measured covariates. [Installation instructions](hctgls-implementation.html#installation-and-function-arguments)
+Run the code below with the package installed. The synthetic cohort has 300 treated participants, 150 concurrent controls and 1,000 external controls. Age and a baseline score predict outcome change. External sampling favours higher control outcomes at the same baseline profile. This two-covariate teaching example is shared with the other manuals. The manuscript simulations use ten measured covariates. [Installation instructions](hctgls-implementation.html#installation-and-function-arguments)
 
 ```{r shared-cohort-data, comment="#>"}
 library(hctGLS)
@@ -41,8 +41,8 @@ control_change <- function(d) {
     rnorm(nrow(d), sd = 0.6)
 }
 
-trial <- make_baseline(300)
-trial$A <- sample(rep(c(1, 0), c(200, 100)))
+trial <- make_baseline(450)
+trial$A <- sample(rep(c(1, 0), c(300, 150)))
 trial$Y <- control_change(trial) - 0.35 * trial$A
 
 # Keep the first 1,000 accepted draws from independent eligible patients.
@@ -324,7 +324,7 @@ stopifnot(identical(primary$setting, paste0("S", 0:4)), identical(validation$set
           all(validation$screen == 0.20), all(validation$replicates == 5000L))
 ```
 
-Each scenario in Supplementary Figure S7 uses the same 1,000 trials at all eight first-stage significance levels. Each trial has 200 treated participants, 100 concurrent controls and 1,000 external controls. Raising the first-stage significance level requires closer agreement before borrowing, and the treatment-effect interval is recalibrated to 95% at each level. [Download Figure S7](tap-screen-coverage.pdf)
+Each scenario in Supplementary Figure S7 uses the same 1,000 trials at all eight first-stage significance levels. Each trial has 300 treated participants, 150 concurrent controls and 1,000 external controls. Raising the first-stage significance level requires closer agreement before borrowing, and the treatment-effect interval is recalibrated to 95% at each level. [Download Figure S7](tap-screen-coverage.pdf)
 
 At the 20% first-stage level, TAP reduced RMSE relative to RCT-only GLS in S0–S2, where the design-weighted prediction was correct on average. In S3 and S4, TAP rarely borrowed and its RMSE was nearly identical to that of RCT-only GLS. The table uses the Table 1 trials and the true treatment effect of zero. [Download RMSE, borrowing frequency, coverage and mean interval width at all eight levels](tap-screen-sensitivity.csv)
 
@@ -340,13 +340,13 @@ comparison <- data.frame(Setting = primary$setting, `RCT-only RMSE` = trial_rmse
 knitr::kable(comparison, digits = c(0, 3, 3, 1))
 ```
 
-In 5,000 independently generated trials per setting at the same 20% first-stage level, the selection-adjusted interval covered the true effect slightly more often than the nominal 95% in every setting. Coverage was highest in S0–S2, where TAP usually borrowed, and closest to 95% in S3 and S4, where it usually selected RCT-only GLS. `r xfun::embed_file(file.path(reference, "tap_screen_validation.csv"), text = "Download the independent validation results and Monte Carlo standard errors by setting")`
+In 5,000 independently generated trials per setting, TAP coverage exceeded the nominal 95% in every setting. Coverage was highest in S0–S2, where TAP usually borrowed, and closest to 95% in S3 and S4, where it usually selected RCT-only GLS. `r xfun::embed_file(file.path(reference, "tap_screen_validation.csv"), text = "Download the independent validation results and Monte Carlo standard errors by setting")`
 
 ## What TAP selected in the clinical application {#tap-clinical}
 
 For the descriptive comparison in 442 complete trial records, the design-weighted registry prediction was averaged over 440 trial profiles below the baseline HbA1c cutoff and compared with 212 concurrent controls below that cutoff. The external regression used 273 registry controls. Its weights describe follow-up among registry members. Probabilities of entering the registry were unknown.
 
-The adjusted control gap was 0.11488 HbA1c percentage points with standard error 0.05753. The application used a 50% first-stage level, so the pooling cutoff was 0.67449. The absolute test statistic was 1.997 (two-sided \(p=0.046\)). TAP selected RCT-only GLS and reported −0.226 percentage points with a selection-adjusted 95% interval of (−0.330, −0.122). TAP uses the same point estimate as the standalone RCT-only fit in this example. Its selection-adjusted interval accounts for both possible decisions. The standalone RCT-only 95% interval uses the within-arm jackknife and is (−0.331, −0.121). A negative contrast means the mean change in HbA1c was lower in the retained CGM arm. [Clinical replication and target population](hctgls-implementation.html#clinical-application)
+The adjusted control gap was 0.11488 HbA1c percentage points with standard error 0.05753. The application used a 50% first-stage level, so the pooling cutoff was 0.67449. The absolute test statistic was 1.997 (two-sided \(p=0.046\)). TAP selected RCT-only GLS and reported −0.226 percentage points with a selection-adjusted 95% interval of (−0.330, −0.122). TAP uses the same point estimate as the standalone RCT-only fit in this example. Its selection-adjusted interval accounts for both possible decisions. The standalone RCT-only 95% interval uses the analytic trial variance and is (−0.329, −0.122). A negative contrast means the mean change in HbA1c was lower in the retained CGM arm. [Clinical replication and target population](hctgls-implementation.html#clinical-application)
 
 To rebuild this manual with the package installed, run the following from the replication repository root.
 

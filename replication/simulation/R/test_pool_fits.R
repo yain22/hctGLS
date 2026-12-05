@@ -11,8 +11,7 @@ test_pool_fits <- function(fits, test_level) {
     paired <- merge(trial, full, by=key, suffixes=c("_trial", "_full"), all=TRUE)
     if (anyNA(paired) || any(paired$halfwidth_full <= 0)) stop("Incomplete paired GLS fits")
     z <- qnorm(.975)
-    # Older archives used the joint GLS Wald interval in the standalone RCT column.
-    # The current standalone jackknife interval and the TAP joint variance are separate.
+    # Archives without a joint variance stored the corresponding analytic Wald half-width.
     if (has_joint && any(!is.finite(paired$rct_joint_variance) | paired$rct_joint_variance < 0))
         stop("Missing or invalid RCT joint variance for TAP")
     se_trial <- if (has_joint) sqrt(paired$rct_joint_variance) else paired$halfwidth_trial / z

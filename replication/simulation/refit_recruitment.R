@@ -11,7 +11,6 @@ stopifnot(n>0L,n<100000L,workers>0L)
 load_methods <- function(here) {
     impl <- file.path(here,"R")
     source(file.path(impl,"gls_methods.R"),local=.GlobalEnv)
-    source(file.path(here,"..","..","R","rct_jackknife.R"),local=.GlobalEnv)
     source(file.path(impl,"aipwr_methods.R"),local=.GlobalEnv)
     source(file.path(impl,"gao_methods.R"),local=.GlobalEnv)
     gao_load_official(file.path(here,"..","..","inst","vendor","SelectiveIntegrative"))
@@ -21,9 +20,11 @@ refit <- function(j) {
     RNGkind("Mersenne-Twister","Inversion","Rejection")
     s <- (j-1L) %/% n + 1L
     id <- (j-1L) %% n + 1L
-    set.seed(20261119L + s*100000L + id)
-    trial <- sample_source(300L,settings[s],"trial")
-    trial$A <- sample(rep(0:1,c(100L,200L)))
+    # Keep the scenario seed blocks disjoint for optional runs above 10,000 replicates.
+    block <- (id-1L) %/% 10000L
+    set.seed(42000000L + s*10000L + id + block*50000L)
+    trial <- sample_source(450L,settings[s],"trial")
+    trial$A <- sample(rep(0:1,c(150L,300L)))
     external <- sample_source(1000L,settings[s],"external")
     degree <- if(s==3L) 1:2 else 1L
     rows <- lapply(degree,function(k) {
@@ -34,8 +35,6 @@ refit <- function(j) {
                      design_gls_B025=gls_estimate(weighted,B=.25),design_gls_B05=gls_estimate(weighted,B=.50))
         basis <- study_basis(trial, k)
         joint_variance <- gls["trial_gls", "se"]^2
-        jackknife <- rct_gls_jackknife(trial$Y, trial$A, as.matrix(trial[basis]))
-        gls["trial_gls", "halfwidth"] <- jackknife[["halfwidth"]]
         aipw <- fit_aipwr(trial,external,k)
         acw <- gao_paper_acw(trial,external,basis,e=mean(trial$A))
         selective <- gao_official(trial,external,official,basis,e=mean(trial$A))

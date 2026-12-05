@@ -14,10 +14,10 @@ evaluate <- function(id) {
   scenario <- scenarios[id]
   degree <- if (id == 3L) 2L else 1L
   fits <- vapply(seq_len(n), function(j) {
-    # Each setting's first 1,000 seed indices were used in Table 1.
+    # These validation seeds are independent of the Table 1 seeds.
     set.seed(20261119L + id * 100000L + 20000L + j)
-    trial <- sample_source(300L, scenario, "trial")
-    trial$A <- sample(rep(0:1, c(100L, 200L)))
+    trial <- sample_source(450L, scenario, "trial")
+    trial$A <- sample(rep(0:1, c(150L, 300L)))
     external <- sample_source(1000L, scenario, "external")
     stack <- moment_stack(trial, external, degree)
     full <- gls_estimate(stack)
@@ -38,8 +38,8 @@ evaluate <- function(id) {
   }, numeric(4))
   fit_half <- fits["se", ] * tap_critical(fits["ratio", ], test_level = screen, level = .95)
   covered <- mean(abs(fits["estimate", ]) <= fit_half)
-  data.frame(setting = substr(scenario, 1, 2), n_treatment = 200L,
-             n_control = 100L, n_external = 1000L, replicates = n, screen = screen,
+  data.frame(setting = substr(scenario, 1, 2), n_treatment = 300L,
+             n_control = 150L, n_external = 1000L, replicates = n, screen = screen,
              pooled_percent = 100 * mean(fits["pooled", ]), coverage_percent = 100 * covered,
              coverage_mcse_pp = 100 * sqrt(covered * (1 - covered) / n),
              mean_width = 2 * mean(fit_half), rmse = sqrt(mean(fits["estimate", ]^2)))

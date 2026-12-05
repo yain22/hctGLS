@@ -11,9 +11,9 @@ source(generator)
 
 # Table 1, S0, replicate 1. Preserve the draw order in refit_recruitment.R.
 RNGkind("Mersenne-Twister", "Inversion", "Rejection")
-set.seed(20261119L + 100000L + 1L)
-trial <- sample_source(300L, "S0_covariates", "trial")
-trial$A <- sample(rep(0:1, c(100L, 200L)))
+set.seed(42000000L + 10000L + 1L)
+trial <- sample_source(450L, "S0_covariates", "trial")
+trial$A <- sample(rep(0:1, c(150L, 300L)))
 external <- sample_source(1000L, "S0_covariates", "external")
 terms <- study_basis(trial)
 hr <- as.matrix(trial[terms])
@@ -34,7 +34,7 @@ wald <- function(fit) {
     c(estimate = fit$estimate, lower = fit$estimate - half, upper = fit$estimate + half)
 }
 out <- rbind(
-    rct_gls_jackknife(trial$Y, trial$A, hr, level)[c("estimate", "lower", "upper")],
+    wald(gls_fit(moments, method = "trial")),
     wald(gls_fit(raw, method = "full")),
     wald(aipw_fit(trial, external, terms, treatment_prob = 2/3)),
     wald(acw_fit(trial, external, terms, treatment_prob = 2/3)),
