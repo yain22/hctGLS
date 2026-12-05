@@ -324,9 +324,9 @@ stopifnot(identical(primary$setting, paste0("S", 0:4)), identical(validation$set
           all(validation$screen == 0.20), all(validation$replicates == 5000L))
 ```
 
-Each scenario in Supplementary Figure S7 uses the same 1,000 trials at all eight first-stage significance levels. Each trial has 200 treated participants, 100 concurrent controls and 1,000 external controls. Raising the first-stage significance level requires closer agreement before borrowing, and the treatment-effect interval is recalibrated to 95% at each level. At the 20% level, the percentages of trials that borrowed were `r paste(sprintf("%.1f%%", primary$pool_pct), collapse = ", ")` in S0 through S4, respectively. [Download Figure S7](tap-screen-coverage.pdf)
+Each scenario in Supplementary Figure S7 uses the same 1,000 trials at all eight first-stage significance levels. Each trial has 200 treated participants, 100 concurrent controls and 1,000 external controls. Raising the first-stage significance level requires closer agreement before borrowing, and the treatment-effect interval is recalibrated to 95% at each level. [Download Figure S7](tap-screen-coverage.pdf)
 
-The table compares TAP with RCT-only GLS on the same Table 1 trials. Both RMSEs use the true treatment effect of zero. Positive reductions indicate lower RMSE for TAP. The sensitivity CSV reports TAP RMSE, borrowing frequency, coverage and mean interval width separately at each of the eight first-stage levels. [Download the eight-level results](tap-screen-sensitivity.csv)
+At the 20% first-stage level, TAP reduced RMSE relative to RCT-only GLS in S0–S2, where the design-weighted prediction was correct on average. In S3 and S4, TAP rarely borrowed and its RMSE was nearly identical to that of RCT-only GLS. The table uses the Table 1 trials and the true treatment effect of zero. [Download RMSE, borrowing frequency, coverage and mean interval width at all eight levels](tap-screen-sensitivity.csv)
 
 ```{r tap-rmse-comparison, echo=FALSE}
 paper_fits <- read.csv(file.path(reference, "paper_replicates.csv.gz"))
@@ -340,7 +340,7 @@ comparison <- data.frame(Setting = primary$setting, `RCT-only RMSE` = trial_rmse
 knitr::kable(comparison, digits = c(0, 3, 3, 1))
 ```
 
-For an independent check at the fixed 20% first-stage level, we generated 5,000 fresh trials per scenario with the same group sizes. Coverage was `r paste(sprintf("%.2f%%", validation$coverage_percent), collapse = ", ")` in S0 through S4, respectively. The mean across settings was `r sprintf("%.2f%%", mean(validation$coverage_percent))`. Across settings, Monte Carlo standard errors ranged from `r sprintf("%.2f", min(validation$coverage_mcse_pp))` to `r sprintf("%.2f", max(validation$coverage_mcse_pp))` percentage points.
+In 5,000 independently generated trials per setting at the same 20% first-stage level, the selection-adjusted interval covered the true effect slightly more often than the nominal 95% in every setting. Coverage was highest in S0–S2, where TAP usually borrowed, and closest to 95% in S3 and S4, where it usually selected RCT-only GLS. `r xfun::embed_file(file.path(reference, "tap_screen_validation.csv"), text = "Download the independent validation results and Monte Carlo standard errors by setting")`
 
 ## What TAP selected in the clinical application {#tap-clinical}
 
