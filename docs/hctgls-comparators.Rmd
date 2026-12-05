@@ -694,6 +694,8 @@ method_link_text <- c("Randomized contrast and covariance", "Full GLS weights",
   rep("GLS weights and interval calibration", 3L), "Selection-adjusted critical value")
 symbols <- c("R", "\\mathrm{unw}", "\\mathrm{AIPW}", "\\mathrm{ACW}", "\\mathrm{lasso}",
              "0", "0.25", "0.50", "\\mathrm{TAP}")
+interval_symbols <- c("\\mathrm{GLS},\\,\\mathrm{RCT}", "\\mathrm{GLS},\\,\\mathrm{unw}",
+  symbols[3:5], paste0("\\mathrm{GLS},\\,B=", symbols[6:8]), "\\mathrm{GLS},\\,\\mathrm{TAP}")
 estimate_formula <- c(
   "S-\\widehat C(S,J)\\widehat V(J)^{-1}J",
   "\\widehat\\theta_R+\\widehat a_{\\mathrm{unw}}D_{*,\\mathrm{unw}}",
@@ -709,7 +711,7 @@ radius <- c(paste0("z_{0.975}\\widehat\\sigma_{", symbols[1:6], "}"),
 # Use the manual's native MathML rendering for the equations inside each disclosure.
 equation_source <- tempfile(fileext = ".md")
 equation_html <- tempfile(fileext = ".html")
-writeLines(paste0("Point estimate &emsp; $", theta, "=", estimate_formula, "$\n\n$C_{", symbols, "}=[", theta, "-", radius,
+writeLines(paste0("Point estimate &emsp; $", theta, "=", estimate_formula, "$\n\n$C_{", interval_symbols, "}=[", theta, "-", radius,
                   ",\\;", theta, "+", radius, "]$\n"), equation_source)
 rmarkdown::pandoc_convert(equation_source, from = "markdown", to = "html5", output = equation_html,
                           options = c("--mathml", "--wrap=none"))
