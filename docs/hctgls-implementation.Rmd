@@ -404,7 +404,7 @@ local({
 
 ### Explore the bias allowance {#borrowing-curve-explorer}
 
-Choose an allowance for the same 12 trial participants and eight external controls used in Algorithm S1. The records and fitted covariance stay fixed. At \(B=0\) the fit borrows fully. As \(B\) grows, the contrast approaches the RCT-only estimate on the dashed line.
+Choose an allowance for the same 12 trial participants and eight external controls used in Algorithm S1. The records and fitted covariance stay fixed. At \(B=0\) the fit borrows fully. As \(B\) grows, the contrast approaches the dashed line. Select \(\infty\) to see the RCT-only GLS estimate at the no-borrowing limit.
 
 ```{r borrowing-curve, results='asis', echo=FALSE}
 local({
@@ -425,20 +425,24 @@ local({
   lines(allowance, contrast, col = "#125a66", lwd = 2.6)
   left <- 100 * grconvertX(bounds, from = "user", to = "ndc")
   top <- 100 * (1 - grconvertY(estimates, from = "user", to = "ndc"))
+  plot_edges <- 100 * grconvertX(par("usr")[1:2], from = "user", to = "ndc")
+  limit_top <- 100 * (1 - grconvertY(trial_only$estimate, from = "user", to = "ndc"))
   grDevices::dev.off()
   image_uri <- knitr::image_uri(chart)
   unlink(chart)
 
   tags <- htmltools::tags
-  keys <- sprintf("b%03d", round(100 * bounds))
-  controls <- lapply(seq_along(bounds), function(i) {
+  keys <- c(sprintf("b%03d", round(100 * bounds)), "limit")
+  labels <- c(sprintf("%.2f", bounds), "\u221e (RCT-only GLS)")
+  descriptions <- c(sprintf("B = %.2f, treatment contrast %.3f", bounds, estimates),
+                    sprintf("Infinite bias allowance, RCT-only GLS, treatment contrast %.3f", trial_only$estimate))
+  controls <- lapply(seq_along(keys), function(i) {
     id <- paste0("allowance-", keys[i])
     htmltools::tagList(
       tags$input(type = "radio", name = "example-allowance", id = id,
-                 checked = if (bounds[i] == B) "checked",
-                 `aria-label` = sprintf("B = %.2f, treatment contrast %.3f",
-                                        bounds[i], estimates[i])),
-      tags$label(`for` = id, sprintf("%.2f", bounds[i]))
+                 checked = if (i == match(B, bounds)) "checked",
+                 `aria-label` = descriptions[i]),
+      tags$label(`for` = id, labels[i])
     )
   })
   markers <- lapply(seq_along(bounds), function(i) {
@@ -448,8 +452,9 @@ local({
   })
   readings <- lapply(seq_along(bounds), function(i) {
     tags$span(class = paste("curve-state", keys[i]),
-              htmltools::HTML(sprintf("At B = %.2f, the treatment contrast is <strong>%.3f</strong>.",
-                                      bounds[i], estimates[i])))
+              sprintf("At B = %.2f, the treatment contrast is ", bounds[i]),
+              tags$strong(sprintf("%.3f", estimates[i])),
+              sprintf(". RCT-only GLS gives %.3f.", trial_only$estimate))
   })
   explorer <- tags$fieldset(class = "allowance-explorer",
     tags$legend("Bias allowance B (outcome units)"),
@@ -458,9 +463,13 @@ local({
       tags$div(class = "curve-plot",
         tags$img(src = image_uri, width = 670, height = 300,
                  alt = "The fitted treatment contrast declines toward the dashed RCT-only estimate as the allowance grows."),
-        markers),
+        markers,
+        tags$span(class = "curve-state curve-limit limit", `aria-hidden` = "true",
+                  style = sprintf("left: %.4f%%; right: %.4f%%; top: %.4f%%;",
+                                  plot_edges[1], 100 - plot_edges[2], limit_top))),
       tags$p(class = "curve-reading", readings,
-             sprintf(" RCT-only GLS gives %.3f.", trial_only$estimate))
+             tags$span(class = "curve-state limit", "At the no-borrowing limit (B \u2192 \u221e), the RCT-only GLS treatment contrast is ",
+                       tags$strong(sprintf("%.3f", trial_only$estimate)), "."))
     )
   )
   cat("```{=html}\n", as.character(explorer), "\n```\n", sep = "")

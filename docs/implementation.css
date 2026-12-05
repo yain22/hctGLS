@@ -286,7 +286,14 @@ table {
 #allowance-b050:checked ~ .curve-panel .b050,
 #allowance-b075:checked ~ .curve-panel .b075,
 #allowance-b100:checked ~ .curve-panel .b100,
-#allowance-b160:checked ~ .curve-panel .b160 { display: inline; }
+#allowance-b160:checked ~ .curve-panel .b160,
+#allowance-limit:checked ~ .curve-panel .limit { display: inline; }
+
+.curve-limit {
+  position: absolute;
+  border-top: 3px dashed #ac5422;
+  transform: translateY(-50%);
+}
 
 .curve-marker {
   position: absolute;

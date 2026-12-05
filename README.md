@@ -11,7 +11,7 @@
 
 | | Section | What you can do |
 | ---: | --- | --- |
-| 1 | [Interactive materials](#interactive-materials) | Explore the GLS and comparator manuals, or compare all eleven fits side by side. |
+| 1 | [Interactive materials](#interactive-materials) | Explore the randomized trial benchmarks and borrowing methods, or compare all eleven fits side by side. |
 | 2 | [Method and R manual](#method-and-r-manual) | Fit fixed-bound GLS or test-and-pool GLS and calculate the interval for that borrowing rule. |
 | 3 | [Repository map](#repository-map) | Find the R functions, editable manuals and replication scripts. |
 | 4 | [Installation](#installation) | Install the package and its comparator dependencies. |
@@ -25,6 +25,7 @@
 
 | Manual | What you can explore | R Markdown |
 | --- | --- | --- |
+| [RCT-only ANOVA and ANCOVA](https://yain22.github.io/hctGLS/hctgls-rct.html) | [Compare the unadjusted and baseline-adjusted estimates](https://yain22.github.io/hctGLS/hctgls-rct.html#rct-explorer) and their 95% confidence intervals using the same randomized participants. | [RCT-only source](docs/hctgls-rct.Rmd) |
 | [Design-weighted Borrowing GLS (Fixed B)](https://yain22.github.io/hctGLS/hctgls-implementation.html) | Follow Algorithm S1. [Choose the trial profiles](https://yain22.github.io/hctGLS/hctgls-implementation.html#prediction-explorer) and [vary the bias bound](https://yain22.github.io/hctGLS/hctgls-implementation.html#borrowing-curve-explorer) to see how the treatment estimate changes. | [Fixed-bound source](docs/hctgls-implementation.Rmd) |
 | [Design-weighted Borrowing GLS — Test-and-pool (TAP)](https://yain22.github.io/hctGLS/hctgls-tap.html) | Follow Algorithm S2. [Change the external outcomes and first-stage level](https://yain22.github.io/hctGLS/hctgls-tap.html#tap-explorer), then compare the selected estimate and its selection-adjusted interval. | [TAP source](docs/hctgls-tap.Rmd) |
 | [AIPW, ACW and adaptive lasso](https://yain22.github.io/hctGLS/hctgls-comparators.html) | [Shift the external outcomes](https://yain22.github.io/hctGLS/hctgls-comparators.html#method-explorer). Compare the three estimates and intervals, and see how many external residuals adaptive lasso selects. | [Comparator source](docs/hctgls-comparators.Rmd) |
@@ -48,7 +49,7 @@ The comparator manual fits AIPW, ACW and adaptive lasso to a common synthetic co
 | --- | --- |
 | [R/](R/) | Estimator functions, including the GLS fits and the three comparators. |
 | [man/](man/) | Function arguments, return values and examples available through R help. |
-| [docs/](docs/) | The GLS and comparator manuals, with their editable R Markdown sources. |
+| [docs/](docs/) | The RCT-only, borrowing GLS and comparator manuals, with their editable R Markdown sources. |
 | [inst/reproduce/](inst/reproduce/) | The worked GLS example installed with the package. |
 | [reproduce_tables.R](reproduce_tables.R) | The single command that reconstructs Tables 1, S3 and S4. |
 | [replication/worked_examples.R](replication/worked_examples.R) | Prints the six records in Table S2 and the weighted means, coverage probabilities and borrowing calculations used in Figures S1, S2, S4 and S5. |

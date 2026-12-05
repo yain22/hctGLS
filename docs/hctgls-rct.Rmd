@@ -1,0 +1,178 @@
+---
+title: "RCT-only ANOVA and ANCOVA"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    number_sections: false
+    theme: readable
+    highlight: tango
+    math_method: mathml
+    self_contained: true
+    code_folding: show
+    code_download: true
+    css: implementation.css
+    includes:
+      before_body: manual-navigation.html
+lang: en
+---
+
+```{r manual-encoding, include=FALSE}
+if (!l10n_info()[["UTF-8"]]) {
+  locale <- if (.Platform$OS.type == "windows") ".UTF-8" else "C.UTF-8"
+  Sys.setlocale("LC_CTYPE", locale)
+  if (!l10n_info()[["UTF-8"]]) stop("Select a UTF-8 locale to render the mathematical symbols.")
+}
+```
+
+ANOVA estimates the treatment effect by subtracting the concurrent-control mean from the treated mean. ANCOVA adjusts that contrast for chance imbalances in prespecified baseline covariates. Both use only the randomized participants and estimate the mean treatment effect in the trial.
+
+[Editable R Markdown source](hctgls-rct.Rmd)
+
+```{r trial-records, include=FALSE}
+set.seed(42)
+trial <- data.frame(age = runif(450, 18, 65), baseline = rnorm(450, 7.5, 0.7))
+trial$A <- sample(rep(c(1, 0), c(300, 150)))
+trial$Y <- 0.015 * (trial$age - 40) - 0.25 * (trial$baseline - 7.5) +
+  rnorm(450, sd = 0.6) - 0.35 * trial$A
+```
+
+```{r fit-and-interval, include=FALSE}
+models <- list(
+  none = lm(Y ~ A, data = trial),
+  age = lm(Y ~ A + age, data = trial),
+  baseline = lm(Y ~ A + baseline, data = trial),
+  both = lm(Y ~ A + age + baseline, data = trial)
+)
+trial_result <- function(fit) {
+  est <- unname(coef(fit)["A"])
+  se <- sqrt(sandwich::vcovHC(fit, type = "HC2")["A", "A"])
+  c(estimate = est, lower = est - qnorm(.975) * se, upper = est + qnorm(.975) * se)
+}
+results <- as.data.frame(t(vapply(models, trial_result, numeric(3))))
+```
+
+## 1. Explore baseline adjustment {#rct-explorer}
+
+These are the 300 treated participants and 150 concurrent controls from the [worked comparator cohort](hctgls-comparators.html#shared-cohort). The outcome is change from baseline. A negative estimate means the treated arm had a smaller mean change. The simulated treatment effect is −0.35 outcome units.
+
+Choose which baseline terms to include. **None** gives ANOVA. **Age and baseline score** gives the prespecified ANCOVA. The two single-covariate fits show how each term contributes to the adjustment in these same participants.
+
+```{=html}
+<style>
+.rct-explorer .rct-panel { display: none; margin: .8em 0 1em; }
+#rct-none:checked ~ .rct-none, #rct-age:checked ~ .rct-age,
+#rct-baseline:checked ~ .rct-baseline, #rct-both:checked ~ .rct-both { display: block; }
+.rct-explorer .rct-fit { display: grid; grid-template-columns: minmax(7em, 1fr) minmax(9em, 1.5fr) 12em;
+  align-items: center; gap: .6em; padding: .25em 0; border-bottom: 1px solid #d5e0e3; }
+.rct-explorer .rct-values, .rct-explorer .rct-scale { font-variant-numeric: tabular-nums; }
+.rct-explorer .rct-track { display: block; position: relative; height: 1em; }
+.rct-explorer .rct-zero { position: absolute; height: 100%; border-left: 1px dashed #6c8085; }
+.rct-explorer .rct-ci { position: absolute; top: 50%; border-top: 2px solid #125a66; }
+.rct-explorer .rct-point { position: absolute; top: 50%; width: .65em; height: .65em; border-radius: 50%;
+  background: #125a66; transform: translate(-50%, -50%); }
+.rct-explorer .rct-scale { display: flex; justify-content: space-between; font-size: .85em; }
+.rct-explorer .rct-axis { margin-top: .35em; border: 0; }
+@media (max-width: 650px) {
+  .rct-explorer .rct-fit { grid-template-columns: 1fr auto; gap: .25em; }
+  .rct-explorer .rct-track, .rct-explorer .rct-scale { grid-column: 1 / -1; grid-row: 2; }
+  .rct-explorer .rct-values { font-size: .88em; }
+}
+@media print { .rct-explorer input:checked + label { display: inline-block; } }
+</style>
+```
+
+```{r make-explorer, results='asis', echo=FALSE}
+tags <- htmltools::tags
+choices <- c(none = "None", age = "Age", baseline = "Baseline score",
+             both = "Age and baseline score")
+fits <- c(none = "ANOVA", age = "ANCOVA (age)", baseline = "ANCOVA (baseline score)",
+          both = "ANCOVA (age and baseline score)")
+controls <- lapply(names(choices), function(key) {
+  id <- paste0("rct-", key)
+  htmltools::tagList(
+    tags$input(type = "radio", name = "rct-adjustment", id = id,
+               checked = if (key == "both") "checked"),
+    tags$label(`for` = id, choices[[key]]))
+})
+ticks <- pretty(range(0, results$lower, results$upper), n = 3)
+position <- function(x) 100 * (x - min(ticks)) / diff(range(ticks))
+row <- function(key) {
+  r <- results[key, ]
+  tags$div(class = "rct-fit", tags$span(fits[[key]]),
+    tags$span(class = "rct-track", `aria-hidden` = "true",
+      tags$span(class = "rct-zero", style = sprintf("left:%.4f%%", position(0))),
+      tags$span(class = "rct-ci", style = sprintf("left:%.4f%%;width:%.4f%%",
+        position(r$lower), position(r$upper) - position(r$lower))),
+      tags$span(class = "rct-point", style = sprintf("left:%.4f%%", position(r$estimate)))),
+    tags$span(class = "rct-values", sprintf("%.3f [%.3f, %.3f]", r$estimate, r$lower, r$upper)))
+}
+panels <- lapply(names(choices), function(key) {
+  selected <- unique(c("none", key))
+  difference <- results[key, "estimate"] - results["none", "estimate"]
+  reading <- if (key == "none") {
+    "The treatment coefficient is the observed difference between the randomized arm means."
+  } else {
+    sprintf("Adjustment for %s changes the estimate by %+.3f outcome units relative to ANOVA.",
+            tolower(choices[[key]]), difference)
+  }
+  tags$div(class = paste("rct-panel", paste0("rct-", key)),
+    tags$p("Treated minus control, estimate [95% CI], in outcome units"),
+    lapply(selected, row),
+    tags$div(class = "rct-fit rct-axis", `aria-hidden` = "true", tags$span(),
+      tags$span(class = "rct-scale", lapply(ticks, function(x) tags$span(sprintf("%.1f", x))))),
+    tags$p(reading))
+})
+explorer <- tags$fieldset(class = "allowance-explorer rct-explorer",
+  tags$legend("Baseline covariates in the trial regression"), controls, panels)
+cat("```{=html}\n", as.character(explorer), "\n```\n", sep = "")
+```
+
+In this cohort, adjusting for age accounts for most of the change in the point estimate. Including baseline score as well narrows the interval further. [Figure S6](hctgls-comparators.html#point-estimates-95-ci) shows the two trial benchmarks alongside the borrowing methods in a different example, the first S0 trial from the paper's simulations.
+
+## 2. Estimate the trial contrast {#rct-estimators}
+
+Let \(A_i=1\) for treatment and \(A_i=0\) for concurrent control. ANOVA fits \(Y_i=\alpha+\theta A_i+e_i\). Its fitted treatment coefficient is
+
+\[
+\widehat\theta_{\mathrm{ANOVA}}=\bar Y_T-\bar Y_C.
+\]
+
+For prespecified baseline terms \(b_i\), ANCOVA fits \(Y_i=\alpha+\theta A_i+b_i^\top\beta+e_i\), with the same slope vector in both arms. The normal equations give
+
+\[
+\widehat\theta_{\mathrm{ANCOVA}}=\bar Y_T-\bar Y_C-
+      (\bar b_T-\bar b_C)^\top\widehat\beta.
+\]
+
+The subtracted term is the fitted outcome difference attributable to baseline imbalance. In expectation randomization balances the two arms, but their baseline means can differ in a realized trial. Prognostic covariates can also account for within-arm outcome variation, improving precision.
+
+For either regression let \(W\) be its model matrix, \(w_i^\top\) its \(i\)th row, \(\widehat e_i\) the residual and \(h_{ii}=w_i^\top(W^\top W)^{-1}w_i\) the leverage. The HC2 covariance estimate is
+
+\[
+\widehat V=(W^\top W)^{-1}
+  \left(\sum_i \frac{\widehat e_i^2}{1-h_{ii}}\,w_iw_i^\top\right)(W^\top W)^{-1}.
+\]
+
+The treatment coefficient has standard error \(\widehat s_m=\sqrt{\widehat V_{AA}}\). For \(m\) equal to ANOVA or ANCOVA, the two-sided 95% confidence interval is
+
+\[
+C_m=[\widehat\theta_m-z_{0.975}\widehat s_m,\
+       \widehat\theta_m+z_{0.975}\widehat s_m].
+\]
+
+## 3. Reproduce the fits in R {#rct-code}
+
+Run the following code with the `sandwich` package installed. To use your own trial, supply the outcome `Y`, randomized assignment `A`, and the baseline terms specified for your ANCOVA model.
+
+```{r show-trial-records, ref.label="trial-records", eval=FALSE, echo=TRUE}
+```
+
+```{r show-fit-and-interval, ref.label="fit-and-interval", eval=FALSE, echo=TRUE}
+```
+
+```{r reported-rct-rows, comment="#>"}
+reported <- results[c("none", "both"), ]
+rownames(reported) <- c("ANOVA", "ANCOVA")
+round(reported, 3)
+```
