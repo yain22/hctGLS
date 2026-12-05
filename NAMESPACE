@@ -1,6 +1,7 @@
 export(external_regression)
 export(trial_moments)
 export(gls_fit)
+export(rct_gls_jackknife)
 export(test_and_pool)
 export(tap_variance)
 export(fixed_interval)

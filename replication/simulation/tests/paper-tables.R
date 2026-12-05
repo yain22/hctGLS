@@ -19,6 +19,7 @@ stopifnot(all(main[main$Setting == "S2", -1] == basis[basis$Basis == "Quadratic"
 # Replay both S2 bases on one archived trial. This also checks that X2 is a
 # second measured covariate and the additional term is the square of X1.
 source("replication/simulation/R/gls_methods.R")
+source("R/rct_jackknife.R")
 RNGkind("Mersenne-Twister", "Inversion", "Rejection")
 set.seed(20261119L + 300000L + 1L)
 trial <- sample_source(300L, "S2_projection", "trial")
@@ -33,4 +34,22 @@ for (k in 1:2) {
   saved <- subset(archive, scenario == "S2" & degree == k & rep == 1L & method == "design_gls")
   stopifnot(nrow(saved) == 1L, abs(saved$estimate - full[["estimate"]]) < 1e-10,
             abs(saved$halfwidth - full[["halfwidth"]]) < 1e-10)
+  trial_row <- subset(archive, scenario == "S2" & degree == k & rep == 1L & method == "trial_gls")
+  jk <- rct_gls_jackknife(trial$Y, trial$A, as.matrix(trial[study_basis(trial,k)]))
+  stopifnot(nrow(trial_row) == 1L, abs(jk[["estimate"]] - trial_row$estimate) < 1e-10,
+            abs(jk[["halfwidth"]] - trial_row$halfwidth) < 1e-10,
+            abs(jk[["joint_variance"]] - trial_row$rct_joint_variance) < 1e-10)
 }
+
+# New and historical archive formats give TAP the same joint GLS scales,
+# including when the standalone jackknife half-width differs from its Wald counterpart.
+source("R/test_pool.R")
+source("replication/simulation/R/test_pool_fits.R")
+pair <- subset(archive, scenario == "S2" & degree == 2L & rep <= 3L &
+               method %in% c("trial_gls", "design_gls"))
+historical <- pair
+trial <- historical$method == "trial_gls"
+historical$halfwidth[trial] <- qnorm(.975) * sqrt(historical$rct_joint_variance[trial])
+historical$rct_joint_variance <- NULL
+stopifnot(isTRUE(all.equal(test_pool_fits(pair, .20), test_pool_fits(historical, .20),
+                           tolerance = 1e-10)))

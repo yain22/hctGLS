@@ -4,13 +4,18 @@
 test_pool_fits <- function(fits, test_level) {
     key <- c("scenario", "degree", "rep")
     cols <- c(key, "estimate", "halfwidth")
-    trial <- fits[fits$method == "trial_gls", cols]
+    has_joint <- "rct_joint_variance" %in% names(fits)
+    trial <- fits[fits$method == "trial_gls", c(cols, if (has_joint) "rct_joint_variance")]
     full <- fits[fits$method == "design_gls", cols]
     if (anyDuplicated(trial[key]) || anyDuplicated(full[key])) stop("Repeated trial or full fit")
     paired <- merge(trial, full, by=key, suffixes=c("_trial", "_full"), all=TRUE)
     if (anyNA(paired) || any(paired$halfwidth_full <= 0)) stop("Incomplete paired GLS fits")
     z <- qnorm(.975)
-    se_trial <- paired$halfwidth_trial / z
+    # Older archives used the joint GLS Wald interval in the standalone RCT column.
+    # The current standalone jackknife interval and the TAP joint variance are separate.
+    if (has_joint && any(!is.finite(paired$rct_joint_variance) | paired$rct_joint_variance < 0))
+        stop("Missing or invalid RCT joint variance for TAP")
+    se_trial <- if (has_joint) sqrt(paired$rct_joint_variance) else paired$halfwidth_trial / z
     se_full <- paired$halfwidth_full / z
     if (any(se_trial < se_full - 1e-12*pmax(se_trial,se_full)))
         stop("Full GLS has greater sampling variance than trial-only GLS")

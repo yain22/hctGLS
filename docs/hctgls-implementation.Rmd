@@ -594,7 +594,7 @@ Rscript reproduce_tables.R
 
 Read Table 1 across a row to compare estimators on the same records. In S0 both samples select on the first covariate, \(X_1\), alone and the control mean is linear. In S1, external inclusion also favours high control outcomes. In S3, outcome-dependent selection occurs at trial entry. In S4, it acts on both sources through the same factor, so the sampled control means can agree even when trial entry violates Assumption 3. In S2 both recruitment and the control mean depend on \(X_1^2\). Its primary fit includes the quadratic term, and Table S3 removes that term on the same trials to show what changes.
 
-To generate the fits from the study seeds, use the refit commands in `replication/simulation/README.md` for Tables 1 and S3 and in `replication/simulation/paired/README.md` for Table S4. The published GLS intervals use the analytic plug-in sampling variance.
+To generate the fits from the study seeds, use the refit commands in `replication/simulation/README.md` for Tables 1 and S3 and in `replication/simulation/paired/README.md` for Table S4. Fixed-bound GLS and TAP use the analytic joint covariance. The standalone RCT-only comparator in Tables 1 and S3 uses a within-arm delete-one jackknife standard error.
 
 #### How does the choice of regression terms affect coverage? {#basis-explorer}
 

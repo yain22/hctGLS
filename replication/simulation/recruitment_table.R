@@ -16,7 +16,12 @@ labels <- c("RCT-only GLS", "Unweighted full GLS", "AIPW", "ACW", "Adaptive lass
 metrics <- c("Bias", "RMSE", "Coverage", "Width")
 key <- c("scenario", "degree", "rep", "method")
 read_fits <- function(path) {
-  x <- read.csv(path)[c(key, "estimate", "halfwidth")]
+  x <- read.csv(path)
+  if (!"rct_joint_variance" %in% names(x)) {
+    # Historical trial-only half-widths were computed from the joint GLS covariance.
+    x$rct_joint_variance <- ifelse(x$method=="trial_gls", (x$halfwidth/qnorm(.975))^2, NA_real_)
+  }
+  x <- x[c(key, "estimate", "halfwidth", "rct_joint_variance")]
   x$scenario <- substr(x$scenario, 1, 2)
   x[x$method %in% methods, ]
 }
@@ -43,10 +48,12 @@ if (length(missing)) {
 tap <- test_pool_fits(fits, test_level=.20)
 given <- fits[fits$method == "test_and_pool", ]
 if (nrow(given)) {
-  verified <- merge(given, tap, by=key, all=TRUE)
+  compare <- c(key, "estimate", "halfwidth")
+  verified <- merge(given[compare], tap[compare], by=key, all=TRUE)
   stopifnot(!anyNA(verified), max(abs(verified$estimate.x-verified$estimate.y)) < 1e-9,
             max(abs(verified$halfwidth.x-verified$halfwidth.y)) < 1e-8)
 }
+tap$rct_joint_variance <- NA_real_
 fits <- rbind(fits[fits$method != "test_and_pool", ], tap[names(fits)])
 stopifnot(!anyDuplicated(fits[key]), all(is.finite(fits$estimate)),
           all(is.finite(fits$halfwidth)), all(fits$halfwidth > 0))

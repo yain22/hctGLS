@@ -11,6 +11,7 @@ stopifnot(n>0L,n<100000L,workers>0L)
 load_methods <- function(here) {
     impl <- file.path(here,"R")
     source(file.path(impl,"gls_methods.R"),local=.GlobalEnv)
+    source(file.path(here,"..","..","R","rct_jackknife.R"),local=.GlobalEnv)
     source(file.path(impl,"aipwr_methods.R"),local=.GlobalEnv)
     source(file.path(impl,"gao_methods.R"),local=.GlobalEnv)
     gao_load_official(file.path(here,"..","..","inst","vendor","SelectiveIntegrative"))
@@ -32,6 +33,9 @@ refit <- function(j) {
                      design_gls=gls_estimate(weighted),
                      design_gls_B025=gls_estimate(weighted,B=.25),design_gls_B05=gls_estimate(weighted,B=.50))
         basis <- study_basis(trial, k)
+        joint_variance <- gls["trial_gls", "se"]^2
+        jackknife <- rct_gls_jackknife(trial$Y, trial$A, as.matrix(trial[basis]))
+        gls["trial_gls", "halfwidth"] <- jackknife[["halfwidth"]]
         aipw <- fit_aipwr(trial,external,k)
         acw <- gao_paper_acw(trial,external,basis,e=mean(trial$A))
         selective <- gao_official(trial,external,official,basis,e=mean(trial$A))
@@ -42,6 +46,7 @@ refit <- function(j) {
           estimate=c(gls[,"estimate"],aipw[["estimate"]],acw$estimate,lasso$estimate),
           halfwidth=c(gls[,"halfwidth"],aipw[["halfwidth"]],qnorm(.975)*c(acw$se,lasso$se)),
           selected_external=c(rep(NA_integer_,nrow(gls)+2L),as.integer(round(nrow(external)*lasso$retained))),
+          rct_joint_variance=c(joint_variance, rep(NA_real_, nrow(gls)+2L)),
           row.names=NULL)
     })
     do.call(rbind,rows)
@@ -61,6 +66,7 @@ run <- function() {
 fits <- do.call(rbind,run())
 tap <- test_pool_fits(fits, test_level=.20)
 tap$selected_external <- NA_integer_
+tap$rct_joint_variance <- NA_real_
 fits <- rbind(fits, tap[names(fits)])
 stopifnot(nrow(fits)==54L*n,all(is.finite(fits$estimate)),all(is.finite(fits$halfwidth)))
 dir.create(dirname(out),recursive=TRUE,showWarnings=FALSE)

@@ -676,7 +676,7 @@ stopifnot(nrow(s0) == 9L, identical(s0$confidence_level, rep(.95, 9L)))
 fixed_labels <- c("B = 0 (full borrowing)", "B = 0.25", "B = 0.50")
 labels <- c(s0$method[1:5], fixed_labels, "Test-and-pool (TAP)")
 fit_notes <- c(
-  "Subtract the component of the randomized difference in outcome means predicted by the baseline imbalance between arms. The standard error comes from the covariance of their baseline and outcome means.",
+  "All 300 randomized participants contribute to the point estimate. Subtract the component of the randomized outcome contrast predicted by baseline imbalance. For the jackknife standard error, delete each participant in turn and refit the baseline adjustment. Within each arm, centre the leave-one-out estimates at their arm-specific mean. Multiply the sum of squared deviations by (arm size - 1) / arm size. Add the two arm contributions and take the square root.",
   "Fit the external control regression with unit weights and average its predictions over the trial. Full GLS adjusts the trial contrast by the estimated coefficient on the adjusted external-minus-concurrent gap. Its standard error uses the joint covariance of all summaries.",
   "Sum the fitted score contributions from trial-treated participants, concurrent controls and external controls, then divide by the number randomized. The standard error centres scores separately in each of the three groups.",
   "Sum the trial and external residual-corrected contributions and divide by the number randomized. Calibration balances the ten baseline terms. The standard error centres contributions separately within the trial and external samples.",
@@ -705,7 +705,7 @@ estimate_formula <- c(
   paste0("\\widehat w_{", c("0", "0.25", "0.50"), "}^{\\top}Z"),
   "\\widehat\\theta_0\\,\\mathbf 1\\{|T|\\le k\\}+\\widehat\\theta_R\\,\\mathbf 1\\{|T|>k\\}")
 theta <- paste0("\\widehat\\theta_{", symbols, "}")
-radius <- c(paste0("z_{0.975}\\widehat\\sigma_{", symbols[1:6], "}"),
+radius <- c("z_{0.975}\\widehat\\sigma_{\\mathrm{JK}}", paste0("z_{0.975}\\widehat\\sigma_{", symbols[2:6], "}"),
   paste0("c_{0.05}(\\widehat u_{", symbols[7:8], "})\\widehat\\sigma_{", symbols[7:8], "}"),
   "h\\widehat\\sigma_0")
 # Use the manual's native MathML rendering for the equations inside each disclosure.
@@ -754,13 +754,14 @@ To refit this trial and write full-precision 95% endpoints, run `Rscript replica
 
 ### 4-2. External outcome shifts in the worked cohort {#all-method-shifts}
 
-Return to the age and baseline-score cohort in [Section 1](#shared-cohort). Each row gives a treatment-effect estimate and approximate 95% interval for the selected external outcome shift. RCT-only GLS uses both randomized arms. Unweighted full GLS gives each external control unit weight. The final four fits all use the design-weighted prediction. Three specify the bias allowance \(B\), and TAP uses a two-sided first-stage test of zero adjusted control gap at a 20% significance level. It selects full borrowing on nonrejection and RCT-only GLS on rejection. Its interval accounts for both branches. [TAP variance and interval](hctgls-tap.html#tap-variance) · [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
+Return to the age and baseline-score cohort in [Section 1](#shared-cohort). Each row gives a treatment-effect estimate and approximate 95% interval for the selected external outcome shift. RCT-only GLS uses both randomized arms for its point estimate and a within-arm jackknife for its standard error in all three views. Unweighted full GLS gives each external control unit weight. The final four fits all use the design-weighted prediction. Three specify the bias allowance \(B\), and TAP uses a two-sided first-stage test of zero adjusted control gap at a 20% significance level. It selects full borrowing on nonrejection and RCT-only GLS on rejection. Its interval accounts for both branches. [TAP variance and interval](hctgls-tap.html#tap-variance) · [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
 
 ```{r shared-cohort-stacks, comment="#>", class.source='fold-hide'}
 trial_x <- as.matrix(trial[terms])
 external_x <- as.matrix(external[terms])
 
-trial_stack <- trial_moments(trial$Y, trial$A, h = trial_x)
+fields <- c("estimate", "se", "lower", "upper")
+rct <- rct_gls_jackknife(trial$Y, trial$A, trial_x)[fields]
 
 unit_reg <- external_regression(external$Y, h = external_x)
 unit_stack <- trial_moments(trial$Y, trial$A, h = trial_x, external = unit_reg)
@@ -776,7 +777,6 @@ bounded <- lapply(bounds, function(B) gls_fit(design_stack, method = "fixed", B 
 names(bounded) <- sprintf("Design-weighted Borrowing GLS, B = %.2f", bounds)
 
 gls_fits <- c(list(
-  "RCT-only GLS" = gls_fit(trial_stack, method = "trial"),
   "Unweighted full GLS" = gls_fit(unit_stack, method = "full")
 ), bounded)
 gls_results <- t(vapply(gls_fits, function(fit) {
@@ -786,13 +786,12 @@ gls_results <- t(vapply(gls_fits, function(fit) {
 
 ```{r comparator-summary-table, class.source='fold-hide'}
 fits <- observed_fits
-fields <- c("estimate", "se", "lower", "upper")
 comparator_results <- t(vapply(fits, function(fit) unlist(fit[fields]), numeric(4)))
 tap_row <- function(stack) {
   fit <- test_and_pool(stack, test_level = 0.20)
   c(estimate = fit$estimate, se = NA_real_, lower = fit$lower, upper = fit$upper)
 }
-comparison <- rbind(gls_results[1:2, ], comparator_results, gls_results[-(1:2), ],
+comparison <- rbind(`RCT-only GLS` = rct, gls_results[1, , drop = FALSE], comparator_results, gls_results[-1, ],
                     `Design-weighted Borrowing GLS, TAP` = tap_row(design_stack))
 ```
 
@@ -807,14 +806,13 @@ all_method_results <- lapply(seq_along(outcome_changes), function(i) {
                                 inclusion_prob = external$pi_ext)
   unit_stack <- trial_moments(trial$Y, trial$A, h = trial_x, external = unit)
   design_stack <- trial_moments(trial$Y, trial$A, h = trial_x, external = design)
-  gls <- c(list(gls_fit(trial_stack, method = "trial"),
-                gls_fit(unit_stack, method = "full")),
+  gls <- c(list(gls_fit(unit_stack, method = "full")),
            lapply(bounds, function(B) gls_fit(design_stack, method = "fixed", B = B)))
   gls <- t(vapply(gls, function(fit) fixed_interval(fit)[fields], numeric(4)))
   rownames(gls) <- names(gls_fits)
   comparators <- t(vapply(shift_fits[[i]], function(fit) unlist(fit[fields]),
                           numeric(4)))
-  rbind(gls, comparators, `Design-weighted Borrowing GLS, TAP` = tap_row(design_stack))[rownames(comparison), fields, drop = FALSE]
+  rbind(`RCT-only GLS` = rct, gls, comparators, `Design-weighted Borrowing GLS, TAP` = tap_row(design_stack))[rownames(comparison), fields, drop = FALSE]
 })
 names(all_method_results) <- names(outcome_changes)
 ```

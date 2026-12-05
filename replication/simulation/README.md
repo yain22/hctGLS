@@ -8,11 +8,11 @@ To reproduce the numerical comparisons in the text accompanying Tables 1 and S3,
 
 ## Point estimates and 95% intervals for one trial (Figure S6)
 
-Figure S6 uses the first Table 1 replicate in S0. The trial had 200 treated participants and 100 concurrent controls. The borrowing methods also had 1,000 external controls available. The [manual plots the nine estimates and intervals together](https://yain22.github.io/hctGLS/hctgls-comparators.html#point-estimates-95-ci). The [reported values](reference/method_intervals.csv) give the point estimate and the lower and upper limits of the two-sided 95% confidence interval for each method. Table 1 evaluates 95% interval coverage across 1,000 trials per setting.
+Figure S6 uses the first Table 1 replicate in S0. The trial had 200 treated participants and 100 concurrent controls. The borrowing methods also had 1,000 external controls available. The [manual plots the nine estimates and intervals together](https://yain22.github.io/hctGLS/hctgls-comparators.html#point-estimates-95-ci). The [reported values](reference/method_intervals.csv) give the point estimate and the lower and upper limits of the two-sided 95% confidence interval for each method. The RCT-only row reports a within-arm delete-one jackknife standard error. Table 1 evaluates 95% interval coverage across 1,000 trials per setting.
 
 | Method | Point estimate | 95% CI lower | 95% CI upper |
 | --- | ---: | ---: | ---: |
-| RCT-only GLS | 0.192 | -0.029 | 0.412 |
+| RCT-only GLS | 0.192 | -0.048 | 0.431 |
 | Unweighted full GLS | 0.078 | -0.076 | 0.232 |
 | AIPW | 0.072 | -0.083 | 0.227 |
 | ACW | 0.082 | -0.072 | 0.236 |
@@ -47,7 +47,13 @@ Rscript recruitment_table.R results/informative_sampling/refitted.csv.gz
 
 The tabulator expects 1,000 replicates per setting and basis. The [paper archive](reference/paper_replicates.csv.gz) includes all nine fits on each trial, with a common replicate identifier for paired comparisons.
 
-The TAP calculation pairs the RCT-only and full design-weighted fits from each replication. Their difference has variance equal to the RCT-only variance minus the full-borrowing variance under the common GLS covariance. Dividing the absolute difference by this standard error gives the absolute adjusted-gap statistic. The tabulator then computes the same selection-adjusted critical values as the package function `test_and_pool()`. The output `test_and_pool_selection.csv` reports the percentage of replications selecting full borrowing in each setting and basis.
+For Tables 1 and S3, the RCT-only interval uses `rct_gls_jackknife()`. It leaves out each trial participant in turn, refits the baseline adjustment, and adds the two within-arm jackknife variance contributions. The point estimate uses all trial participants. The archive records this standalone interval in `halfwidth` and the first-order RCT variance from the joint GLS covariance in `rct_joint_variance` on trial-only rows. Earlier archives stored the first-order Wald half-width alone. The TAP calculation pairs the RCT-only and full design-weighted fits from each replication using the joint covariance. Their difference has variance equal to the RCT-only variance minus the full-borrowing variance under the common GLS covariance. Dividing the absolute difference by this standard error gives the absolute adjusted-gap statistic. The tabulator then computes the same selection-adjusted critical values as the package function `test_and_pool()`. The output `test_and_pool_selection.csv` reports the percentage of replications selecting full borrowing in each setting and basis.
+
+To verify the standalone RCT-only interval independently, run the following from this directory. The first 1,000 trials per setting reproduce Tables 1 and S3. A further 5,000 trials per setting use fresh seed indices 40001 through 45000. Each trial is evaluated with both the jackknife and the original first-order standard error. [Independent validation in R](validate_rct_jackknife.R). [Coverage, width and Monte Carlo errors](reference/rct_jackknife_validation.csv).
+
+```sh
+Rscript validate_rct_jackknife.R . results/rct_jackknife 4
+```
 
 Supplementary Section S2.5 and Figure S7 compare eight first-stage significance levels on the Table 1 trials, each with 200 treated patients, 100 concurrent controls and 1,000 external controls. The primary comparison uses the two-sided 20% level. The other seven levels show how borrowing frequency and coverage change as the first-stage test requires closer or looser agreement. Run `Rscript tap_screen_sensitivity.R` from this directory. The script recalibrates the 95% treatment-effect interval at each level and reports borrowing frequency, coverage, interval width and RMSE. It also evaluates Gaussian coverage across true gaps at the median fitted ratio of standard errors. [R script](tap_screen_sensitivity.R) · [Simulation results](reference/tap_screen_sensitivity.csv) · [Gaussian coverage](reference/tap_screen_gaussian.csv). Viele et al. compared 20%, 10%, 5% and 1% levels for a first-stage equality test in a historical-control example. [Viele et al. (2014), Figure 3](https://doi.org/10.1002/pst.1589)
 

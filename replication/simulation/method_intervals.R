@@ -34,7 +34,7 @@ wald <- function(fit) {
     c(estimate = fit$estimate, lower = fit$estimate - half, upper = fit$estimate + half)
 }
 out <- rbind(
-    wald(gls_fit(moments, method = "trial")),
+    rct_gls_jackknife(trial$Y, trial$A, hr, level)[c("estimate", "lower", "upper")],
     wald(gls_fit(raw, method = "full")),
     wald(aipw_fit(trial, external, terms, treatment_prob = 2/3)),
     wald(acw_fit(trial, external, terms, treatment_prob = 2/3)),
