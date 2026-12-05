@@ -12,7 +12,7 @@
 | | Section | What you can do |
 | ---: | --- | --- |
 | 1 | [Interactive materials](#interactive-materials) | Explore the GLS and comparator manuals, or compare all nine fits side by side. |
-| 2 | [Method and R manual](#method-and-r-manual) | See how the bias bound controls borrowing and how the paper calculates its intervals. |
+| 2 | [Method and R manual](#method-and-r-manual) | Fit fixed-bound GLS or test-and-pool GLS and calculate the interval for that borrowing rule. |
 | 3 | [Repository map](#repository-map) | Find the R functions, editable manuals and replication scripts. |
 | 4 | [Installation](#installation) | Install the package and its comparator dependencies. |
 | 5 | [Reproduce the simulation tables](#reproduce-the-simulation-tables) | Rebuild Tables 1, S3 and S4 with one R command. |
@@ -25,7 +25,8 @@
 
 | Manual | What you can explore | R Markdown |
 | --- | --- | --- |
-| [Design-weighted Borrowing GLS](https://yain22.github.io/hctGLS/hctgls-implementation.html) | [Choose which trial profiles to average over](https://yain22.github.io/hctGLS/hctgls-implementation.html#prediction-explorer). [Vary the bias allowance](https://yain22.github.io/hctGLS/hctgls-implementation.html#borrowing-curve-explorer) to see how far the estimate moves toward the randomized comparison. | [GLS source](docs/hctgls-implementation.Rmd) |
+| [Design-weighted Borrowing GLS (Fixed B)](https://yain22.github.io/hctGLS/hctgls-implementation.html) | Follow Algorithm S1. [Choose the trial profiles](https://yain22.github.io/hctGLS/hctgls-implementation.html#prediction-explorer) and [vary the bias bound](https://yain22.github.io/hctGLS/hctgls-implementation.html#borrowing-curve-explorer) to see how the treatment estimate changes. | [Fixed-bound source](docs/hctgls-implementation.Rmd) |
+| [Design-weighted Borrowing GLS (TAP)](https://yain22.github.io/hctGLS/hctgls-tap.html) | Follow Algorithm S2. [Change the external outcomes and first-stage level](https://yain22.github.io/hctGLS/hctgls-tap.html#tap-explorer), then compare the selected estimate and its selection-adjusted interval. | [TAP source](docs/hctgls-tap.Rmd) |
 | [AIPW, ACW and adaptive lasso](https://yain22.github.io/hctGLS/hctgls-comparators.html) | [Shift the external outcomes](https://yain22.github.io/hctGLS/hctgls-comparators.html#method-explorer). Compare the three estimates and intervals, and see how many external residuals adaptive lasso selects. | [Comparator source](docs/hctgls-comparators.Rmd) |
 | [Comparison of all methods](https://yain22.github.io/hctGLS/hctgls-comparators.html#all-methods) | Compare estimates, standard errors and 95% intervals for all nine fits on the same trial as you vary the external outcomes. | [Comparison source](docs/hctgls-comparators.Rmd) |
 
@@ -33,9 +34,9 @@
 
 ## Method and R manual
 
-Algorithm S1 fits a regression to external controls using inverse inclusion weights, averages its predictions over trial participants, and combines that prediction with the randomized arm estimates by generalized least squares (GLS). The analyst specifies `B`, a bound on the absolute bias of the predicted control mean, in outcome units. It determines how much to borrow and how to adjust the interval.
+Algorithm S1 fits a regression to external controls using inverse inclusion weights, averages its predictions over trial participants, and combines that prediction with the randomized arm estimates by generalized least squares (GLS). The analyst specifies `B`, a bound on the absolute bias of the predicted control mean, in outcome units. It determines how much to borrow and how to calibrate the interval using the analytic plug-in covariance.
 
-Design-weighted Borrowing GLS uses an **analytic plug-in variance** in the paper. The fixed-`B` intervals are calibrated to the prespecified bias allowance. The test-and-pool (TAP) variant first tests whether the adjusted control gap is zero. The simulations use a two-sided 20% significance level for this test. The CGM analysis uses 50%. TAP uses full design-weighted borrowing on nonrejection and RCT-only GLS on rejection. Its 95% interval accounts for that choice across possible true control gaps. The bootstrap is an optional clinical diagnostic. The intervals shown for DIAMOND, GOLD and CITY come from their published reports.
+Algorithm S2 uses the same design-weighted prediction and joint covariance. It tests whether the adjusted control gap is zero. The simulations use a two-sided 20% first-stage significance level and the CGM analysis uses 50%. TAP uses full borrowing on nonrejection and RCT-only GLS on rejection. Its 95% interval accounts for the choice across possible true control gaps. [Work through Algorithm S2](https://yain22.github.io/hctGLS/hctgls-tap.html#test-and-pool)
 
 The GLS manual starts with six participant records and follows the five steps of Algorithm S1 through the estimate and its bias-calibrated interval. [Participant data structure](https://yain22.github.io/hctGLS/hctgls-implementation.html#data-structure) · [Work through Algorithm S1](https://yain22.github.io/hctGLS/hctgls-implementation.html#implementation-steps) · [Editable R Markdown](docs/hctgls-implementation.Rmd)
 
@@ -118,7 +119,7 @@ round(fixed_interval(fit)[c("lower", "upper")], 3)
 # 0.777 5.666
 ```
 
-To fit TAP on the same weighted data, run `tap <- test_and_pool(trial, test_level = 0.20)`. Inspect `tap$p_value` and `tap$pooled` for the decision, and `tap$lower` and `tap$upper` for its selection-adjusted interval. The variance at a specified true control gap `delta` is `tap_variance(tap, delta)`. [TAP calculation and worked R example](https://yain22.github.io/hctGLS/hctgls-implementation.html#test-and-pool)
+To fit TAP on the same weighted data, run `tap <- test_and_pool(trial, test_level = 0.20)`. Inspect `tap$p_value` and `tap$pooled` for the decision, and `tap$lower` and `tap$upper` for its selection-adjusted interval. The variance at a specified true control gap `delta` is `tap_variance(tap, delta)`. [TAP calculation and worked R example](https://yain22.github.io/hctGLS/hctgls-tap.html#test-and-pool)
 
 The trial control mean is 3.000 and the weighted external mean is 2.333. Borrowing lowers the estimated control mean and increases the treatment contrast. The interval uses the estimated sampling covariance from these ten observations.
 
@@ -158,6 +159,8 @@ fits$adaptive_lasso$selected   # Row indices in the supplied external controls
 Each fit returns a treatment-minus-control estimate, standard error and approximate 95% interval. Li et al.’s original R routines estimate the variance ratio and use a stacked sandwich variance. The AIPW comparator here fixes the ratio at one and calculates the score variance within the three observed groups. For a runnable example with synthetic data, run `example(aipw_fit)` after loading the package. [Comparator manual and worked examples](https://yain22.github.io/hctGLS/hctgls-comparators.html) · [Li et al. supporting information](https://onlinelibrary.wiley.com/doi/abs/10.1111/biom.13583#support-information-section)
 
 ## Clinical application
+
+The bootstrap is an optional clinical diagnostic. The intervals for DIAMOND, GOLD and CITY come from their published reports.
 
 The application compares six-month HbA1c change for continuous glucose monitoring versus control. All 442 participants with complete randomized trial records contribute to the treatment comparison. We fit the external regression to 273 registry controls, then average its predictions over the 440 trial participants whose baseline profiles meet the registry criteria.
 

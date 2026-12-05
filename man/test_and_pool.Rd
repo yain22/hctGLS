@@ -3,7 +3,7 @@
 \alias{tap_variance}
 \title{Test the adjusted external discrepancy and select the GLS fit}
 \description{Selects full design-weighted or RCT-only generalized least squares
-and computes a confidence interval that accounts for the preliminary test.}
+and computes the selection-adjusted confidence interval of Supplementary Algorithm S2.}
 \usage{
 test_and_pool(moments, test_level = 0.50, level = 0.95, diagnostic = FALSE)
 

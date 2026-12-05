@@ -627,7 +627,7 @@ Adding 0.25 raises the observed external control mean by exactly 0.25 points whi
 
 ## 4. Comparison of all methods {#all-methods}
 
-The nine rows below follow the method order in Table 1. Each row gives a treatment-effect estimate and interval for the selected external outcome shift. The RCT-only GLS row uses both randomized arms. Unweighted full GLS gives each external control unit weight. The final four fits all use the design-weighted prediction. Three specify the bias allowance \(B\), and TAP uses a two-sided first-stage test of zero adjusted control gap at a 20% significance level. It selects full borrowing on nonrejection and RCT-only GLS on rejection. Its interval accounts for both branches. [TAP variance and interval](hctgls-implementation.html#tap-variance) [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
+The nine rows below follow the method order in Table 1. Each row gives a treatment-effect estimate and interval for the selected external outcome shift. The RCT-only GLS row uses both randomized arms. Unweighted full GLS gives each external control unit weight. The final four fits all use the design-weighted prediction. Three specify the bias allowance \(B\), and TAP uses a two-sided first-stage test of zero adjusted control gap at a 20% significance level. It selects full borrowing on nonrejection and RCT-only GLS on rejection. Its interval accounts for both branches. [TAP variance and interval](hctgls-tap.html#tap-variance) [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
 
 ```{r shared-cohort-stacks, comment="#>", class.source='fold-hide'}
 trial_x <- as.matrix(trial[terms])

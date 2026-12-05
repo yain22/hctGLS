@@ -1,5 +1,5 @@
 ---
-title: "Design-weighted Borrowing GLS in R"
+title: "Design-weighted Borrowing GLS with a fixed bias bound"
 output:
   html_document:
     toc: true
@@ -24,7 +24,7 @@ In a hybrid randomized trial, both randomized arms provide outcomes. External co
 | Arrange trial and external observations for an analysis | [Six participant records](#data-structure) | Supplement §S1.1, Table S2 |
 | Fit Design-weighted Borrowing GLS and calculate its interval | [Five steps with one synthetic trial](#implementation-steps) | Main §§3–4, Supplement Algorithm S1 |
 | See how the estimate changes as the bias allowance increases | [GLS estimates on one synthetic cohort](#shared-cohort) | Main §5, Table 1 |
-| Fit test-and-pool and quantify uncertainty after the disagreement test | [TAP rule](#test-and-pool), [variance at a specified gap](#tap-variance), [interval over all gaps](#tap-interval) | Main Table 1, Supplement §S2.5 |
+| Use a first-stage test to decide whether to borrow | [Separate interactive TAP manual](hctgls-tap.html#test-and-pool) | Main Table 1, Supplement §S2.5, Algorithm S2 |
 | Recover the numerical results reported in the paper | [Simulation tables](#reproduce-the-paper-tables) or [CGM application](#clinical-application) | Table 1, Tables S3–S5, Figures 2 and S12 |
 
 [Editable R Markdown source](hctgls-implementation.Rmd)
@@ -145,7 +145,7 @@ For example, suppose that among eligible people at one profile, control outcomes
 
 Even with valid design weights, the analyst must choose the baseline terms used for prediction. Let \(q_F(x)=h(x)^\top\gamma_F\) be the least-squares projection under the eligible-population law \(F\). Its trial average is \(\eta_E=E_R\{q_F(X)\}\), estimated by \(M\). The population prediction error is \(\delta_P=\eta_E-\mu_0\). Under Assumption 3, this error is zero if either the eligible control mean or the trial recruitment probability lies in the span of the fitted terms (main Proposition 1). A positive \(\delta_P\) means overprediction. Choose \(B\), in outcome units, before fitting the model. The observed gap \(M-\bar Y_C\) includes sampling error and by itself cannot establish a bound on \(|\delta_P|\).
 
-## 2. hctGLS implementation steps {#implementation-steps}
+## 2. Algorithm S1. GLS with a fixed bias bound {#implementation-steps}
 
 The next five steps implement Supplementary Algorithm S1 for a synthetic trial with 12 randomized participants and eight external controls. Before fitting, specify the baseline terms, confidence level \(1-\alpha\), and a bound \(B\) in outcome units independently of the analysis records. Here \(1-\alpha=0.95\) and \(B=0.50\). Both samples measure the same continuous baseline covariate, \(x\).
 
@@ -564,111 +564,11 @@ round(c(external_coefficient = fit_025$external_coefficient,
 
 At `B = 0.25` the printed coefficient gives the change in the estimated contrast per one-unit increase in the predicted control outcome, holding the fitted weights and trial summaries fixed. Multiplying its absolute value by 0.25 gives the maximum allowed bias in the contrast. The output also gives the analytic plug-in standard error and the critical value for the interval. Prespecify the primary allowance in outcome units.
 
-### Test-and-pool (TAP) with the design-weighted prediction {#test-and-pool}
+### Test-and-pool (Algorithm S2) {#test-and-pool}
 
-TAP uses the same design-weighted external regression, trial participants and analytic joint covariance as the fixed-\(B\) fits. Its borrowing decision uses the adjusted control gap. Write \(J=\bar b_T-\bar b_C\) for the observed baseline imbalance and \(D=M-\bar Y_C\) for the difference between the design-weighted prediction and the concurrent control mean. Randomization gives \(EJ=0\). Subtracting \(\operatorname{cov}(D,J)\operatorname{var}(J)^{-1}J\) from \(D\) removes the component associated with this imbalance. The resulting \(D_*\) estimates the population prediction error \(\delta_P\), with sampling variance \(s_*^2\). The implementation uses the corresponding entries of the fitted joint covariance. With an intercept alone, \(D_*=M-\bar Y_C\).
+The [separate TAP manual](hctgls-tap.html#test-and-pool) starts with this same design-weighted prediction and joint covariance. Run the two-sided test, see which GLS estimate it selects, and calculate the treatment-effect interval for that selection rule.
 
-Let \(\widehat\theta_R\) be the RCT-only GLS contrast and \(\omega=-\operatorname{cov}(\widehat\theta_R,D_*)/s_*^2\). Full borrowing gives \(\widehat\theta_0=\widehat\theta_R+\omega D_*\). The first stage is a two-sided test of zero adjusted control gap, \(H_0:\delta_P=0\). Table 1 fixes its significance level at \(\eta=0.20\). With \(T=D_*/\widehat s_*\) and \(k=\Phi^{-1}(0.90)\simeq 1.2816\),
-
-$$
-\widehat\theta_{\mathrm{TAP}}=
-\begin{cases}
-\widehat\theta_0, & |T|\leq k,\\
-\widehat\theta_R, & |T|>k .
-\end{cases}
-$$
-
-At this level TAP borrows when the absolute adjusted gap is at most 1.2816 times its estimated standard error. Under a zero population gap and the Gaussian model with known variance, this rule borrows with probability 0.80. Supplementary Figure S7 compares eight first-stage significance levels, each with its own calibration for a 95% treatment-effect interval. Viele et al. compared 20%, 10%, 5% and 1% levels for a first-stage equality test in a historical-control example. [Viele et al. (2014), Figure 3](https://doi.org/10.1002/pst.1589)
-
-The first branch uses the full design-weighted adjustment, corresponding to \(B=0\). The second uses the randomized arms alone. The first-stage test compares the control predictions, while the estimate and interval below concern the treatment effect \(\theta\). A nonrejection permits borrowing under this rule even when the test has little power to detect a discrepancy.
-
-```{r tap-fit, comment="#>"}
-tap <- test_and_pool(design_stack, test_level = 0.20, level = 0.95)
-unlist(tap[c("D", "gap_se", "T", "p_value", "pooled", "estimate", "lower", "upper")])
-```
-
-#### Sampling variance at a specified true control gap {#tap-variance}
-
-The variance describes what would happen if the study and its borrowing decision were repeated at the same true \(\delta_P\). In the working Gaussian model, initially treat the covariance as known. Set \(t=\delta_P/s_*\), \(\sigma_0^2=\operatorname{var}(\widehat\theta_0)\) and \(T=D_*/s_*\). Then \(T\sim N(t,1)\). By the definition of \(\omega\),
-
-$$
-\operatorname{cov}(\widehat\theta_0,D_*)=
-\operatorname{cov}(\widehat\theta_R,D_*)+\omega s_*^2=0 .
-$$
-
-Joint normality therefore makes \(\widehat\theta_0\) independent of \(T\). Starting at the full fit, the rule subtracts the adjustment \(\omega s_* T\) precisely when it rejects. Put \(K=T\,\mathbf 1\{|T|>k\}\). This gives
-
-$$
-\widehat\theta_{\mathrm{TAP}}=\widehat\theta_0-\omega s_*K,\qquad
-\operatorname{var}_{\delta_P}(\widehat\theta_{\mathrm{TAP}})
-=\sigma_0^2+(\omega s_*)^2\{E_t(K^2)-[E_t(K)]^2\}.
-$$
-
-To evaluate the moments, write \(a=-k-t\), \(b=k-t\), and \(p=\Phi(b)-\Phi(a)\), the probability of borrowing. Here \(\phi\) is the standard normal density and \(\Phi\) its distribution function. Computing the moments of \(K-t\) avoids subtracting two large numbers when the gap is large. On rejection \(K-t=T-t\), and on pooling \(K-t=-t\). Integrating over the two normal tails gives
-
-$$
-\begin{aligned}
-m_1&=E_t(K-t)=\phi(b)-\phi(a)-t p,\\
-m_2&=E_t\{(K-t)^2\}=1-p+b\phi(b)-a\phi(a)+t^2p,\\
-\operatorname{var}_t(K)&=m_2-m_1^2.
-\end{aligned}
-$$
-
-The R function substitutes the analytic estimates of \(\sigma_0\), \(\omega s_*\) and \(s_*\), and evaluates \(t\) at each supplied population discrepancy. The argument `delta` is in **outcome units**. At \(\delta_P=0\), the variance multiplier on \((\omega s_*)^2\) is \(0.20+2k\phi(k)\), about 0.650. Under exact agreement the first-stage test selects RCT-only in 20% of repeated Gaussian trials. As \(|\delta_P|/s_*\) grows, the rejection probability tends to one and the variance tends to \(\sigma_0^2+(\omega s_*)^2=\operatorname{var}(\widehat\theta_R)\).
-
-```{r tap-variance-profile, comment="#>"}
-delta <- c(0, tap$gap_se, 2 * tap$gap_se, 4 * tap$gap_se)
-v <- tap_variance(tap, delta = delta)
-data.frame(true_gap = delta, gap_in_SEs = delta / tap$gap_se,
-           variance = v, standard_error = sqrt(v))
-```
-
-Each row answers a different scientific assumption about the true control gap. Using the observed \(D_*\) to choose that assumption introduces the same noisy decision a second time. In particular, an observed \(T\) near the cutoff gives limited information about the true standardized gap \(t\). Variance also describes dispersion around the estimator's own mean. Its bias for \(\theta\) is \(\omega s_*\{t-E_t(K)\}\), so variance alone does not determine treatment-effect coverage.
-
-#### The interval reported for TAP {#tap-interval}
-
-The tables use one interval procedure across all possible true gaps. In the Gaussian model the full fit has mean \(\theta+\omega\delta_P\). Write \(Z=(\widehat\theta_0-\theta-\omega\delta_P)/\sigma_0\) and \(r=\omega s_*/\sigma_0\). Then \(Z\sim N(0,1)\) independently of \(T\), and the error in units of the full-fit standard error is \(Z+r(t-K)\). For a proposed half-width \(h\), its coverage at \(t\) is
-
-$$
-C_t(h)=E_t\!\left[\Phi\{h-r(t-K)\}-\Phi\{-h-r(t-K)\}\right].
-$$
-
-The implementation integrates over the normal gap statistic and chooses \(h\) such that \(\inf_{t\in\mathbb R} C_t(h)\geq0.95\). It returns \(\widehat\theta_{\mathrm{TAP}}\pm h\widehat\sigma_0\). The coverage property applies to the Gaussian experiment with known covariance. Estimating that covariance gives the plug-in interval used in the simulations and clinical analysis. Its half-width is calibrated directly and dividing it by 1.96 does not recover the TAP standard error.
-
-The calibration allows for intermediate discrepancies even in settings where TAP often selects RCT-only. At a given level the TAP and RCT-only point estimates coincide in every trial that rejects the null, while their interval widths can differ because TAP accounts for both possible first-stage decisions. Table S4 compares the calibrated interval with the ordinary interval from the selected fit on the same point estimates.
-
-
-#### How does the first-stage significance level affect coverage? {#tap-screen-sensitivity}
-
-```{r tap-simulation-results, include=FALSE}
-reference <- file.path("replication", "simulation", "reference")
-if (!dir.exists(reference)) reference <- file.path("..", reference)
-sensitivity <- read.csv(file.path(reference, "tap_screen_sensitivity.csv"))
-primary <- subset(sensitivity, screen_level == 0.20 & setting != "Overall")
-primary <- primary[order(primary$setting), ]
-validation <- read.csv(file.path(reference, "tap_screen_validation.csv"))
-validation <- validation[order(validation$setting), ]
-stopifnot(identical(primary$setting, paste0("S", 0:4)), identical(validation$setting, primary$setting),
-          all(validation$screen == 0.20), all(validation$replicates == 5000L))
-```
-
-Each scenario in Supplementary Figure S7 uses the same 1,000 trials at all eight first-stage significance levels. Each trial has 200 treated participants, 100 concurrent controls and 1,000 external controls. Raising the first-stage significance level requires closer agreement before borrowing, and the treatment-effect interval is recalibrated to 95% at each level. At the 20% level, the percentages of trials that borrowed were `r paste(sprintf("%.1f%%", primary$pool_pct), collapse = ", ")` in S0 through S4, respectively. [Download Figure S7](tap-screen-coverage.pdf)
-
-The table compares TAP with RCT-only GLS on the same Table 1 trials. Both RMSEs use the true treatment effect of zero. Positive reductions indicate lower RMSE for TAP. The sensitivity CSV reports TAP RMSE, borrowing frequency, coverage and mean interval width separately at each of the eight first-stage levels. [Download the eight-level results](tap-screen-sensitivity.csv)
-
-```{r tap-rmse-comparison, echo=FALSE}
-paper_fits <- read.csv(file.path(reference, "paper_replicates.csv.gz"))
-rct <- subset(paper_fits, method == "trial_gls" & degree == ifelse(scenario == "S2", 2L, 1L))
-rct_rmse <- tapply(rct$estimate^2, rct$scenario, function(x) sqrt(mean(x)))
-trial_rmse <- unname(rct_rmse[primary$setting])
-comparison <- data.frame(Setting = primary$setting, `RCT-only RMSE` = trial_rmse,
-                         `TAP RMSE` = primary$rmse,
-                         `RMSE reduction (%)` = 100 * (1 - primary$rmse / trial_rmse),
-                         check.names = FALSE)
-knitr::kable(comparison, digits = c(0, 3, 3, 1))
-```
-
-For an independent check at the fixed 20% first-stage level, we generated 5,000 fresh trials per scenario with the same group sizes. Coverage was `r paste(sprintf("%.2f%%", validation$coverage_percent), collapse = ", ")` in S0 through S4, respectively. The mean across settings was `r sprintf("%.2f%%", mean(validation$coverage_percent))`. Across settings, Monte Carlo standard errors ranged from `r sprintf("%.2f", min(validation$coverage_mcse_pp))` to `r sprintf("%.2f", max(validation$coverage_mcse_pp))` percentage points.
+[Try the borrowing decision](hctgls-tap.html#tap-explorer) · [Sampling variance at a specified gap](hctgls-tap.html#tap-variance){#tap-variance} · [Selection-adjusted interval](hctgls-tap.html#tap-interval){#tap-interval} · [First-stage sensitivity](hctgls-tap.html#tap-screen-sensitivity){#tap-screen-sensitivity}
 
 ## 6. Reproduce the manuscript results {#paper-results}
 
@@ -707,10 +607,9 @@ local({
   s3 <- read.csv(table_path, check.names = FALSE)
   coverage <- s3[s3$Metric == "Coverage", ]
   coverage <- coverage[match(c("Linear", "Quadratic"), coverage$Basis), ]
-  columns <- c("RCT-only GLS", "Design-weighted B=0", "Design-weighted B=0.25", "Design-weighted B=0.50",
-               "TAP")
-  labels <- c("RCT-only GLS", "B = 0 (Full borrowing)", "B = 0.25", "B = 0.50", "TAP")
-  keys <- c("rct", "full", "b025", "b050", "tap")
+  columns <- c("RCT-only GLS", "Design-weighted B=0", "Design-weighted B=0.25", "Design-weighted B=0.50")
+  labels <- c("RCT-only GLS", "B = 0 (Full borrowing)", "B = 0.25", "B = 0.50")
+  keys <- c("rct", "full", "b025", "b050")
   tags <- htmltools::tags
 
   controls <- lapply(seq_along(keys), function(i) {
@@ -741,7 +640,7 @@ local({
 })
 ```
 
-All four borrowing choices use the external design weights. TAP chooses between full borrowing and RCT-only using the adjusted gap. Full borrowing sets \(B=0\). The [interval example](#interval-explorer) shows how the critical value is calculated for an individual fit.
+The three fixed-bound fits use the same design-weighted external prediction. Full borrowing sets \(B=0\). The [interval example](#interval-explorer) shows how to calculate the critical value for an individual fit.
 
 ### Clinical application {#clinical-application}
 
