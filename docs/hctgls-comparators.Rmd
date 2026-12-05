@@ -1,0 +1,251 @@
+---
+title: "Using AIPW, ACW and adaptive lasso with external controls"
+output:
+  html_document:
+    toc: true
+    toc_depth: 3
+    number_sections: false
+    theme: readable
+    highlight: tango
+    math_method: mathml
+    self_contained: true
+    code_folding: show
+    code_download: true
+    css: implementation.css
+lang: en
+---
+
+```{=html}
+<style>
+.comparator-shift .shift-panel { display: none; margin: .7em 0 1em; }
+#shift-minus:checked ~ .shift-minus,
+#shift-observed:checked ~ .shift-observed,
+#shift-plus:checked ~ .shift-plus { display: block; }
+.shift-panel ul { list-style: none; padding: 0; }
+.shift-panel li { padding: .5em 0 .6em; border-bottom: 1px solid #d5e0e3; }
+.shift-panel li strong { display: block; }
+.shift-panel .ci-track { position: relative; margin: .45em 0; height: .9em; background: #edf2f3; }
+.shift-panel .ci-range { position: absolute; top: 44%; height: 2px; background: #125a66; }
+.shift-panel .ci-point { position: absolute; top: 50%; width: .65em; height: .65em; border-radius: 50%; transform: translate(-50%, -50%); background: #125a66; }
+.shift-panel .axis { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+@media print { .comparator-shift .shift-panel { display: block !important; } }
+</style>
+```
+
+A randomized trial supplies a treated arm and a concurrent control arm. When an independent external sample supplies additional control outcomes, which of those outcomes should influence the treatment estimate? This guide fits the three comparator methods in Supplementary Section S2.5 to the same trial. You can change the external outcomes in the [interactive example](#method-explorer) to see how each estimate and its interval respond.
+
+[Design-weighted Borrowing GLS manual](hctgls-implementation.html#implementation-steps) · [Editable R Markdown for this guide](hctgls-comparators.Rmd)
+
+## 1. Prepare the two samples {#shared-cohort}
+
+Download and unzip the package source. Start R in the directory containing `DESCRIPTION`. Install the package and its suggested comparator dependencies once. The three comparator functions require `hctGLS` version 0.2.0 or later.
+
+```r
+install.packages("remotes")
+remotes::install_local(".", dependencies = TRUE, upgrade = "never")
+```
+
+Each row represents one participant. The outcome \(Y\) must have the same definition, units and follow-up time in both sources. The treatment contrast is \(\theta=E_R\{Y^{(1)}-Y^{(0)}\}\), the mean effect among trial participants. Trial membership is indicated by \(R=1\), external membership by \(R=0\). The functions infer \(R\) from which data frame contains the row.
+
+| R input | Records to supply |
+|:---|:---|
+| `trial` | The randomized participants \(\mathcal R\), with numeric `Y`, assignment `A` (1 for treatment, 0 for concurrent control) and prespecified baseline covariates. |
+| `external` | The sampled external controls \(\mathcal E\), with `Y` and the same baseline variables. If supplied, `A` must be 0 throughout. |
+| `covariates` | Names of the shared baseline columns. Use consistent coding and complete observations. Factors are coded jointly. To include a quadratic term, add that column to both data frames. |
+| `treatment_prob` | The known, constant probability \(e=\pi_A\) of assignment to treatment within the trial. Use 0.5 for equal randomization. |
+
+Use `outcome` and `treatment` to specify other column names. In the example below, 80 trial participants receive treatment and 80 receive control. Treatment lowers the follow-up change by 0.35 points in the data-generating model. External records with larger outcomes are more likely to be sampled even at the same age and baseline score. All three comparator fits use the resulting two data frames.
+
+```{r shared-cohort-data, comment="#>"}
+library(hctGLS)
+set.seed(42)
+
+make_baseline <- function(n) {
+  data.frame(age = runif(n, 18, 65), baseline = rnorm(n, 7.5, 0.7))
+}
+control_change <- function(d) {
+  0.015 * (d$age - 40) - 0.25 * (d$baseline - 7.5) +
+    rnorm(nrow(d), sd = 0.6)
+}
+
+trial <- make_baseline(160)
+trial$A <- sample(rep(0:1, each = 80))
+trial$Y <- control_change(trial) - 0.35 * trial$A
+
+candidates <- make_baseline(600)
+candidates$Y <- control_change(candidates)
+candidates$pi_ext <- plogis(-0.4 + 1.1 * candidates$Y)
+external <- candidates[runif(nrow(candidates)) < candidates$pi_ext, ]
+
+terms <- c("age", "baseline")
+c(treated = sum(trial$A == 1), concurrent = sum(trial$A == 0),
+  external = nrow(external))
+```
+
+The known external inclusion probabilities `pi_ext` are used later for the [GLS reference rows](#all-methods). The three comparator functions take the observed trial and external records and the names of the baseline variables. The [six-record illustration](hctgls-implementation.html#data-structure) shows how to split a participant table into these two data frames.
+
+## 2. Fit the comparator methods {#comparators}
+
+The full-borrowing interpretation of AIPW and ACW assumes that, at a shared baseline profile \(x\), concurrent and sampled external controls have the same conditional mean, \(m_{1,0}(x)=m_0(x)\), and requires adequate covariate overlap. Outcome-dependent sampling in this example can violate that equality. The adaptive-lasso approach allows discrepancies and selects which external outcome residuals to use. Here a residual is the difference between a participant's observed outcome and the fitted control mean at that participant's covariates.
+
+### Augmented inverse probability weighting (AIPW) {#aipw}
+
+Use `aipw_fit()` for the manuscript's implementation of Li et al., Section 2.4. It fits \(\widehat m_1(x)\) in the treated arm and \(\widehat m_P(x)\) in the pooled concurrent and external controls. After averaging the two fitted outcomes over trial participants, it adds residual corrections. A logistic regression on the baseline terms estimates \(p(x)=\Pr(R=1\mid X=x)\) among the assembled records. This fitted trial-membership probability determines the weight on each control residual. The manuscript fixes the working control-variance ratio at one. [Li et al. (2023)](https://doi.org/10.1111/biom.13583)
+
+```{r comparator-aipw-diagnostics, comment="#>"}
+aipw <- aipw_fit(trial, external, covariates = terms, treatment_prob = 0.5)
+unlist(aipw[c("source_p_min", "source_p_max", "clipped_count")])
+```
+
+The first two values give the range of fitted trial-membership probabilities across both sources before truncation. The third counts the values truncated to \([10^{-6}, 1-10^{-6}]\) for the weighting calculation. For example, a probability close to one identifies a baseline profile predicted to occur mainly in the trial. To assess overlap, also examine the baseline distributions by source.
+
+The standard error uses the variability of the score within each of the three groups (treated, concurrent control and external control), holding group sizes and fitted nuisance quantities fixed. Li et al.'s supporting R routines estimate the control-variance ratio and use a joint estimating-equation variance. These choices can change the estimate or interval when comparing software. [Original article and supporting information](https://doi.org/10.1111/biom.13583)
+
+### Augmented calibration weighting (ACW) {#acw}
+
+Use `acw_fit()` for Gao et al.'s equation (1) with the constant control-variance ratio in their Remark 1. Each randomized arm supplies its own outcome regression. The concurrent-control fit \(\widehat m_{1,0}(x)\) supplies the prediction in each external residual \(Y_j-\widehat m_{1,0}(X_j)\). ACW estimates positive calibration weights \(q_j\) from the assembled covariates so that the weighted external totals for the intercept and baseline terms equal the trial totals. [Gao et al. (2025)](https://doi.org/10.1093/biomet/asae069)
+
+```{r comparator-acw-diagnostics, comment="#>"}
+acw <- acw_fit(trial, external, covariates = terms, treatment_prob = 0.5)
+unlist(acw[c("variance_ratio", "calibration_error")])
+```
+
+`variance_ratio` is \(r\) in Section S2.5, the concurrent-control mean squared residual divided by the external mean squared residual, using the same concurrent-control regression in both groups. A ratio below one gives less weight to external residuals than a ratio of one at the same calibration weights. `calibration_error` is the largest absolute discrepancy between calibrated and target totals, in the original units of the terms. A value close to zero confirms that the selected baseline terms balance. Whether control outcomes are comparable given those terms remains a substantive assumption for both ACW and AIPW.
+
+The ACW standard error centres the score contributions separately within the trial and external samples, holding fitted quantities fixed. The manuscript's residual-based ratio and this variance calculation are the choices implemented by `acw_fit()`. Gao et al.'s software also reports an ACW fit using its own ratio and variance calculation. [Authors' R source](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c/R)
+
+### Adaptive lasso {#adaptive-lasso}
+
+Use `adaptive_lasso_fit()` for the pre-matching comparator in Supplementary Section S2.5. Gao et al.'s published equation (2) penalizes the fitted difference between the external and concurrent control means at \(X_j\). Their equation (3) borrows residuals for external records whose penalized difference is zero. The authors' version 0.5 software uses the fitted mean difference \(g_j=\widehat m_E(X_j)-\widehat m_{1,0}(X_j)\) to set the penalty weight, then applies that penalty to the individual external residual \(z_j=Y_j-\widehat m_{1,0}(X_j)\). A small \(|g_j|\) favours a zero fitted deviation. All external covariates enter calibration. [Gao et al. (2025), Section 2.3](https://doi.org/10.1093/biomet/asae069) · [Version 0.5 source used in the manuscript](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c)
+
+```{r comparator-lasso-diagnostics, comment="#>"}
+lasso <- adaptive_lasso_fit(trial, external, covariates = terms,
+                            treatment_prob = 0.5)
+lasso$n_external_used
+head(lasso$selected)     # Row positions in the supplied external data frame
+lasso$warnings          # Messages returned by the upstream fit
+```
+
+`selected` gives the row positions of the retained set \(\mathcal K\) in `external`, and `n_external_used` gives its size \(n_K\). The software includes an external residual when its absolute fitted deviation is below \(10^{-8}\). With equally sized randomized arms, the matching cap in Step 4 of Gao et al.'s Algorithm 1 would retain zero external controls. The manuscript therefore reports `acw.lasso` before that matching step. When lasso selection itself is empty, the function returns the software's augmented RCT-only estimate and standard error.
+
+## 3. Explore a change in external outcomes {#method-explorer}
+
+Suppose every sampled external control's outcome had been recorded 0.25 points higher or lower. Choose an offset below. The trial data, external participants and baseline covariates stay fixed, and each comparator is refitted after shifting the external outcomes. The dot is the estimate, and the line is its approximate 95% interval. All panels share the same outcome scale.
+
+```{r shifted-fits, class.source='fold-hide', comment="#>"}
+observed_fits <- list(AIPW = aipw, ACW = acw, "Adaptive lasso" = lasso)
+shift_fits <- lapply(c(-0.25, 0, 0.25), function(offset) {
+  if (offset == 0) return(observed_fits)
+  shifted <- external
+  shifted$Y <- shifted$Y + offset
+  list(AIPW = aipw_fit(trial, shifted, covariates = terms, treatment_prob = 0.5),
+       ACW = acw_fit(trial, shifted, covariates = terms, treatment_prob = 0.5),
+       "Adaptive lasso" = adaptive_lasso_fit(trial, shifted, covariates = terms,
+                                             treatment_prob = 0.5))
+})
+```
+
+```{r shifted-explorer, results='asis', echo=FALSE}
+tags <- htmltools::tags
+limits <- unlist(lapply(shift_fits, function(fits) {
+  unlist(lapply(fits, function(fit) c(fit$lower, fit$upper)))
+}))
+axis_range <- c(floor(10 * min(limits, 0)), ceiling(10 * max(limits, 0))) / 10
+position <- function(value) 100 * (value - axis_range[1]) / diff(axis_range)
+states <- c("minus", "observed", "plus")
+choices <- c("Subtract 0.25", "Observed outcomes", "Add 0.25")
+controls <- lapply(seq_along(states), function(i) {
+  id <- paste0("shift-", states[i])
+  htmltools::tagList(
+    tags$input(type = "radio", name = "external-outcome-shift", id = id,
+               checked = if (states[i] == "observed") "checked",
+               `aria-controls` = paste0(id, "-results")),
+    tags$label(`for` = id, choices[i]))
+})
+panels <- lapply(seq_along(states), function(i) {
+  fits <- shift_fits[[i]]
+  rows <- lapply(names(fits), function(method) {
+    f <- fits[[method]]
+    count_label <- if (method == "Adaptive lasso") "External residuals selected" else "External residuals used"
+    fmt <- sprintf("Estimate %.3f, 95%% interval (%.3f, %.3f). %s %d of %d.",
+                   f$estimate, f$lower, f$upper, count_label, f$n_external_used, nrow(external))
+    tags$li(tags$strong(method),
+      tags$div(class = "ci-track", `aria-hidden` = "true",
+        tags$span(class = "ci-range", style = sprintf("left:%.3f%%;width:%.3f%%",
+                  position(f$lower), position(f$upper) - position(f$lower))),
+        tags$span(class = "ci-point", style = sprintf("left:%.3f%%", position(f$estimate)))),
+      tags$span(fmt))
+  })
+  tags$div(class = paste("shift-panel", paste0("shift-", states[i])),
+    id = paste0("shift-", states[i], "-results"),
+    tags$strong(choices[i]), tags$ul(rows),
+    tags$div(class = "axis", tags$span(sprintf("%.1f", axis_range[1])),
+             tags$span(sprintf("%.1f", axis_range[2]))),
+    tags$p("Treatment minus control (outcome units)"))
+})
+figure <- tags$fieldset(class = "allowance-explorer comparator-shift",
+  tags$legend("Change in each external outcome"), controls, panels)
+cat("```{=html}\n", as.character(figure), "\n```\n", sep = "")
+```
+
+Adding 0.25 raises the observed external control mean by exactly 0.25 points while the trial arm means stay fixed. AIPW and ACW both move towards a more negative treatment-minus-control contrast. The two methods weight control residuals differently, and ACW also re-estimates its variance ratio. Adaptive lasso selects `r shift_fits[[2]][["Adaptive lasso"]]$n_external_used` external residuals with the observed outcomes and `r shift_fits[[3]][["Adaptive lasso"]]$n_external_used` after adding 0.25. Its estimate changes little in this cohort.
+
+## 4. Compare all nine fits on the example cohort {#all-methods}
+
+The nine rows below follow the method order in Table 1. Each row gives a treatment effect and interval for the original synthetic cohort. The RCT-only GLS row uses both randomized arms. Unweighted full GLS gives each external control unit weight. The remaining four GLS fits use the known external inclusion probabilities and vary the bias allowance \(B\), with \(B=0\) giving full borrowing. [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
+
+```{r shared-cohort-stacks, comment="#>", class.source='fold-hide'}
+trial_x <- as.matrix(trial[terms])
+external_x <- as.matrix(external[terms])
+
+trial_stack <- trial_moments(trial$Y, trial$A, h = trial_x)
+
+unit_reg <- external_regression(external$Y, h = external_x)
+unit_stack <- trial_moments(trial$Y, trial$A, h = trial_x, external = unit_reg)
+
+design_reg <- external_regression(external$Y, h = external_x,
+                                  inclusion_prob = external$pi_ext)
+design_stack <- trial_moments(trial$Y, trial$A, h = trial_x, external = design_reg)
+```
+
+```{r shared-cohort-gls, comment="#>", class.source='fold-hide'}
+bounds <- c(0, 0.10, 0.25, 0.50)
+bounded <- lapply(bounds, function(B) gls_fit(design_stack, method = "fixed", B = B))
+names(bounded) <- sprintf("Design-weighted Borrowing GLS, B = %.2f", bounds)
+
+gls_fits <- c(list(
+  "RCT-only GLS" = gls_fit(trial_stack, method = "trial"),
+  "Unweighted full GLS" = gls_fit(unit_stack, method = "full")
+), bounded)
+gls_results <- t(vapply(gls_fits, function(fit) {
+  fixed_interval(fit)[c("estimate", "se", "lower", "upper")]
+}, numeric(4)))
+```
+
+```{r comparator-summary-table, comment="#>"}
+fits <- observed_fits
+fields <- c("estimate", "se", "lower", "upper")
+comparator_results <- t(vapply(fits, function(fit) unlist(fit[fields]), numeric(4)))
+comparison <- rbind(gls_results[1:2, ], comparator_results, gls_results[-(1:2), ])
+round(comparison, 3)
+```
+
+Here AIPW and ACW use all `r nrow(external)` external controls. The adaptive lasso selects `r lasso$n_external_used` and estimates a contrast of `r sprintf("%.3f", lasso$estimate)` outcome units. How much the selected controls shift the estimate depends on their weights and their residuals.
+
+For the three comparator rows, `lower` and `upper` are approximate 95% limits formed as the estimate plus or minus \(1.96\) times the method's standard error. For adaptive lasso, `se` is the authors' pre-matching software standard error. Table S4 of the supplement also examines an interval centred at **the same lasso estimate** using an augmented RCT-only standard error. That simulation diagnostic illustrates the effect of the standard error after selection. In the setting where only the high group differed, coverage was 72.5% with the software standard error and 94.0% with the RCT-only standard error.
+
+## 5. Reproduce the manuscript comparisons
+
+The worked cohort above illustrates one fit. Table 1 and Tables S3 and S4 summarize repeated simulated trials. From the repository root, run the following in R to recreate the three tables from the archived fits.
+
+```r
+source("reproduce_tables.R")
+```
+
+The R tables are written to `results/tables/`. Table 1 compares the methods across five sampling settings, Table S3 varies the regression terms in S2, and Table S4 studies interval coverage after selection and under unequal randomization. The clinical analysis reports the comparator estimates in Table S5. [Manuscript replication details](hctgls-implementation.html#paper-results) · [Clinical application](hctgls-implementation.html#clinical-application)
+
+To rebuild this interactive guide, install the R packages `rmarkdown`, `knitr` and `htmltools`, and make Pandoc available to R. From the same directory run
+
+```r
+rmarkdown::render("docs/hctgls-comparators.Rmd")
+```

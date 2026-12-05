@@ -1,5 +1,5 @@
 ---
-title: "Using hctGLS for external-control borrowing"
+title: "Design-weighted Borrowing GLS in R"
 output:
   html_document:
     toc: true
@@ -21,10 +21,12 @@ In a hybrid randomized trial, both randomized arms provide outcomes. External co
 |:--|:--|:--|
 | Arrange trial and external observations for an analysis | [Six participant records](#data-structure) | Supplement §S1.1, Table S2 |
 | Fit Design-weighted Borrowing GLS and calculate its interval | [Five steps with one synthetic trial](#implementation-steps) | Main §§3–4, Supplement Algorithm S1 |
-| Fit the nine Table 1 estimators to the same synthetic cohort | [Shared cohort](#shared-cohort) and [comparator functions](#comparators) | Main §5, Supplement §S2.5 |
+| See how the estimate changes as the bias allowance increases | [GLS estimates on one synthetic cohort](#shared-cohort) | Main §5, Table 1 |
 | Recover the numerical results reported in the paper | [Simulation tables](#reproduce-the-paper-tables) or [CGM application](#clinical-application) | Table 1, Tables S3–S5, Figures 2 and S11 |
 
 [Editable R Markdown source](hctgls-implementation.Rmd)
+
+The [companion manual](hctgls-comparators.html#method-explorer){#comparators} uses the same cohort to illustrate [AIPW](hctgls-comparators.html#aipw){#aipw}, [ACW](hctgls-comparators.html#acw){#acw} and [adaptive lasso](hctgls-comparators.html#adaptive-lasso){#adaptive-lasso} and to [compare all nine estimates](hctgls-comparators.html#all-methods){#all-methods}.
 
 ## 1. Data and notation
 
@@ -114,33 +116,27 @@ The two external records suffice for an intercept-only prediction. Their weighte
 
 ### Installation and function arguments
 
-Download the hctGLS source repository (**Code → Download ZIP** on GitHub) and unzip it. Start R in the directory containing both `DESCRIPTION` and `reproduce_tables.R`. Install the package and the dependencies for the three comparator methods once. The same directory is the starting point for the manuscript replication commands. [Find the hctGLS repository on GitHub](https://github.com/search?q=hctGLS+in%3Aname+language%3AR&type=repositories)
+Download the hctGLS source repository (**Code → Download ZIP** on GitHub) and unzip it. Start R in the directory containing both `DESCRIPTION` and `reproduce_tables.R`, then install the package. Use that directory for the replication commands at the end of the guide. [Find the hctGLS repository on GitHub](https://github.com/search?q=hctGLS+in%3Aname+language%3AR&type=repositories)
 
 ```r
 install.packages("remotes")
-remotes::install_local(".", dependencies = TRUE, upgrade = "never")
+remotes::install_local(".", upgrade = "never")
 ```
 
-The manuscript cites version 0.1.1 for the archived GLS estimator. Version 0.2.0 adds the AIPW, ACW and adaptive-lasso functions used below. Run the manual with version 0.2.0 or later. The proposed GLS method uses analytic plug-in variance throughout the manuscript.
+The manuscript cites version 0.1.1 for the archived GLS estimator. This guide uses version 0.2.0. Both the worked examples and the manuscript use analytic plug-in variance for Design-weighted Borrowing GLS.
 
 | Manuscript notation | R input | What to supply |
 |:--|:--|:--|
 | \(Y_i, A_i\) | `y`, `a` for GLS | The trial outcome and 0/1 assignment vectors. The external regression takes only its sample's outcome vector and baseline terms, with optional inclusion probabilities. |
 | \(b(X_i),\ h(X_i)=(1,b(X_i)^\top)^\top\) | `h` for GLS | A numeric matrix of the baseline terms \(b(X_i)\), one row per person, in the same column order in both sources. The function adds the intercept. Omit `h` for a comparison of means. |
 | \(\pi_{E,j},\ d_j\propto1/\pi_{E,j}\) | `inclusion_prob` | A vector of external inclusion probabilities in (0, 1]. The function takes their inverses internally. Table S2 supplies relative weights \(d_j\) and leaves the absolute probabilities unspecified. |
-| \(\pi_A\) | `treatment_prob` for comparators | The trial's known probability of assigning treatment, supplied as one number. See the [comparator calls](#comparators) for the column names for \(Y\), \(A\) and the shared covariates. |
 | \(B\) | `B` for GLS | A prespecified bound on \(\lvert\delta_P\rvert\) in outcome units. For HbA1c measured in percentage points, `B = 0.10` means 0.10 percentage points. |
 
 ### When can an external prediction inform the trial? {#borrowing-assumptions}
 
 The trial and external source must measure the same control regimen and endpoint over comparable follow-up (Assumption 1). Under the trial's randomized allocation with known constant probability \(0<\pi_A<1\) (Assumption 2), the two trial arms identify \(\theta\). The external sampling information enters when estimating \(\mu_0\) more precisely.
 
-Fix a baseline profile \(X=x\). Write \(m_{1,0}(x)\), \(m_F(x)\), and \(m_0(x)\) for the mean outcome under control among trial entrants, all eligible patients, and sampled external controls, respectively. The two approaches in main Figure 1 connect different pairs of these means.
-
-| Approach | What justifies borrowing at this profile? |
-|:--|:--|
-| Design-weighted Borrowing GLS | Assumption 3 allows recruitment to depend on \(x\) and makes \(m_{1,0}(x)=m_F(x)\). Assumption 4 supplies positive external inclusion probabilities up to a common factor. Inverse inclusion weights recover eligible-population regression moments even if external sampling favours high outcomes within \(x\). |
-| Full borrowing under conditional mean comparability | Li et al. and Gao et al. equate \(m_{1,0}(x)\) and \(m_0(x)\) on the relevant support. Trial membership can be estimated from the assembled records. Gao's selective method allows gaps and estimates which external records will contribute outcome residuals. See the [comparator methods](#comparators). |
+Fix a baseline profile \(X=x\). Write \(m_{1,0}(x)\), \(m_F(x)\), and \(m_0(x)\) for the mean outcome under control among trial entrants, all eligible patients, and sampled external controls, respectively. Assumption 3 allows recruitment to depend on \(x\) and gives \(m_{1,0}(x)=m_F(x)\). External sampling may still favour high outcomes within \(x\), so \(m_0(x)\) may differ from both means. Under Assumption 4 the positive external inclusion probabilities are known up to a common factor. Weighting by their inverses recovers the eligible-population regression moments (main Figure 1a).
 
 For example, suppose that among eligible people at one profile, control outcomes 0 and 2 are equally likely. If trial entry is equally likely for both outcomes, the trial control mean is 1. If external inclusion is three times as likely for outcome 2, the sampled external mean is 1.5. Giving each sampled low outcome three times the weight of a high outcome restores 1. If trial entry also favours outcome 2 in the same proportion, both sampled means equal 1.5. The same external weights still recover 1. This is the distinction examined in main §2.2 and Supplement §S2.1.
 
@@ -481,9 +477,9 @@ round(rbind(manual, package), 3)
 With no baseline covariates and independent treated, concurrent-control and external-control means, the calculation simplifies. If \(C\) and \(E\) are the concurrent and external control means with variances \(v_C\) and \(v_E\), their combined control mean is \(C+w(E-C)\), where \(w=v_C/(v_C+v_E+B^2)\). The installed package includes an intercept-only example at `system.file("reproduce", "toy_example.R", package = "hctGLS")`.
 
 
-## 5. Fit the manuscript methods to a common cohort {#shared-cohort}
+## 5. Design weighting and the bias allowance in a synthetic cohort {#shared-cohort}
 
-This example fits the nine methods in Table 1 to a single synthetic cohort. The trial has 160 participants and measures age, a baseline score and the change in that score at follow-up. Treatment lowers the outcome by 0.35 points. In the independent external pool, a higher outcome makes sampling more likely, even for people with the same age and baseline score. The [simulation replication](#reproduce-the-paper-tables) below uses the paper's sample sizes and data-generating settings.
+This example uses the four bias allowances from Table 1. The trial has 160 participants and measures age, a baseline score and the change in that score at follow-up. Treatment lowers the outcome by 0.35 points. In the independent external pool, a higher outcome makes sampling more likely, even for people with the same age and baseline score. Fitting one design-weighted regression and varying \(B\) shows how much the external prediction changes the randomized comparison. The [simulation replication](#reproduce-the-paper-tables) uses the paper's sample sizes and data-generating settings.
 
 ```{r shared-cohort-data, comment="#>"}
 library(hctGLS)
@@ -513,11 +509,11 @@ c(treated = sum(trial$A == 1), concurrent = sum(trial$A == 0),
 
 With study data, start with the two observed data frames. Each row represents one person. Both sources need the same outcome definition, follow-up time and baseline measurements. The trial supplies `A` (treatment 1, control 0). The external sample supplies the known inclusion probabilities `pi_ext` for design weighting. Here the sampling probabilities are available by construction. In the manuscript's clinical application, estimated follow-up probabilities describe observation within the registry, and registry entry probabilities are unknown.
 
-The GLS calls below use numeric baseline matrices. For categorical variables, construct the indicator columns jointly across the two sources so that the same column denotes the same category in both matrices. The comparator functions can take shared factors directly.
+The GLS calls below use numeric baseline matrices. For categorical variables, construct the indicator columns jointly across the two sources so that the same column denotes the same category in both matrices.
 
-### Fit the GLS methods {#gls-on-cohort}
+### Vary the allowance while holding the external fit fixed {#gls-on-cohort}
 
-The six GLS columns in Table 1 compare three uses of external data. RCT-only GLS uses the randomized arms alone. Unweighted full GLS fits the external regression with unit weights and treats its trial-average prediction as unbiased. Design-weighted Borrowing GLS fits the same regression with weights proportional to `1 / pi_ext`. Its four columns retain that fit and vary the allowance for prediction bias. Both baseline terms enter linearly. Supply the same columns in the same order when fitting and predicting.
+First fit the randomized arms alone to obtain a reference estimate. Then fit the external regression with weights proportional to `1 / pi_ext`. Both baseline terms enter linearly. Supply the same columns in the same order when predicting over the trial sample. Each value of \(B\) uses this one external prediction and its joint covariance with the trial summaries.
 
 ```{r shared-cohort-stacks, comment="#>"}
 trial_x <- as.matrix(trial[terms])
@@ -525,15 +521,12 @@ external_x <- as.matrix(external[terms])
 
 trial_stack <- trial_moments(trial$Y, trial$A, h = trial_x)
 
-unit_reg <- external_regression(external$Y, h = external_x)
-unit_stack <- trial_moments(trial$Y, trial$A, h = trial_x, external = unit_reg)
-
 design_reg <- external_regression(external$Y, h = external_x,
                                   inclusion_prob = external$pi_ext)
 design_stack <- trial_moments(trial$Y, trial$A, h = trial_x, external = design_reg)
 ```
 
-`trial_moments()` averages each external prediction over both randomized arms. Here its default empirical covariance uses the observed sizes of the two arms. The external regression uses an independent-record sandwich covariance, appropriate here for sampling from a superpopulation. The trial and external records are independent.
+`trial_moments()` averages the external regression's fitted values over both randomized arms. Here its default empirical covariance uses the observed sizes of the two arms. The external regression uses an independent-record sandwich covariance, appropriate here for sampling from a superpopulation. The trial and external records are independent.
 
 ```{r shared-cohort-gls, comment="#>"}
 bounds <- c(0, 0.10, 0.25, 0.50)
@@ -541,8 +534,7 @@ bounded <- lapply(bounds, function(B) gls_fit(design_stack, method = "fixed", B 
 names(bounded) <- sprintf("Design-weighted Borrowing GLS, B = %.2f", bounds)
 
 gls_fits <- c(list(
-  "RCT-only GLS" = gls_fit(trial_stack, method = "trial"),
-  "Unweighted full GLS" = gls_fit(unit_stack, method = "full")
+  "RCT-only GLS" = gls_fit(trial_stack, method = "trial")
 ), bounded)
 gls_results <- t(vapply(gls_fits, function(fit) {
   fixed_interval(fit)[c("estimate", "se", "lower", "upper")]
@@ -550,7 +542,7 @@ gls_results <- t(vapply(gls_fits, function(fit) {
 round(gls_results, 3)
 ```
 
-The RCT-only estimate is −0.411 points. Giving every sampled external control the same weight moves the estimate to −0.669. External patients with higher outcomes are overrepresented, which raises the unweighted prediction of the trial control mean. Inverse inclusion weighting gives −0.493 at full borrowing. With a bias allowance of 0.10 points, the estimate is −0.444. The estimates approach the RCT-only result as the allowance increases.
+The RCT-only estimate is −0.411 points. With inverse inclusion weighting, full borrowing (\(B=0\)) gives −0.493 points. Allowing up to 0.10 points of error in the external prediction moves the estimate to −0.444. As \(B\) grows, the contrast approaches the RCT-only estimate.
 
 ### Read the interval and borrowing coefficient {#gls-borrowing-diagnostics}
 
@@ -562,67 +554,7 @@ round(c(external_coefficient = fit_010$external_coefficient,
 
 At `B = 0.10`, the external prediction has coefficient −0.283 in the treatment-minus-control contrast. Holding the trial summaries and fitted weights fixed, increasing that prediction by one point would lower the estimate by 0.283 points. The allowed bias in the contrast is therefore 0.0283 points. The interval uses the analytic plug-in standard error of 0.0911 and a bias-calibrated critical value of 2.051. For RCT-only GLS and for full borrowing at `B = 0`, the critical value is the usual 1.96. The four bounds shown here illustrate the settings reported in the manuscript. In an analysis, prespecify the primary bound using the largest plausible error in the external prediction, expressed in outcome units.
 
-## 6. Comparator methods {#comparators}
-
-All three comparators estimate the trial treatment effect \(\theta=E_R\{Y^{(1)}-Y^{(0)}\}\) using the [shared cohort](#shared-cohort). In the notation of Supplementary Section S2.5, `trial` contains \(\mathcal R\) (\(R=1\)), with `A = 1` for the treated arm \(\mathcal T\) and `A = 0` for concurrent controls \(\mathcal C\). The `external` data frame contains the external controls \(\mathcal E\) (\(R=0\)). The [six example records](#data-structure) show how to split a participant table by source before passing the two data frames. Set `treatment_prob` to the trial randomization probability \(e=\pi_A\), here 0.5.
-
-The functions read the observed outcome \(Y\) and the baseline columns named in `terms` from both data frames. Supply complete observations and code the baseline variables identically. Use `outcome` and `treatment` if your column names differ from `Y` and `A`. To include a quadratic term as in Table S3, create it in both data frames and add its name to `terms`. The external inclusion probabilities \(\pi_{E,j}\) in `pi_ext` enter only the design-weighted GLS fit, through \(d_j\propto 1/\pi_{E,j}\).
-
-### Augmented inverse probability weighting (AIPW) {#aipw}
-
-Use `aipw_fit()` for the manuscript's implementation of Li et al., Section 2.4. It fits \(\widehat m_1(x)\) in the treated arm and \(\widehat m_P(x)\) in the pooled concurrent and external controls. After averaging the two fitted outcomes over trial participants, it adds residual corrections. A logistic regression on the baseline terms estimates \(p(x)=\Pr(R=1\mid X=x)\) among the assembled records. This fitted trial-membership probability determines the weight on each control residual. The manuscript fixes the working control-variance ratio at one. [Li et al. (2023)](https://doi.org/10.1111/biom.13583)
-
-```{r comparator-aipw-diagnostics, comment="#>"}
-aipw <- aipw_fit(trial, external, covariates = terms, treatment_prob = 0.5)
-unlist(aipw[c("source_p_min", "source_p_max", "clipped_count")])
-```
-
-The first two values give the range of fitted trial-membership probabilities across both sources before truncation. The third counts the values truncated to \([10^{-6}, 1-10^{-6}]\) for the weighting calculation. For example, a probability close to one identifies a baseline profile predicted to occur mainly in the trial. To assess overlap, also examine the baseline distributions by source.
-
-The standard error uses the variability of the score within each of the three groups (treated, concurrent control and external control), holding group sizes and fitted nuisance quantities fixed. Li et al.'s supporting R routines estimate the control-variance ratio and use a joint estimating-equation variance. These choices can change the estimate or interval when comparing software. [Original article and supporting information](https://doi.org/10.1111/biom.13583)
-
-### Augmented calibration weighting (ACW) {#acw}
-
-Use `acw_fit()` for Gao et al.'s equation (1) with the constant control-variance ratio in their Remark 1. Each randomized arm supplies its own outcome regression. The concurrent-control fit \(\widehat m_{1,0}(x)\) supplies the prediction in each external residual \(Y_j-\widehat m_{1,0}(X_j)\). ACW estimates positive calibration weights \(q_j\) from the assembled covariates so that the weighted external totals for the intercept and baseline terms equal the trial totals. [Gao et al. (2025)](https://doi.org/10.1093/biomet/asae069)
-
-```{r comparator-acw-diagnostics, comment="#>"}
-acw <- acw_fit(trial, external, covariates = terms, treatment_prob = 0.5)
-unlist(acw[c("variance_ratio", "calibration_error")])
-```
-
-`variance_ratio` is \(r\) in Section S2.5, the concurrent-control mean squared residual divided by the external mean squared residual, using the same concurrent-control regression in both groups. A ratio below one gives less weight to external residuals than a ratio of one at the same calibration weights. `calibration_error` is the largest absolute discrepancy between calibrated and target totals, in the original units of the terms. A value close to zero confirms that the selected baseline terms balance. Whether control outcomes are comparable given those terms remains a substantive assumption for both ACW and AIPW.
-
-The ACW standard error centres the score contributions separately within the trial and external samples, holding fitted quantities fixed. The manuscript's residual-based ratio and this variance calculation are the choices implemented by `acw_fit()`. Gao et al.'s software also reports an ACW fit using its own ratio and variance calculation. [Authors' R source](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c/R)
-
-### Adaptive lasso {#adaptive-lasso}
-
-Use `adaptive_lasso_fit()` for the pre-matching comparator in Supplementary Section S2.5. Gao et al.'s published equation (2) penalizes the fitted difference between the external and concurrent control means at \(X_j\). Their equation (3) borrows residuals for external records whose penalized difference is zero. The authors' version 0.5 software uses the fitted mean difference \(g_j=\widehat m_E(X_j)-\widehat m_{1,0}(X_j)\) to set the penalty weight, then applies that penalty to the individual external residual \(z_j=Y_j-\widehat m_{1,0}(X_j)\). A small \(|g_j|\) favours a zero fitted deviation. All external covariates enter calibration. [Gao et al. (2025), Section 2.3](https://doi.org/10.1093/biomet/asae069) · [Version 0.5 source used in the manuscript](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c)
-
-```{r comparator-lasso-diagnostics, comment="#>"}
-lasso <- adaptive_lasso_fit(trial, external, covariates = terms,
-                            treatment_prob = 0.5)
-lasso$n_external_used
-head(lasso$selected)     # Row positions in the supplied external data frame
-lasso$warnings          # Messages returned by the upstream fit
-```
-
-`selected` gives the row positions of the retained set \(\mathcal K\) in `external`, and `n_external_used` gives its size \(n_K\). The software includes an external residual when its absolute fitted deviation is below \(10^{-8}\). With equally sized randomized arms, the matching cap in Step 4 of Gao et al.'s Algorithm 1 would retain zero external controls. The manuscript therefore reports `acw.lasso` before that matching step. When lasso selection itself is empty, the function returns the software's augmented RCT-only estimate and standard error.
-
-### Compare all nine estimates and intervals {#all-methods}
-
-```{r comparator-summary-table, comment="#>"}
-fits <- list(AIPW = aipw, ACW = acw, "Adaptive lasso" = lasso)
-fields <- c("estimate", "se", "lower", "upper")
-comparator_results <- t(vapply(fits, function(fit) unlist(fit[fields]), numeric(4)))
-comparison <- rbind(gls_results[1:2, ], comparator_results, gls_results[-(1:2), ])
-round(comparison, 3)
-```
-
-Here AIPW and ACW use all `r nrow(external)` external controls. The adaptive lasso selects `r lasso$n_external_used` and estimates a contrast of `r sprintf("%.3f", lasso$estimate)` outcome units. How much the selected controls shift the estimate depends on their weights and their residuals.
-
-For the three comparator rows, `lower` and `upper` are approximate 95% limits formed as the estimate plus or minus \(1.96\) times the method's standard error. For adaptive lasso, `se` is the authors' pre-matching software standard error. Table S4 of the supplement also examines an interval centred at **the same lasso estimate** using an augmented RCT-only standard error. That simulation diagnostic illustrates the effect of the standard error after selection. In the setting where only the high group differed, coverage was 72.5% with the software standard error and 94.0% with the RCT-only standard error.
-
-## 7. Reproduce the manuscript results {#paper-results}
+## 6. Reproduce the manuscript results {#paper-results}
 
 ### Simulation tables {#reproduce-the-paper-tables}
 
@@ -701,7 +633,7 @@ Table S5 reports the adjusted CGM-minus-control difference in six-month HbA1c ch
 
 The paper estimated follow-up probabilities within 18,571 registry members with complete baseline covariates. Registry entry probabilities were unknown. The clinical covariance calculation includes uncertainty from fitting the follow-up model and the covariance induced by overlapping trial profiles. The approximate JDRF intervals hold the fitted adjustment slopes fixed.
 
-From the repository root, the first R command formats the published aggregate estimates into Table S5 and the plotting data for main Figure 2 and Supplementary Figure S11. The second command refits the nine methods from participant records when you supply the two study archives under their data-use terms.
+From the repository root, the first R command formats the published aggregate estimates into Table S5 and the plotting data for main Figure 2 and Supplementary Figure S11 using base R. To refit Table S5 from participant records, install the additional packages listed in `replication/clinical/README.md` and supply the two study archives under their data-use terms to the second command.
 
 ```r
 rscript <- file.path(R.home("bin"), "Rscript")
@@ -721,7 +653,7 @@ The refit also produces Supplementary Figure S10. The observed adjusted external
 
 Open `docs/hctgls-implementation.Rmd` in RStudio to run the chunks in order or select **Knit** to rebuild the guide. The **Code** menu on the HTML page lets you show or hide code and download the source. To rebuild the complete page, use the repository copy, which includes the stylesheet, package logo and Table S3 data for the simulation illustration.
 
-With `hctGLS` version 0.2.0 or later, its suggested comparator packages, `rmarkdown`, `knitr` and Pandoc installed, run this command from the repository root. RStudio includes Pandoc.
+With `hctGLS` version 0.2.0 or later, `rmarkdown`, `knitr`, `htmltools` and Pandoc installed, run this command from the repository root. RStudio includes Pandoc.
 
 ```r
 rmarkdown::render("docs/hctgls-implementation.Rmd")

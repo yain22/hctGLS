@@ -7,14 +7,14 @@
 
 `hctGLS` estimates a treatment effect in a randomized trial by borrowing information from external controls. Use the R package to fit the estimators to your own data, or run the replication scripts to recover the results in the paper.
 
-**[R function manual with worked examples](https://yain22.github.io/hctGLS/hctgls-implementation.html)** · [Participant data structure](https://yain22.github.io/hctGLS/hctgls-implementation.html#data-structure) · [R Markdown source](docs/hctgls-implementation.Rmd)
+**[Design-weighted Borrowing GLS manual](https://yain22.github.io/hctGLS/hctgls-implementation.html)** · **[AIPW, ACW and adaptive lasso manual](https://yain22.github.io/hctGLS/hctgls-comparators.html)**
 
 ## Contents
 
 | | Section | What you can do |
 | ---: | --- | --- |
 | 1 | [Method and R manual](#method-and-r-manual) | See how the bias bound controls borrowing and how the paper calculates its intervals. |
-| 2 | [Repository map](#repository-map) | Find the R functions, editable manual and replication scripts. |
+| 2 | [Repository map](#repository-map) | Find the R functions, editable manuals and replication scripts. |
 | 3 | [Installation](#installation) | Install the package and its comparator dependencies. |
 | 4 | [Reproduce the simulation tables](#reproduce-the-simulation-tables) | Rebuild Tables 1, S3 and S4 with one R command. |
 | 5 | [Worked GLS example](#worked-gls-example) | Calculate a treatment effect and interval using six trial participants and four external controls. |
@@ -30,7 +30,9 @@ Algorithm S1 fits a regression to external controls using inverse inclusion weig
 
 The paper uses an **analytic plug-in variance** for Design-weighted Borrowing GLS and calibrates its 95% intervals to `B`. All intervals in the paper and supplement were calculated without bootstrapping. The clinical scripts include a patient bootstrap as an optional diagnostic.
 
-The worked R manual derives one GLS interval and fits all nine manuscript estimates to one synthetic cohort. [Read the manual](https://yain22.github.io/hctGLS/hctgls-implementation.html) · [Compare all nine fits](https://yain22.github.io/hctGLS/hctgls-implementation.html#all-methods) · [Open the editable R Markdown](docs/hctgls-implementation.Rmd)
+The GLS manual starts with six participant records and follows the five steps of Algorithm S1 through the estimate and its bias-calibrated interval. [Participant data structure](https://yain22.github.io/hctGLS/hctgls-implementation.html#data-structure) · [Work through Algorithm S1](https://yain22.github.io/hctGLS/hctgls-implementation.html#external-fit) · [Editable R Markdown](docs/hctgls-implementation.Rmd)
+
+The comparator manual fits AIPW, ACW and adaptive lasso to a common synthetic cohort. Use its interactive example to see how each method uses the external controls, then compare its estimate and interval with the GLS fits on the same data. [Explore the three comparators](https://yain22.github.io/hctGLS/hctgls-comparators.html#method-explorer) · [Compare all nine fits](https://yain22.github.io/hctGLS/hctgls-comparators.html#all-methods) · [Editable R Markdown](docs/hctgls-comparators.Rmd)
 
 ## Repository map
 
@@ -38,7 +40,7 @@ The worked R manual derives one GLS interval and fits all nine manuscript estima
 | --- | --- |
 | [R/](R/) | Estimator functions, including the GLS fits and the three comparators. |
 | [man/](man/) | Function arguments, return values and examples available through R help. |
-| [docs/](docs/) | The implementation manual and its R Markdown source. |
+| [docs/](docs/) | The GLS and comparator manuals, with their editable R Markdown sources. |
 | [inst/reproduce/](inst/reproduce/) | The worked GLS example installed with the package. |
 | [reproduce_tables.R](reproduce_tables.R) | The single command that reconstructs Tables 1, S3 and S4. |
 | [replication/simulation/](replication/simulation/) | Saved simulation replicates and scripts to refit the methods from their seeds. |
@@ -140,7 +142,7 @@ fits$adaptive_lasso$selected   # Row indices in the supplied external controls
 | `acw_fit()` | Gao et al., equation (1) and Remark 1, implemented here with entropy calibration and an estimated constant control-variance ratio. [Gao et al. (2025)](https://doi.org/10.1093/biomet/asae069) |
 | `adaptive_lasso_fit()` | Calls the authors’ `SelectiveIntegrative` v0.5 code and returns `acw.lasso` before matching. If no external control is selected, it returns the software’s trial-only AIPW fit. [Pinned upstream code](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c) |
 
-Each fit returns a treatment-minus-control estimate, standard error and approximate 95% interval. Li et al.’s original R routines estimate the variance ratio and use a stacked sandwich variance. The AIPW comparator here fixes the ratio at one and calculates the score variance within the three observed groups. For a runnable example with synthetic data, run `example(aipw_fit)` after loading the package. [Worked R example and output](https://yain22.github.io/hctGLS/hctgls-implementation.html#comparators) · [Li et al. supporting information](https://onlinelibrary.wiley.com/doi/abs/10.1111/biom.13583#support-information-section)
+Each fit returns a treatment-minus-control estimate, standard error and approximate 95% interval. Li et al.’s original R routines estimate the variance ratio and use a stacked sandwich variance. The AIPW comparator here fixes the ratio at one and calculates the score variance within the three observed groups. For a runnable example with synthetic data, run `example(aipw_fit)` after loading the package. [Comparator manual and worked examples](https://yain22.github.io/hctGLS/hctgls-comparators.html) · [Li et al. supporting information](https://onlinelibrary.wiley.com/doi/abs/10.1111/biom.13583#support-information-section)
 
 ## Clinical application
 
