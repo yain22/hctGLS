@@ -1,4 +1,4 @@
-<img src="man/figures/logo.svg" align="right" alt="hctGLS package logo" width="120" />
+<img src="man/figures/logo.svg" align="right" alt="hctGLS logo showing the control outcome projected onto the regression space" width="120" />
 
 # hctGLS
 
