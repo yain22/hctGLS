@@ -37,7 +37,7 @@ Algorithm S1 fits a regression to external controls using inverse inclusion weig
 
 Design-weighted Borrowing GLS uses an **analytic plug-in variance** in the paper. Its 95% intervals are calibrated to the prespecified bias bound `B`. The bootstrap is an optional clinical diagnostic. The intervals shown for DIAMOND, GOLD and CITY come from their published reports.
 
-The GLS manual starts with six participant records and follows the five steps of Algorithm S1 through the estimate and its bias-calibrated interval. [Participant data structure](https://yain22.github.io/hctGLS/hctgls-implementation.html#data-structure) · [Work through Algorithm S1](https://yain22.github.io/hctGLS/hctgls-implementation.html#external-fit) · [Editable R Markdown](docs/hctgls-implementation.Rmd)
+The GLS manual starts with six participant records and follows the five steps of Algorithm S1 through the estimate and its bias-calibrated interval. [Participant data structure](https://yain22.github.io/hctGLS/hctgls-implementation.html#data-structure) · [Work through Algorithm S1](https://yain22.github.io/hctGLS/hctgls-implementation.html#implementation-steps) · [Editable R Markdown](docs/hctgls-implementation.Rmd)
 
 The comparator manual fits AIPW, ACW and adaptive lasso to a common synthetic cohort. Use its interactive example to see how each method uses the external controls, then compare its estimate and interval with the GLS fits on the same data. [Explore the three comparators](https://yain22.github.io/hctGLS/hctgls-comparators.html#method-explorer) · [Compare all nine fits](https://yain22.github.io/hctGLS/hctgls-comparators.html#all-methods) · [Editable R Markdown](docs/hctgls-comparators.Rmd)
 
@@ -50,6 +50,8 @@ The comparator manual fits AIPW, ACW and adaptive lasso to a common synthetic co
 | [docs/](docs/) | The GLS and comparator manuals, with their editable R Markdown sources. |
 | [inst/reproduce/](inst/reproduce/) | The worked GLS example installed with the package. |
 | [reproduce_tables.R](reproduce_tables.R) | The single command that reconstructs Tables 1, S3 and S4. |
+| [replication/worked_examples.R](replication/worked_examples.R) | Prints the six records in Table S2 and the weighted means, coverage probabilities and borrowing calculations used in Figures S1, S2, S4 and S5. |
+| [replication/illustrations.R](replication/illustrations.R) | Draws four additional method diagrams as PDFs. Run `Rscript replication/illustrations.R results/illustrations` from the repository root. |
 | [replication/simulation/](replication/simulation/) | Saved simulation replicates and scripts to refit the methods from their seeds. |
 | [replication/clinical/](replication/clinical/) | Reported trial estimates, published trial comparisons and clinical refit instructions. |
 
@@ -81,7 +83,7 @@ The three CSV files appear in `results/tables/`. From a terminal, the equivalent
 | Table S3 | Linear and quadratic regression terms on the same 1,000 simulated trials in setting S2 | [Table S3 CSV](replication/simulation/tests/published/table_s3.csv) |
 | Table S4 | Coverage and width for four interval procedures under unequal randomization | [Table S4 CSV](replication/simulation/tests/published/table_s4.csv) |
 
-To refit the methods from their simulation seeds, use the [instructions for Tables 1 and S3](replication/simulation/README.md) or the [instructions for Table S4](replication/simulation/paired/README.md). For the six patient records in Table S2 and the calculations that accompany Figures S1, S2, S4 and S5, run `Rscript replication/worked_examples.R` from the repository root. [Worked examples script](replication/worked_examples.R)
+To refit the methods from their simulation seeds, use the [instructions for Tables 1 and S3](replication/simulation/README.md) or the [instructions for Table S4](replication/simulation/paired/README.md). Run `Rscript replication/worked_examples.R` from the repository root to print the worked calculations. The illustrations command in the repository map writes `sampling_structure.pdf`, `recruitment_discrepancy.pdf`, `gls_borrowing.pdf` and `borrowing_methods.pdf` to `results/illustrations/`.
 
 <a name="toy-analysis"></a>
 

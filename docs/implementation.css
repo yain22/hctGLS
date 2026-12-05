@@ -6,6 +6,19 @@ body {
   max-width: 980px;
 }
 
+.manual-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3em 1.3em;
+  padding: .8em 0;
+  border-bottom: 1px solid #cbd3d7;
+  font: 600 .9em/1.5 sans-serif;
+}
+
+@media print {
+  .manual-navigation { display: none; }
+}
+
 #TOC {
   min-height: 180px;
   padding-right: 190px;

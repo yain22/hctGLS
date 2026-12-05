@@ -12,6 +12,8 @@ output:
     code_folding: show
     code_download: true
     css: implementation.css
+    includes:
+      before_body: manual-navigation.html
 lang: en
 ---
 

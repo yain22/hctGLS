@@ -12,6 +12,8 @@ output:
     code_folding: show
     code_download: true
     css: implementation.css
+    includes:
+      before_body: manual-navigation.html
 lang: en
 ---
 
@@ -34,11 +36,11 @@ lang: en
 
 A randomized trial supplies a treated arm and a concurrent control arm. When an independent external sample supplies additional control outcomes, which of those outcomes should influence the treatment estimate? This guide fits the three comparator methods in Supplementary Section S2.5 to the same trial. You can change the external outcomes in the [interactive example](#method-explorer) to see how each estimate and its interval respond.
 
-[Design-weighted Borrowing GLS manual](hctgls-implementation.html#implementation-steps) · [Editable R Markdown for this guide](hctgls-comparators.Rmd)
+[Editable R Markdown source](hctgls-comparators.Rmd)
 
 ## 1. Prepare the two samples {#shared-cohort}
 
-Download and unzip the package source. Start R in the directory containing `DESCRIPTION`. Install the package and its suggested comparator dependencies once. The three comparator functions require `hctGLS` version 0.2.0 or later.
+Download and unzip the package source using the [source download instructions](hctgls-implementation.html#installation-and-function-arguments). Start R in the directory containing `DESCRIPTION`. Install the package and its suggested comparator dependencies once. The three comparator functions require `hctGLS` version 0.2.0 or later.
 
 ```r
 install.packages("remotes")
