@@ -8,7 +8,7 @@ To reproduce the numerical comparisons in the text accompanying Tables 1 and S3,
 
 ## Point estimates and 90% intervals for one trial (Figure S6)
 
-Figure S6 uses the first Table 1 replicate in S0. All nine methods use the same 200 treated participants, 100 concurrent controls and 1,000 external controls. The [manual plots the nine estimates and intervals together](https://yain22.github.io/hctGLS/hctgls-comparators.html#point-estimates-90-ci). The [reported values](reference/method_intervals.csv) give the point estimate and the lower and upper limits of the two-sided 90% confidence interval for each method. Table 1 evaluates 95% interval coverage across 1,000 trials per setting.
+Figure S6 uses the first Table 1 replicate in S0. The trial had 200 treated participants and 100 concurrent controls. The borrowing methods also had 1,000 external controls available. The [manual plots the nine estimates and intervals together](https://yain22.github.io/hctGLS/hctgls-comparators.html#point-estimates-90-ci). The [reported values](reference/method_intervals.csv) give the point estimate and the lower and upper limits of the two-sided 90% confidence interval for each method. Table 1 evaluates 95% interval coverage across 1,000 trials per setting.
 
 | Method | Point estimate | 90% CI lower | 90% CI upper |
 | --- | ---: | ---: | ---: |
