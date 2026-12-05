@@ -1,6 +1,6 @@
 # Both GLS fits use the same trial and covariance, so the variance of their
 # difference is the reduction in sampling variance under full borrowing.
-paired_tap <- function(full, trial, full_se, trial_se, test_level = .20) {
+paired_tap <- function(full, trial, full_se, trial_se, test_level = .50) {
     stopifnot(all(is.finite(c(full, trial, full_se, trial_se))),
               all(trial_se >= full_se), all(full_se > 0))
     adjustment_se <- sqrt((trial_se - full_se)*(trial_se + full_se))
@@ -11,7 +11,7 @@ paired_tap <- function(full, trial, full_se, trial_se, test_level = .20) {
                selected_half=qnorm(.975)*ifelse(pooled, full_se, trial_se))
 }
 
-append_paired_tap <- function(draws) {
+append_paired_tap <- function(draws, test_level = .50) {
     keys <- c("replicate", "setting")
     full <- draws[draws$method == "full_GLS", ]
     trial <- draws[draws$method == "trial_GLS", ]
@@ -21,7 +21,7 @@ append_paired_tap <- function(draws) {
     stopifnot(!anyDuplicated(full[keys]), !anyDuplicated(trial[keys]),
               identical(full$setting,trial$setting), identical(full$replicate,trial$replicate))
     k <- qnorm(.975)
-    result <- paired_tap(full$estimate,trial$estimate,full$halfwidth/k,trial$halfwidth/k)
+    result <- paired_tap(full$estimate,trial$estimate,full$halfwidth/k,trial$halfwidth/k, test_level)
     full$method <- "test_and_pool"
     full$estimate <- result$tap
     full$halfwidth <- result$tap_half

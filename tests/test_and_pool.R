@@ -4,6 +4,10 @@ library(hctGLS)
 stack <- list(Z=c(1, 0, .2), H=rbind(c(1,0), c(0,1), c(0,1)),
               V=diag(c(.36,.16,.09)), f=c(1,-1), b=c(0,0,1))
 fit <- test_and_pool(stack, diagnostic=TRUE)
+stopifnot(identical(fit, test_and_pool(stack, test_level=.50, diagnostic=TRUE)))
+intermediate <- stack
+intermediate$Z[3] <- .5
+stopifnot(!test_and_pool(intermediate)$pooled, test_and_pool(intermediate, test_level=.20)$pooled)
 k <- qnorm(.975)
 screen <- qnorm(.75)
 stopifnot(fit$pooled, abs(fit$T - .4) < 1e-12, abs(fit$estimate - .872) < 1e-12,

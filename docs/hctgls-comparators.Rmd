@@ -683,7 +683,7 @@ fit_notes <- c(
   "Calibrate using the entire external sample and include only the selected external residuals in the augmented contrast. The software standard error accounts for calibration-weight estimation with the selected set held fixed.",
   "Use the external design weights to fit the control regression. Average its predictions over the trial and combine this prediction with the randomized summaries by full GLS. The joint sampling covariance gives the standard error.",
   rep("Combine the same design-weighted prediction with the trial summaries using GLS weights fitted at this bound. Compute the sampling standard error from the joint covariance. Calibrate the interval for the largest allowed bias in the contrast.", 2L),
-  "The 20% first-stage test of the adjusted control gap selects RCT-only GLS on this trial. The half-width uses the full-borrowing standard error and a Gaussian critical value calibrated across both decisions and all true gaps."
+  "The 50% first-stage test of the adjusted control gap selects RCT-only GLS on this trial. The half-width uses the full-borrowing standard error and a Gaussian critical value calibrated across both decisions and all true gaps."
 )
 method_links <- c("hctgls-tap.html#tap-adjust", "hctgls-implementation.html#fixed-borrowing",
   "#aipw-score", "#assemble-the-treatment-minus-control-contrast",
@@ -754,7 +754,7 @@ To refit this trial and write full-precision 95% endpoints, run `Rscript replica
 
 ### 4-2. External outcome shifts in the worked cohort {#all-method-shifts}
 
-Return to the age and baseline-score cohort in [Section 1](#shared-cohort). Each row gives a treatment-effect estimate and approximate 95% interval for the selected external outcome shift. RCT-only GLS uses both randomized arms for its point estimate and the analytic trial covariance for its standard error in all three views. Unweighted full GLS gives each external control unit weight. The final four fits all use the design-weighted prediction. Three specify the bias allowance \(B\), and TAP uses a two-sided first-stage test of zero adjusted control gap at a 20% significance level. It selects full borrowing on nonrejection and RCT-only GLS on rejection. Its interval accounts for both branches. [TAP variance and interval](hctgls-tap.html#tap-variance) · [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
+Return to the age and baseline-score cohort in [Section 1](#shared-cohort). Each row gives a treatment-effect estimate and approximate 95% interval for the selected external outcome shift. RCT-only GLS uses both randomized arms for its point estimate and the analytic trial covariance for its standard error in all three views. Unweighted full GLS gives each external control unit weight. The final four fits all use the design-weighted prediction. Three specify the bias allowance \(B\), and TAP uses a two-sided first-stage test of zero adjusted control gap at a 50% significance level. It selects full borrowing on nonrejection and RCT-only GLS on rejection. Its interval accounts for both branches. [TAP variance and interval](hctgls-tap.html#tap-variance) · [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
 
 ```{r shared-cohort-stacks, comment="#>", class.source='fold-hide'}
 trial_x <- as.matrix(trial[terms])
@@ -788,7 +788,7 @@ gls_results <- t(vapply(gls_fits, function(fit) {
 fits <- observed_fits
 comparator_results <- t(vapply(fits, function(fit) unlist(fit[fields]), numeric(4)))
 tap_row <- function(stack) {
-  fit <- test_and_pool(stack, test_level = 0.20)
+  fit <- test_and_pool(stack, test_level = 0.50)
   c(estimate = fit$estimate, se = NA_real_, lower = fit$lower, upper = fit$upper)
 }
 comparison <- rbind(`RCT-only GLS` = rct, gls_results[1, , drop = FALSE], comparator_results, gls_results[-1, ],

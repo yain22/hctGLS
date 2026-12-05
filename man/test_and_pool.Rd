@@ -14,8 +14,8 @@ tap_variance(fit, delta = 0)
 summary, or a list with the same \code{Z}, \code{H}, \code{V}, \code{f} and
 discrepancy direction \code{b} used by \code{gls_fit}. The gap must be identifiable.}
 \item{test_level}{Significance level for the two-sided first-stage test of zero adjusted control gap.
-The simulations use 0.20, which pools when the absolute standardized gap is at most 1.28155.
-The clinical analysis uses the package default of 0.50, with cutoff 0.67449.}
+The package default of 0.50 pools when the absolute standardized gap is at most 0.67449.
+The simulations and clinical analysis use this level.}
 \item{level}{Confidence level for the treatment-contrast interval.}
 \item{diagnostic}{If true, also return the ordinary interval from the selected
 fit. This optional interval treats the branch as fixed.}

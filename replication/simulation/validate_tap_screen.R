@@ -1,4 +1,4 @@
-# Independent evaluation of TAP at the 20% first-stage significance level under 2:1 allocation.
+# Independent evaluation of TAP at the 50% first-stage significance level under 2:1 allocation.
 # Run from any directory: Rscript validate_tap_screen.R [replicates per setting]
 args <- commandArgs(TRUE)
 n <- if (length(args)) as.integer(args[1L]) else 5000L
@@ -9,13 +9,13 @@ source(file.path(here, "R", "gls_methods.R"))
 source(file.path(dirname(dirname(here)), "R", "test_pool.R"))
 scenarios <- c("S0_covariates", "S1_external_selection", "S2_projection",
                "S3_trial_selection", "S4_shared_selection")
-screen <- .20
+screen <- .50
 evaluate <- function(id) {
   scenario <- scenarios[id]
   degree <- if (id == 3L) 2L else 1L
   fits <- vapply(seq_len(n), function(j) {
     # These validation seeds are independent of the Table 1 seeds.
-    set.seed(20261119L + id * 100000L + 20000L + j)
+    set.seed(73000000L + id * 100000L + j)
     trial <- sample_source(450L, scenario, "trial")
     trial$A <- sample(rep(0:1, c(150L, 300L)))
     external <- sample_source(1000L, scenario, "external")

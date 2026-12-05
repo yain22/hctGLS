@@ -27,7 +27,7 @@ fixed <- lapply(c(0, .25, .50), function(B) {
     fit <- gls_fit(moments, method = "fixed", B = B)
     fixed_interval(fit, level = level)[c("estimate", "lower", "upper")]
 })
-tap <- test_and_pool(moments, test_level = .20, level = level)
+tap <- test_and_pool(moments, test_level = .50, level = level)
 
 wald <- function(fit) {
     half <- qnorm((1 + level) / 2) * fit$se

@@ -49,5 +49,8 @@ historical <- pair
 trial <- historical$method == "trial_gls"
 historical$halfwidth[trial] <- qnorm(.975) * sqrt(historical$rct_joint_variance[trial])
 historical$rct_joint_variance <- NULL
-stopifnot(isTRUE(all.equal(test_pool_fits(pair, .20), test_pool_fits(historical, .20),
+stopifnot(identical(test_pool_fits(pair), test_pool_fits(pair, test_level=.50)),
+          isTRUE(all.equal(test_pool_fits(pair), test_pool_fits(historical),
+                           tolerance = 1e-10)),
+          isTRUE(all.equal(test_pool_fits(pair, .20), test_pool_fits(historical, .20),
                            tolerance = 1e-10)))

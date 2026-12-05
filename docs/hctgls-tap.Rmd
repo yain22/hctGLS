@@ -19,7 +19,7 @@ lang: en
 
 In a hybrid randomized trial the treatment effect is the difference between trial participants' mean outcomes under treatment and control, \(\theta=\mu_1-\mu_0\). Test-and-pool (TAP) uses two estimates of that effect. One uses the randomized arms alone. The other also uses an external regression, fitted with inverse inclusion weights, to predict the trial control mean. TAP uses the observed disagreement between control means to choose which estimate to report.
 
-Supplementary Algorithm S2 in §S2.5 has four steps. Specify the baseline terms, the two-sided first-stage significance level \(\eta\), and the treatment-effect confidence level \(1-\alpha\) before fitting. Table 1 uses \(\eta=0.20\) and \(1-\alpha=0.95\). The clinical application uses \(\eta=0.50\) at the same confidence level. The [fixed-bound manual](hctgls-implementation.html#implementation-steps) covers Algorithm S1 when the analyst specifies a bound \(B\) on the bias of the external prediction.
+Supplementary Algorithm S2 in §S2.5 has four steps. Specify the baseline terms, the two-sided first-stage significance level \(\eta\), and the treatment-effect confidence level \(1-\alpha\) before fitting. Table 1 and the clinical application use \(\eta=0.50\) and \(1-\alpha=0.95\). The [fixed-bound manual](hctgls-implementation.html#implementation-steps) covers Algorithm S1 when the analyst specifies a bound \(B\) on the bias of the external prediction.
 
 [Editable R Markdown source](hctgls-tap.Rmd) · [Try the borrowing decision](#tap-explorer) · [Compare all nine methods](hctgls-comparators.html#all-methods)
 
@@ -120,10 +120,10 @@ $$
 \end{cases}
 $$
 
-The Table 1 cutoff is \(z_{0.90}=1.28155\). Under exact agreement in the Gaussian model with known covariance, 80% of repeated trials pass this first-stage test. Passing the test permits borrowing under the rule. It leaves open the possibility of a discrepancy that the trial had little power to detect, or discrepancies at individual profiles that cancel in the average. Viele et al. also considered a two-sided preliminary equality test at levels including 20%. [Viele et al. (2014), Figure 3](https://doi.org/10.1002/pst.1589)
+The Table 1 cutoff is \(z_{0.75}=0.67449\). Under exact agreement in the Gaussian model with known covariance, 50% of repeated trials pass this first-stage test. Passing the test permits borrowing under the rule. It leaves open the possibility of a discrepancy that the trial had little power to detect, or discrepancies at individual profiles that cancel in the average. Viele et al. also considered a two-sided preliminary equality test at levels including 20%. [Viele et al. (2014), Figure 3](https://doi.org/10.1002/pst.1589)
 
 ```{r tap-fit, comment="#>"}
-eta <- 0.20
+eta <- 0.50
 tap <- test_and_pool(design_stack, test_level = eta, level = 0.95)
 data.frame(T = tap$T, p_value = tap$p_value, first_stage_level = eta,
            selected = if (tap$pooled) "Full borrowing" else "RCT-only GLS",
@@ -154,7 +154,7 @@ On this cohort the first-stage \(p\)-value is `r format.pval(tap$p_value, digits
 
 ## Explore when TAP borrows {#tap-explorer}
 
-Start with the observed external outcomes and the 20% first-stage level used in Table 1. Raise the level to 50% and watch which estimate TAP selects. Then add 0.10 outcome units to every external outcome. The trial records and external design weights stay fixed. Each combination refits the design-weighted regression and uses the package's selection-adjusted 95% treatment-effect interval.
+Start with the observed external outcomes and the 50% first-stage level used in Table 1. Lower the level to 20% to widen the pooling region. Then add 0.10 outcome units to every external outcome. The trial records and external design weights stay fixed. Each combination refits the design-weighted regression and uses the package's selection-adjusted 95% treatment-effect interval.
 
 ```{r tap-explorer-results, echo=FALSE}
 tap_shifts <- c(-0.10, 0, 0.10)
@@ -176,13 +176,13 @@ tap_cases <- do.call(rbind, lapply(seq_along(tap_shifts), function(i) {
 
 ```{r tap-explorer-display, results='asis', echo=FALSE}
 tags <- htmltools::tags
-tap_choices <- function(name, title, labels) {
+tap_choices <- function(name, title, labels, selected) {
   tags$fieldset(tags$legend(title),
     lapply(seq_along(labels), function(i) {
       id <- paste0("tap-", name, "-", i)
       tags$label(`for` = id,
         tags$input(type = "radio", name = paste0("tap-", name), id = id,
-                   checked = if (i == 2) "checked", `aria-controls` = "tap-readout"),
+                   checked = if (i == selected) "checked", `aria-controls` = "tap-readout"),
         labels[i])
     }))
 }
@@ -263,8 +263,8 @@ tap_view <- tags$div(id = "tap-decision-tool",
   }"))),
   tags$div(class = "tap-controls",
     tap_choices("shift", "External outcome shift (outcome units)",
-                c("-0.10", "0 (observed)", "+0.10")),
-    tap_choices("level", "First-stage significance level", c("5%", "20%", "50%"))),
+                c("-0.10", "0 (observed)", "+0.10"), selected = 2L),
+    tap_choices("level", "First-stage significance level", c("5%", "20%", "50%"), selected = 3L)),
   tags$div(id = "tap-readout", `aria-live` = "polite", `aria-atomic` = "true", tap_panels),
   tags$div(class = "tap-fallback", htmltools::HTML(tap_table)))
 cat("```{=html}\n", as.character(tap_view), "\n```\n", sep = "")
@@ -297,7 +297,7 @@ m_2&=E_t\{(K-t)^2\}=1-p+b\phi(b)-a\phi(a)+t^2p,\\
 \end{aligned}
 $$
 
-The R function substitutes the analytic estimates of \(\sigma_0\), \(\omega s_*\) and \(s_*\), and evaluates \(t\) at each supplied population discrepancy. The argument `delta` is in **outcome units**. At \(\delta_P=0\), the variance multiplier on \((\omega s_*)^2\) is \(0.20+2k\phi(k)\), about 0.650. Under exact agreement the first-stage test selects RCT-only in 20% of repeated Gaussian trials. As \(|\delta_P|/s_*\) grows, the rejection probability tends to one and the variance tends to \(\sigma_0^2+(\omega s_*)^2=\operatorname{var}(\widehat\theta_R)\).
+The R function substitutes the analytic estimates of \(\sigma_0\), \(\omega s_*\) and \(s_*\), and evaluates \(t\) at each supplied population discrepancy. The argument `delta` is in **outcome units**. At \(\delta_P=0\), the variance multiplier on \((\omega s_*)^2\) is \(0.50+2k\phi(k)\), about 0.929. Under exact agreement the first-stage test selects RCT-only in 50% of repeated Gaussian trials. As \(|\delta_P|/s_*\) grows, the rejection probability tends to one and the variance tends to \(\sigma_0^2+(\omega s_*)^2=\operatorname{var}(\widehat\theta_R)\).
 
 ```{r tap-variance-profile, comment="#>"}
 delta <- c(0, tap$gap_se, 2 * tap$gap_se, 4 * tap$gap_se)
@@ -316,17 +316,17 @@ Table 1 uses a zero treatment effect and ten prognostic baseline covariates. The
 reference <- file.path("replication", "simulation", "reference")
 if (!dir.exists(reference)) reference <- file.path("..", reference)
 sensitivity <- read.csv(file.path(reference, "tap_screen_sensitivity.csv"))
-primary <- subset(sensitivity, screen_level == 0.20 & setting != "Overall")
+primary <- subset(sensitivity, screen_level == 0.50 & setting != "Overall")
 primary <- primary[order(primary$setting), ]
 validation <- read.csv(file.path(reference, "tap_screen_validation.csv"))
 validation <- validation[order(validation$setting), ]
 stopifnot(identical(primary$setting, paste0("S", 0:4)), identical(validation$setting, primary$setting),
-          all(validation$screen == 0.20), all(validation$replicates == 5000L))
+          all(validation$screen == 0.50), all(validation$replicates == 5000L))
 ```
 
 Each scenario in Supplementary Figure S7 uses the same 1,000 trials at all eight first-stage significance levels. Each trial has 300 treated participants, 150 concurrent controls and 1,000 external controls. Raising the first-stage significance level requires closer agreement before borrowing, and the treatment-effect interval is recalibrated to 95% at each level. [Download Figure S7](tap-screen-coverage.pdf)
 
-At the 20% first-stage level, TAP reduced RMSE relative to RCT-only GLS in S0–S2, where the design-weighted prediction was correct on average. In S3 and S4, TAP rarely borrowed and its RMSE was nearly identical to that of RCT-only GLS. The table uses the Table 1 trials and the true treatment effect of zero. [Download RMSE, borrowing frequency, coverage and mean interval width at all eight levels](tap-screen-sensitivity.csv)
+We selected 50% from the eight levels by minimizing the largest absolute difference between empirical and nominal 95% coverage across S0–S4. At that level, TAP borrowed in roughly half the trials in S0–S2 and reduced RMSE slightly relative to RCT-only GLS. In S3 and S4, every Table 1 trial selected RCT-only GLS. The table uses the Table 1 trials and the true treatment effect of zero. [Download RMSE, borrowing frequency, coverage and mean interval width at all eight levels](tap-screen-sensitivity.csv)
 
 ```{r tap-rmse-comparison, echo=FALSE}
 paper_fits <- read.csv(file.path(reference, "paper_replicates.csv.gz"))
@@ -340,7 +340,7 @@ comparison <- data.frame(Setting = primary$setting, `RCT-only RMSE` = trial_rmse
 knitr::kable(comparison, digits = c(0, 3, 3, 1))
 ```
 
-In 5,000 independently generated trials per setting, TAP coverage exceeded the nominal 95% in every setting. Coverage was highest in S0–S2, where TAP usually borrowed, and closest to 95% in S3 and S4, where it usually selected RCT-only GLS. `r xfun::embed_file(file.path(reference, "tap_screen_validation.csv"), text = "Download the independent validation results and Monte Carlo standard errors by setting")`
+With the first-stage level fixed at 50%, we evaluated TAP on 5,000 new trials per setting. Empirical coverage ranged from `r sprintf("%.1f%% to %.1f%%", min(validation$coverage_percent), max(validation$coverage_percent))` across S0–S4. The validation trials were generated independently of the trials used to select the level. `r xfun::embed_file(file.path(reference, "tap_screen_validation.csv"), text = "Download the independent validation results and Monte Carlo standard errors by setting")`
 
 ## What TAP selected in the clinical application {#tap-clinical}
 

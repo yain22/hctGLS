@@ -45,7 +45,7 @@ if (length(missing)) {
   extra <- read_fits(file.path(reference, "bounded_replicates.csv.gz"))
   fits <- rbind(fits, extra[extra$method %in% missing, ])
 }
-tap <- test_pool_fits(fits, test_level=.20)
+tap <- test_pool_fits(fits, test_level = .50)
 given <- fits[fits$method == "test_and_pool", ]
 if (nrow(given)) {
   compare <- c(key, "estimate", "halfwidth")

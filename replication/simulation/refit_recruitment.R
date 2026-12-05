@@ -63,7 +63,7 @@ run <- function() {
     parallel::parLapplyLB(cl,jobs,refit)
 }
 fits <- do.call(rbind,run())
-tap <- test_pool_fits(fits, test_level=.20)
+tap <- test_pool_fits(fits, test_level = .50)
 tap$selected_external <- NA_integer_
 tap$rct_joint_variance <- NA_real_
 fits <- rbind(fits, tap[names(fits)])
