@@ -34,7 +34,7 @@ lang: en
 </style>
 ```
 
-A randomized trial supplies a treated arm and a concurrent control arm. When an independent external sample supplies additional control outcomes, which of those outcomes should influence the treatment estimate? This guide fits the three comparator methods in Supplementary Section S2.5 to the same trial. You can change the external outcomes in the [interactive example](#method-explorer) to see how each estimate and its interval respond.
+A randomized trial supplies a treated arm and a concurrent control arm. When an independent external sample supplies additional control outcomes, which of those outcomes should influence the treatment estimate? This guide fits the three comparator methods in Supplementary Section S2.5, lets you [change the external outcomes](#method-explorer), and compares [point estimates and 95% confidence intervals for all nine methods](#point-estimates-95-ci) on the first S0 trial in Table 1.
 
 [Editable R Markdown source](hctgls-comparators.Rmd)
 
@@ -627,7 +627,132 @@ Adding 0.25 raises the observed external control mean by exactly 0.25 points whi
 
 ## 4. Comparison of all methods {#all-methods}
 
-The nine rows below follow the method order in Table 1. Each row gives a treatment-effect estimate and interval for the selected external outcome shift. The RCT-only GLS row uses both randomized arms. Unweighted full GLS gives each external control unit weight. The final four fits all use the design-weighted prediction. Three specify the bias allowance \(B\), and TAP uses a two-sided first-stage test of zero adjusted control gap at a 20% significance level. It selects full borrowing on nonrejection and RCT-only GLS on rejection. Its interval accounts for both branches. [TAP variance and interval](hctgls-tap.html#tap-variance) [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
+### 4-1. Point estimates and 95% confidence intervals {#point-estimates-95-ci}
+
+The first simulated trial in setting S0 of Table 1 has 200 treated participants and 100 concurrent controls. All nine methods use that trial and its ten baseline covariates. The borrowing methods have the same 1,000 external controls available. The adaptive lasso retains four of their outcome residuals. Both sources were selected on baseline covariates. The true treatment-minus-control contrast is zero.
+
+Each dot marks a point estimate and each horizontal line spans its two-sided 95% confidence interval in outcome units. The dashed line marks zero. Open a method row to see how its point estimate and interval were calculated. In the formulas, \(C_m\) denotes the two-sided 95% confidence interval for method \(m\).
+
+```{=html}
+<style>
+.s0-forest { --ink: #174c5a; margin: 1em 0; }
+.s0-forest .forest-grid { display: grid; grid-template-columns: minmax(10.5em, 1.1fr) minmax(9em, 1.5fr) 12em; column-gap: .9em; align-items: center; }
+.s0-forest .forest-key, .s0-forest .forest-values, .s0-forest .ticks { font-variant-numeric: tabular-nums; }
+.s0-forest .forest-key > span:not(.ticks) { font-size: .9em; }
+.s0-forest .ticks { position: relative; height: 1.7em; margin-inline: .5em; }
+.s0-forest .ticks span { position: absolute; transform: translateX(-50%); font-size: .85em; white-space: nowrap; }
+.s0-forest .forest-group { font-weight: bold; margin: .65em 0 0; padding: .3em .45em; background: #edf2f3; }
+.s0-forest details { border-bottom: 1px solid #d9e1e3; }
+.s0-forest summary { cursor: pointer; padding: .26em 0; list-style: none; }
+.s0-forest summary::-webkit-details-marker { display: none; }
+.s0-forest summary:focus-visible { outline: 2px solid #185e77; outline-offset: 2px; }
+.s0-forest summary:hover .method-name { text-decoration: underline; }
+.s0-forest .method-name::before { content: "▸"; color: var(--ink); display:inline-block; width: 1em; }
+.s0-forest details[open] .method-name::before { content: "▾"; }
+.s0-forest .forest-values { text-align: right; white-space: nowrap; }
+.s0-forest .track { position:relative; height: 1.8em; margin-inline: .5em; }
+.s0-forest .zero, .s0-forest .ci, .s0-forest .dot { position: absolute; }
+.s0-forest .zero { top: -.27em; bottom: -.27em; border-left: 1px dashed #667578; }
+.s0-forest .ci { top: 50%; border-top: 2px solid var(--ink); }
+.s0-forest .ci::before, .s0-forest .ci::after { content: ""; position: absolute; top: -.23em; height: .4em; border-left: 1px solid var(--ink); }
+.s0-forest .ci::after { right: 0; }
+.s0-forest .dot { top: 50%; transform: translate(-50%, -50%); height: .63em; width: .63em; background: var(--ink); border-radius: 50%; }
+.s0-forest .method-note { margin: .3em 0 .8em 1em; max-width: 65em; }
+.s0-forest .method-formula { margin: .5em 0 .4em 1em; }
+.s0-forest .method-formula p { margin: .15em 0; overflow-x: auto; padding: .1em 0; }
+@media (max-width: 650px) {
+  .s0-forest .forest-grid { grid-template-columns: 1fr auto; gap: .1em .4em; }
+  .s0-forest .track, .s0-forest .ticks { grid-column: 1 / -1; grid-row: 2; margin-inline: .75em; }
+  .s0-forest .forest-values { font-size: .88em; }
+}
+</style>
+```
+
+```{r manuscript-intervals, results='asis', echo=FALSE}
+csv <- file.path("replication", "simulation", "reference", "method_intervals.csv")
+if (!file.exists(csv)) csv <- file.path("..", csv)
+s0 <- read.csv(csv)
+stopifnot(nrow(s0) == 9L, identical(s0$confidence_level, rep(.95, 9L)))
+fixed_labels <- c("B = 0 (full borrowing)", "B = 0.25", "B = 0.50")
+labels <- c(s0$method[1:5], fixed_labels, "Test-and-pool (TAP)")
+fit_notes <- c(
+  "Subtract the component of the randomized difference in outcome means predicted by the baseline imbalance between arms. The standard error comes from the covariance of their baseline and outcome means.",
+  "Fit the external control regression with unit weights and average its predictions over the trial. Full GLS adjusts the trial contrast by the estimated coefficient on the adjusted external-minus-concurrent gap. Its standard error uses the joint covariance of all summaries.",
+  "Sum the fitted score contributions from trial-treated participants, concurrent controls and external controls, then divide by the number randomized. The standard error centres scores separately in each of the three groups.",
+  "Sum the trial and external residual-corrected contributions and divide by the number randomized. Calibration balances the ten baseline terms. The standard error centres contributions separately within the trial and external samples.",
+  "Calibrate using the entire external sample and include only the selected external residuals in the augmented contrast. The software standard error accounts for calibration-weight estimation with the selected set held fixed.",
+  "Use the external design weights to fit the control regression. Average its predictions over the trial and combine this prediction with the randomized summaries by full GLS. The joint sampling covariance gives the standard error.",
+  rep("Combine the same design-weighted prediction with the trial summaries using GLS weights fitted at this bound. Compute the sampling standard error from the joint covariance. Calibrate the interval for the largest allowed bias in the contrast.", 2L),
+  "The 20% first-stage test of the adjusted control gap selects RCT-only GLS on this trial. The half-width uses the full-borrowing standard error and a Gaussian critical value calibrated across both decisions and all true gaps."
+)
+method_links <- c("hctgls-tap.html#tap-adjust", "hctgls-implementation.html#fixed-borrowing",
+  "#aipw-score", "#assemble-the-treatment-minus-control-contrast",
+  "#from-selected-residuals-to-the-reported-interval", "hctgls-implementation.html#interval",
+  rep("hctgls-implementation.html#interval", 2L), "hctgls-tap.html#tap-interval")
+method_link_text <- c("Randomized contrast and covariance", "Full GLS weights",
+  "Three score contributions", "Trial and external scores", "Selected-residual estimator",
+  rep("GLS weights and interval calibration", 3L), "Selection-adjusted critical value")
+symbols <- c("R", "\\mathrm{unw}", "\\mathrm{AIPW}", "\\mathrm{ACW}", "\\mathrm{lasso}",
+             "0", "0.25", "0.50", "\\mathrm{TAP}")
+estimate_formula <- c(
+  "S-\\widehat C(S,J)\\widehat V(J)^{-1}J",
+  "\\widehat\\theta_R+\\widehat a_{\\mathrm{unw}}D_{*,\\mathrm{unw}}",
+  "n_R^{-1}\\sum_{i\\in\\mathcal R\\cup\\mathcal E} H_i",
+  "n_R^{-1}\\{\\sum_{i\\in\\mathcal R}T_i(r)+\\sum_{j\\in\\mathcal E}U_j(r)\\}",
+  "n_R^{-1}\\{\\sum_{i\\in\\mathcal R}T_i(r_K)+\\sum_{j\\in\\mathcal K}U_j(r_K)\\}",
+  paste0("\\widehat w_{", c("0", "0.25", "0.50"), "}^{\\top}Z"),
+  "\\widehat\\theta_0\\,\\mathbf 1\\{|T|\\le k\\}+\\widehat\\theta_R\\,\\mathbf 1\\{|T|>k\\}")
+theta <- paste0("\\widehat\\theta_{", symbols, "}")
+radius <- c(paste0("z_{0.975}\\widehat\\sigma_{", symbols[1:6], "}"),
+  paste0("c_{0.05}(\\widehat u_{", symbols[7:8], "})\\widehat\\sigma_{", symbols[7:8], "}"),
+  "h\\widehat\\sigma_0")
+# Use the manual's native MathML rendering for the equations inside each disclosure.
+equation_source <- tempfile(fileext = ".md")
+equation_html <- tempfile(fileext = ".html")
+writeLines(paste0("Point estimate &emsp; $", theta, "=", estimate_formula, "$\n\n$C_{", symbols, "}=[", theta, "-", radius,
+                  ",\\;", theta, "+", radius, "]$\n"), equation_source)
+rmarkdown::pandoc_convert(equation_source, from = "markdown", to = "html5", output = equation_html,
+                          options = c("--mathml", "--wrap=none"))
+equations <- grep("^<p>", readLines(equation_html, encoding = "UTF-8"), value = TRUE)
+stopifnot(length(equations) == 2L * nrow(s0))
+limits <- range(pretty(range(s0$lower, s0$upper, 0), n = 6))
+ticks <- pretty(limits, n = 6)
+pos <- function(x) 100 * (x - limits[1]) / diff(limits)
+fmt <- function(x, digits) sub("^-", "\u2212", formatC(x, digits = digits, format = "f"))
+tags <- htmltools::tags
+rows <- lapply(seq_len(nrow(s0)), function(i) {
+  v <- s0[i, ]
+  numbers <- sprintf("%s [%s, %s]", fmt(v$estimate, 3), fmt(v$lower, 3), fmt(v$upper, 3))
+  diagram <- tags$span(class = "track", `aria-hidden` = "true",
+    tags$span(class = "zero", style = sprintf("left:%.5f%%", pos(0))),
+    tags$span(class = "ci", style = sprintf("left:%.5f%%;width:%.5f%%",
+        pos(v$lower), pos(v$upper) - pos(v$lower))),
+    tags$span(class = "dot", style = sprintf("left:%.5f%%", pos(v$estimate))))
+  tags$details(tags$summary(class = "forest-grid",
+    tags$span(class = "method-name", labels[i]), diagram, tags$span(class = "forest-values", numbers)),
+    tags$div(class = "method-formula", htmltools::HTML(paste(equations[c(2L*i-1L, 2L*i)], collapse = "\n"))),
+    tags$p(class = "method-note", fit_notes[i], " ",
+      tags$a(href = method_links[i], method_link_text[i])))
+})
+tick_labels <- lapply(ticks, function(x) tags$span(style = sprintf("left:%.5f%%", pos(x)), fmt(x, 1)))
+axis <- tags$div(class = "forest-grid forest-key",
+  tags$span("Method"), tags$span(class = "ticks", `aria-hidden` = "true", tick_labels),
+  tags$span(class = "forest-values", "Estimate [95% CI]"))
+figure <- tags$figure(class = "s0-forest", `aria-label` = "Nine methods on the first S0 trial",
+  axis, tags$p(class = "forest-group", "RCT-only and comparator methods"), rows[1:5],
+  tags$p(class = "forest-group", "Design-weighted Borrowing GLS"), rows[6:9])
+download <- tags$a(href = paste0("data:text/csv;base64,", base64enc::base64encode(csv)),
+  download = "method_intervals.csv", "Download all nine estimates and interval endpoints (CSV)")
+cat("```{=html}\n", as.character(figure), "\n", as.character(download), "\n```\n", sep = "")
+```
+
+The RCT-only and TAP point estimates coincide on this trial. The TAP interval extends farther in both directions because it accounts for the first-stage choice between RCT-only and full borrowing. For each of the first five methods and full design-weighted borrowing, the endpoints are the estimate plus or minus \(z_{0.975}\) times its method-specific standard error. The positive fixed bounds use a bias-adjusted critical value. Table 1 evaluates these intervals across 1,000 trials per setting.
+
+To refit this trial and write full-precision 95% endpoints, run `Rscript replication/simulation/method_intervals.R method_intervals.csv` from the repository root.
+
+### 4-2. External outcome shifts in the worked cohort {#all-method-shifts}
+
+Return to the age and baseline-score cohort in [Section 1](#shared-cohort). Each row gives a treatment-effect estimate and approximate 95% interval for the selected external outcome shift. RCT-only GLS uses both randomized arms. Unweighted full GLS gives each external control unit weight. The final four fits all use the design-weighted prediction. Three specify the bias allowance \(B\), and TAP uses a two-sided first-stage test of zero adjusted control gap at a 20% significance level. It selects full borrowing on nonrejection and RCT-only GLS on rejection. Its interval accounts for both branches. [TAP variance and interval](hctgls-tap.html#tap-variance) · [GLS implementation and interval derivation](hctgls-implementation.html#implementation-steps)
 
 ```{r shared-cohort-stacks, comment="#>", class.source='fold-hide'}
 trial_x <- as.matrix(trial[terms])
