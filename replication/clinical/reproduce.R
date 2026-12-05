@@ -20,6 +20,7 @@ run_analysis <- function(args) {
   run("cohort/build_cache.R", c(archives, cache))
   results <- file.path(clinical, "results")
   dir.create(results, recursive = TRUE, showWarnings = FALSE)
+  run("rct_benchmarks.R", c(cache, file.path(results, "rct_benchmarks.csv")))
   run("full_trial.R", c(cache, file.path(results, "full_trial.csv")))
   run("full_trial.R", c("--unit-weights", cache, file.path(results, "full_trial_unweighted.csv")))
   run("clinical_comparators.R", c(cache, file.path(results, "clinical_comparators.csv")))

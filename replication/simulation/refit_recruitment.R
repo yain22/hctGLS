@@ -1,4 +1,4 @@
-# Refit all nine columns of Tables 1 and S3 on shared synthetic trials.
+# Refit the borrowing methods and the RCT-only GLS endpoint on shared simulated trials.
 # Rscript refit_recruitment.R [replicates] [workers] [output CSV or CSV.gz]
 here <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(), value=TRUE)[1])))
 source(file.path(here, "..", "..", "R", "test_pool.R"))

@@ -17,11 +17,19 @@ output:
 lang: en
 ---
 
+```{r manual-encoding, include=FALSE}
+if (!l10n_info()[["UTF-8"]]) {
+  locale <- if (.Platform$OS.type == "windows") ".UTF-8" else "C.UTF-8"
+  Sys.setlocale("LC_CTYPE", locale)
+  if (!l10n_info()[["UTF-8"]]) stop("Select a UTF-8 locale to render the mathematical symbols.")
+}
+```
+
 In a hybrid randomized trial the treatment effect is the difference between trial participants' mean outcomes under treatment and control, \(\theta=\mu_1-\mu_0\). Test-and-pool (TAP) uses two estimates of that effect. One uses the randomized arms alone. The other also uses an external regression, fitted with inverse inclusion weights, to predict the trial control mean. TAP uses the observed disagreement between control means to choose which estimate to report.
 
 Supplementary Algorithm S2 in §S2.5 has four steps. Specify the baseline terms, the two-sided first-stage significance level \(\eta\), and the treatment-effect confidence level \(1-\alpha\) before fitting. Table 1 and the clinical application use \(\eta=0.50\) and \(1-\alpha=0.95\). The [fixed-bound manual](hctgls-implementation.html#implementation-steps) covers Algorithm S1 when the analyst specifies a bound \(B\) on the bias of the external prediction.
 
-[Editable R Markdown source](hctgls-tap.Rmd) · [Try the borrowing decision](#tap-explorer) · [Compare all nine methods](hctgls-comparators.html#all-methods)
+[Editable R Markdown source](hctgls-tap.Rmd) · [Try the borrowing decision](#tap-explorer) · [Compare all eleven methods](hctgls-comparators.html#all-methods)
 
 ## Shared inputs for the two GLS algorithms {#tap-inputs}
 
@@ -90,7 +98,7 @@ Here \(\widehat C\) and \(\widehat V\) are estimated covariances and variances o
 
 ### Step 2. Compute the two candidate estimates {#tap-candidates}
 
-The RCT-only estimate is \(\widehat\theta_R\). Full design-weighted borrowing gives the \(B=0\) estimate from Algorithm S1:
+The no-borrowing endpoint of the fixed-bound GLS family is the RCT-only estimate \(\widehat\theta_R\). Full design-weighted borrowing gives the \(B=0\) estimate from Algorithm S1:
 
 $$
 \widehat\omega=-\frac{\widehat C(\widehat\theta_R,D_*)}{\widehat s_*^2},
@@ -346,7 +354,7 @@ With the first-stage level fixed at 50%, we evaluated TAP on 5,000 new trials pe
 
 For the descriptive comparison in 442 complete trial records, the design-weighted registry prediction was averaged over 440 trial profiles below the baseline HbA1c cutoff and compared with 212 concurrent controls below that cutoff. The external regression used 273 registry controls. Its weights describe follow-up among registry members. Probabilities of entering the registry were unknown.
 
-The adjusted control gap was 0.11488 HbA1c percentage points with standard error 0.05753. The application used a 50% first-stage level, so the pooling cutoff was 0.67449. The absolute test statistic was 1.997 (two-sided \(p=0.046\)). TAP selected RCT-only GLS and reported −0.226 percentage points with a selection-adjusted 95% interval of (−0.330, −0.122). TAP uses the same point estimate as the standalone RCT-only fit in this example. Its selection-adjusted interval accounts for both possible decisions. The standalone RCT-only 95% interval uses the analytic trial variance and is (−0.329, −0.122). A negative contrast means the mean change in HbA1c was lower in the retained CGM arm. [Clinical replication and target population](hctgls-implementation.html#clinical-application)
+The adjusted control gap was 0.11488 HbA1c percentage points with standard error 0.05753. The application used a 50% first-stage level, so the pooling cutoff was 0.67449. The absolute test statistic was 1.997 (two-sided \(p=0.046\)). TAP selected RCT-only GLS and reported −0.226 percentage points with a selection-adjusted 95% interval of (−0.330, −0.122). TAP and the no-borrowing GLS endpoint give the same point estimate in this trial. Its own 95% interval is (−0.329, −0.122). A negative contrast means the mean change in HbA1c was lower in the retained CGM arm. [Clinical replication and target population](hctgls-implementation.html#clinical-application)
 
 To rebuild this manual with the package installed, run the following from the replication repository root.
 

@@ -17,6 +17,14 @@ output:
 lang: en
 ---
 
+```{r manual-encoding, include=FALSE}
+if (!l10n_info()[["UTF-8"]]) {
+  locale <- if (.Platform$OS.type == "windows") ".UTF-8" else "C.UTF-8"
+  Sys.setlocale("LC_CTYPE", locale)
+  if (!l10n_info()[["UTF-8"]]) stop("Select a UTF-8 locale to render the mathematical symbols.")
+}
+```
+
 In a hybrid randomized trial, both randomized arms provide outcomes. External controls can contribute a second estimate of the trial control mean. The treatment effect of interest is \(\theta=\mu_1-\mu_0\), where \(\mu_a=E_R\{Y^{(a)}\}\) averages the potential outcome under treatment \(a\) over the people who entered the trial. This guide shows how to take an external regression fitted under its sampling design, predict outcomes at the trial participants' baseline profiles, and decide how much that prediction contributes to the randomized comparison.
 
 | To do this | Start here | Manuscript reference |
@@ -29,7 +37,7 @@ In a hybrid randomized trial, both randomized arms provide outcomes. External co
 
 [Editable R Markdown source](hctgls-implementation.Rmd)
 
-The [companion manual](hctgls-comparators.html#method-explorer){#comparators} uses the same cohort to illustrate [AIPW](hctgls-comparators.html#aipw){#aipw}, [ACW](hctgls-comparators.html#acw){#acw} and [adaptive lasso](hctgls-comparators.html#adaptive-lasso){#adaptive-lasso} and to [compare all nine estimates](hctgls-comparators.html#all-methods){#all-methods}.
+The [companion manual](hctgls-comparators.html#method-explorer){#comparators} uses the same cohort to illustrate [AIPW](hctgls-comparators.html#aipw){#aipw}, [ACW](hctgls-comparators.html#acw){#acw} and [adaptive lasso](hctgls-comparators.html#adaptive-lasso){#adaptive-lasso} and to [compare all eleven estimates](hctgls-comparators.html#all-methods){#all-methods}.
 
 ## 1. Data and notation
 
@@ -281,6 +289,14 @@ For the same arm summaries under a different sampling design, use `trial_cov` to
 ### [Step 4]{.step-tag} Fit GLS at the prespecified bias allowance {#fixed-borrowing}
 
 `gls_fit(stack, method = "trial")` gives the RCT-only GLS contrast. With `method = "full"`, the allowance is \(B=0\). For `method = "fixed"`, prespecify a bound \(B\) on the absolute population prediction error \(|\delta_P|\), in outcome units.
+
+Full borrowing and RCT-only GLS are the endpoints of the same family. Let \(D_*\) be the adjusted difference between the external prediction and the concurrent-control mean and let \(\widehat s_*^2\) be its fitted variance. With the fitted covariance held fixed,
+
+$$
+\widehat\theta_B=\widehat\theta_R+\frac{\widehat s_*^2}{\widehat s_*^2+B^2}(\widehat\theta_0-\widehat\theta_R).
+$$
+
+The fraction gives the share of the full borrowing adjustment retained at each bound. As the bound grows, the estimate and both confidence limits approach their RCT-only GLS values.
 
 In the first-order mean model \(EZ=H\boldsymbol\mu+e_M\delta_P\), randomization gives both arms the same population baseline means \(\mu_b\). Hence \(H\boldsymbol\mu=(\mu_b^\top,\mu_1,\mu_b^\top,\mu_0,\mu_0)^\top\), \(f^\top\boldsymbol\mu=\mu_1-\mu_0\), and \(e_M\) selects the final coordinate. For weights satisfying \(H^\top w=f\), the contrast bias is \((w^\top e_M)\delta_P\). Its largest square over \(|\delta_P|\le B\) is \(B^2(w^\top e_M)^2\). Adding this to the sampling variance and substituting \(\widehat V\) for \(V\) gives the fitted GLS weights and contrast,
 
@@ -574,7 +590,7 @@ The [separate TAP manual](hctgls-tap.html#test-and-pool) starts with this same d
 
 ### Simulation tables {#reproduce-the-paper-tables}
 
-Each simulation replicate contains 300 treated participants, 150 concurrent controls and 1,000 external controls. In the eligible population for Table 1, the ten baseline covariates are independent uniform draws on [−1, 1]. All ten predict the outcome and enter each fitted model. Each of the five sampling settings has 1,000 replicates with true treatment effect zero. Table S3 compares two regressions on the same S2 trials. Table S4 uses the same group sizes in a separate experiment with three baseline strata and true effect 0.25 (Supplementary Section S2.5). In an R session at the repository root, run the following to summarize the archived fits.
+Each simulation replicate contains 300 treated participants, 150 concurrent controls and 1,000 external controls. In the eligible population for Table 1, the ten baseline covariates are independent uniform draws on [−1, 1]. All ten predict the outcome and enter the covariate-adjusted fits. Each of the five sampling settings has 1,000 replicates with true treatment effect zero. Table S3 compares two regressions on the same S2 trials. Table S4 uses the same group sizes in a separate experiment with three baseline strata and true effect 0.25 (Supplementary Section S2.5). In an R session at the repository root, run the following to summarize the archived fits.
 
 ```r
 source("reproduce_tables.R")
@@ -588,13 +604,13 @@ Rscript reproduce_tables.R
 
 | CSV under `results/tables/` | Comparison |
 |:--|:--|
-| `table_1.csv` | Nine estimators across five sampling settings. Each setting reports bias, RMSE, coverage (%) and mean interval width. |
+| `table_1.csv` | Ten estimators across five sampling settings, including RCT-only ANOVA and ANCOVA. Each setting reports bias, RMSE, coverage (%) and mean interval width. |
 | `table_s3.csv` | The same S2 trials fitted with linear and quadratic baseline terms. |
 | `table_s4.csv` | Coverage and width for six interval constructions across four patterns of group differences. |
 
 Read Table 1 across a row to compare estimators on the same records. In S0 both samples select on the first covariate, \(X_1\), alone and the control mean is linear. In S1, external inclusion also favours high control outcomes. In S3, outcome-dependent selection occurs at trial entry. In S4, it acts on both sources through the same factor, so the sampled control means can agree even when trial entry violates Assumption 3. In S2 both recruitment and the control mean depend on \(X_1^2\). Its primary fit includes the quadratic term, and Table S3 removes that term on the same trials to show what changes.
 
-To generate the fits from the study seeds, use the refit commands in `replication/simulation/README.md` for Tables 1 and S3 and in `replication/simulation/paired/README.md` for Table S4. Fixed-bound GLS and TAP use the analytic joint covariance. The standalone RCT-only comparator uses the analytic variance of the adjusted randomized contrast.
+To generate the fits from the study seeds, use the refit commands in `replication/simulation/README.md` for Tables 1 and S3 and in `replication/simulation/paired/README.md` for Table S4. Fixed-bound GLS and TAP use the analytic joint covariance. The two RCT-only regression benchmarks use HC2 standard errors. The supplement also reports the no-borrowing GLS endpoint.
 
 #### How does the choice of regression terms affect coverage? {#basis-explorer}
 
@@ -607,9 +623,9 @@ local({
   s3 <- read.csv(table_path, check.names = FALSE)
   coverage <- s3[s3$Metric == "Coverage", ]
   coverage <- coverage[match(c("Linear", "Quadratic"), coverage$Basis), ]
-  columns <- c("RCT-only GLS", "Design-weighted B=0", "Design-weighted B=0.25", "Design-weighted B=0.50")
-  labels <- c("RCT-only GLS", "B = 0 (Full borrowing)", "B = 0.25", "B = 0.50")
-  keys <- c("rct", "full", "b025", "b050")
+  columns <- c("Design-weighted B=0", "Design-weighted B=0.25", "Design-weighted B=0.50", "RCT-only GLS", "TAP")
+  labels <- c("B = 0 (full borrowing)", "B = 0.25", "B = 0.50", "B → ∞ (RCT-only GLS)", "TAP")
+  keys <- c("full", "b025", "b050", "rct", "tap")
   tags <- htmltools::tags
 
   controls <- lapply(seq_along(keys), function(i) {
@@ -644,11 +660,11 @@ The three fixed-bound fits use the same design-weighted external prediction. Ful
 
 ### Clinical application {#clinical-application}
 
-Table S5 reports the adjusted CGM-minus-control difference in six-month HbA1c change, in percentage points. All 442 participants with complete trial records contribute to this descriptive comparison of the retained arms. The registry supplied 273 measured outcomes for the response-weighted regression. Its fitted values were averaged over the 440 trial profiles with baseline HbA1c below 10%. The adjusted control gap compares this prediction with the 212 concurrent controls below the same cutoff. The clinical allowance \(B\) bounds the absolute population value of this adjusted gap, \(\lvert\delta_{<}\rvert\) (Supplementary Sections S3.2–S3.3).
+Table S5 reports unadjusted and adjusted CGM-minus-control differences in six-month HbA1c change, in percentage points. All 442 participants with complete trial records contribute to this descriptive comparison of the retained arms. The registry supplied 273 measured outcomes for the response-weighted regression. Its fitted values were averaged over the 440 trial profiles with baseline HbA1c below 10%. The adjusted control gap compares this prediction with the 212 concurrent controls below the same cutoff. The clinical allowance \(B\) bounds the absolute population value of this adjusted gap, \(\lvert\delta_{<}\rvert\) (Supplementary Sections S3.2–S3.3).
 
-The paper estimated follow-up probabilities within 18,571 registry members with complete baseline covariates. Registry entry probabilities were unknown. The analytic joint covariance used for borrowing includes uncertainty from fitting the follow-up model and the covariance induced by overlapping trial profiles. It holds the fitted trial adjustment slopes fixed. The standalone RCT-only interval refits its baseline adjustment after each within-arm deletion.
+The paper estimated follow-up probabilities within 18,571 registry members with complete baseline covariates. Registry entry probabilities were unknown. The analytic joint covariance used for borrowing includes uncertainty from fitting the follow-up model and the covariance induced by overlapping trial profiles. It holds the fitted trial adjustment slopes fixed. The RCT-only GLS endpoint uses the fitted trial covariance.
 
-The first command uses the trial contrast and its analytic standard error for the standalone RCT-only interval. It uses the unrounded trial contrast, adjusted gap and their analytic covariance for fixed-bound GLS and TAP. It reads the four remaining estimates and the published trial results from aggregate reference tables, then produces Table S5 and the plotting data for Figure 2 and Supplementary Figure S12. The second command refits Table S5 from participant records and requires the two study archives and packages listed in `replication/clinical/README.md`.
+The first command replays Table S5 and both clinical figures from aggregates. It reads ANOVA and ANCOVA coefficients and HC2 standard errors, evaluates the five GLS-family results from the trial moments, and reads the four other comparator estimates and the published trials from reference tables. The second command refits the methods from participant records using the two study archives described in `replication/clinical/README.md`.
 
 ```r
 rscript <- file.path(R.home("bin"), "Rscript")
@@ -658,7 +674,7 @@ system2(rscript, c("replication/clinical/reproduce.R", "--paper-only",
                    shQuote("data/trial.zip"), shQuote("data/registry.zip")))
 ```
 
-Negative differences favour CGM. RCT-only GLS estimated −0.226 percentage points with an analytic 95% interval of (−0.329, −0.122). Full design-weighted borrowing gave −0.265, and the estimate at `B = 0.25` was −0.228. The CGM analysis used a 50% first-stage significance level. TAP selected RCT-only (two-sided gap-test `p = 0.046`) and gave −0.226 with a selection-adjusted 95% interval of (−0.330, −0.122). The manuscript uses analytic plug-in variance for Design-weighted Borrowing GLS. A participant bootstrap is available as an optional diagnostic in the full clinical workflow. The paper-only command skips it.
+Negative differences favour CGM. On the same 442 records, ANOVA gave −0.225 (95% CI −0.341 to −0.109), and ANCOVA gave −0.226 (−0.331 to −0.121). The RCT-only GLS endpoint estimated −0.226 percentage points with a 95% interval of (−0.329, −0.122). Full design-weighted borrowing gave −0.265, and the estimate at `B = 0.25` was −0.228. The CGM analysis used a 50% first-stage significance level. TAP selected RCT-only (two-sided gap-test `p = 0.046`) and gave −0.226 with a selection-adjusted 95% interval of (−0.330, −0.122). The manuscript uses analytic plug-in variance for Design-weighted Borrowing GLS. A participant bootstrap is available as an optional diagnostic in the full clinical workflow. The paper-only command skips it.
 
 The DIAMOND, GOLD and CITY estimates in Figures 2 and S12 are published trial results displayed for clinical context. GOLD compared end-of-period HbA1c in a crossover design. DIAMOND and CITY compared change from baseline. The clinical replication directory records the endpoint, estimate, interval and article DOI for each in `reference/published_trials.csv`.
 

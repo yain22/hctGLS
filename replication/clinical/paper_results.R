@@ -1,4 +1,4 @@
-# Recompute GLS and TAP from aggregate moments and assemble the nine clinical estimates.
+# Reproduce the eleven clinical estimates and their 95% intervals.
 # Rscript paper_results.R [--refit] [output directory]
 args <- commandArgs(trailingOnly = TRUE)
 refit <- "--refit" %in% args
@@ -25,10 +25,21 @@ if (refit) {
             all(other$registry_n == 273L), all(weighted$borrowing_n == 440L))
   recalculated <- rbind(unit[, values], other[match(comparators, other$method), values])
   stopifnot(all(is.finite(as.matrix(recalculated))))
-  for (name in values) fits[[name]][2:5] <- sprintf("%.3f", recalculated[[name]])
+  for (name in values)
+    fits[[name]][fits$group == "External-control comparators"] <- sprintf("%.3f", recalculated[[name]])
 } else {
   inputs <- read.csv(file.path(reference, "design_moments.csv"))
 }
+
+benchmark_dir <- if (refit) out else reference
+benchmarks <- read.csv(file.path(benchmark_dir, "rct_benchmarks.csv"))
+benchmarks <- benchmarks[match(c("ANOVA", "ANCOVA"), benchmarks$method), ]
+stopifnot(all(benchmarks$trial_n == 442L), all(is.finite(benchmarks$estimate)),
+          all(benchmarks$se > 0))
+benchmarks$lower <- benchmarks$estimate - qnorm(.975) * benchmarks$se
+benchmarks$upper <- benchmarks$estimate + qnorm(.975) * benchmarks$se
+for (name in values)
+  fits[[name]][fits$group == "RCT-only"] <- sprintf("%.3f", benchmarks[[name]])
 
 stopifnot(inputs$trial_n == 442L, inputs$borrowing_n == 440L)
 moments <- clinical_moments(inputs)
@@ -36,12 +47,14 @@ bounds <- c(0, .25, .50)
 fixed <- lapply(bounds, function(B) fixed_interval(gls_fit(moments, method = "fixed", B = B)))
 trial_fit <- fixed_interval(gls_fit(moments, method = "trial"))
 tap <- test_and_pool(moments, test_level = .50, level = .95)
-fits_to_print <- c(list(trial_fit), fixed, list(unlist(tap[values])))
+fits_to_print <- c(fixed, list(trial_fit, unlist(tap[values])))
+family <- fits$group == "Design-weighted Borrowing GLS"
 for (name in values)
-  fits[[name]][c(1, 6:9)] <- sprintf("%.3f", vapply(fits_to_print, "[[", numeric(1), name))
+  fits[[name]][family] <- sprintf("%.3f", vapply(fits_to_print, "[[", numeric(1), name))
 design <- fits$method == "Design-weighted Borrowing GLS"
 labels <- fits$method
 labels[design] <- paste0(labels[design], " (B=", fits$B[design], ")")
+labels[fits$method == "RCT-only GLS"] <- "RCT-only GLS (B -> infinity)"
 cells <- rbind(fits$estimate, sprintf("(%s, %s)", fits$lower, fits$upper))
 table <- data.frame(Statistic = c("Estimate", "95% interval"), cells, check.names = FALSE)
 names(table)[-1] <- labels
@@ -53,9 +66,10 @@ details <- as.data.frame(tap[c("estimate", "lower", "upper", "pooled", "D", "gap
 details$se_at_zero_gap <- sqrt(tap_variance(tap, delta = 0))
 write.csv(details, file.path(out, "tap_details.csv"), row.names = FALSE)
 
-trial <- data.frame(source = "JDRF", label = labels, fits[values])
-reports <- data.frame(source = "Published randomized trial", label = published$study, published[values])
-main <- rbind(trial[fits$method %in% c("RCT-only GLS", "TAP") | design, ], reports)
+trial <- data.frame(source = "JDRF", label = labels, fits[values], group = fits$group)
+reports <- data.frame(source = "Published randomized trial", label = published$study, published[values],
+                      group = "Published randomized trials")
+main <- rbind(trial[fits$group == "RCT-only" | family, ], reports)
 write.csv(main, file.path(out, "figure_2.csv"), row.names = FALSE)
 supp <- rbind(trial, reports)
 write.csv(supp, file.path(out, "figure_s12.csv"), row.names = FALSE)

@@ -14,7 +14,8 @@ for (table in c("table_1", "table_s3", "table_s4")) {
 # Table 1 uses the quadratic fit for setting S2.
 main <- read_table(actual, "table_1")
 basis <- read_table(actual, "table_s3")
-stopifnot(all(main[main$Setting == "S2", -1] == basis[basis$Basis == "Quadratic", -1]))
+shared <- setdiff(intersect(names(main),names(basis)),"Metric")
+stopifnot(all(main[main$Setting == "S2", shared] == basis[basis$Basis == "Quadratic", shared]))
 
 # Replay both S2 bases on one archived trial. This also checks that X2 is a
 # second measured covariate and the additional term is the square of X1.
@@ -38,6 +39,30 @@ for (k in 1:2) {
   stopifnot(nrow(trial_row) == 1L, abs(rct[["estimate"]] - trial_row$estimate) < 1e-10,
             abs(rct[["halfwidth"]] - trial_row$halfwidth) < 1e-10,
             abs(rct[["se"]]^2 - trial_row$rct_joint_variance) < 1e-10)
+}
+
+# Independently recover both benchmark coefficients and their HC2 half-widths
+# in the first S0 trial and the first S2 trial with its quadratic term.
+bench <- read.csv("replication/simulation/reference/rct_benchmarks.csv.gz")
+for (s in c(1L, 3L)) {
+  setting <- c("S0_covariates", "S1_external_selection", "S2_projection")[s]
+  set.seed(42000000L + s * 10000L + 1L)
+  d <- sample_source(450L, setting, "trial")
+  d$A <- sample(rep(0:1, c(150L, 300L)))
+  ref <- bench[bench$scenario == substr(setting, 1L, 2L) & bench$rep == 1L, ]
+  treated <- d$Y[d$A == 1L]
+  control <- d$Y[d$A == 0L]
+  se <- sqrt(var(treated) / length(treated) + var(control) / length(control))
+  covariates <- study_basis(d, if (s == 3L) 2L else 1L)
+  # Partialling out the covariates leaves a single treatment regressor r.
+  r <- residuals(lm(reformulate(covariates, "A"), data = d))
+  fit <- lm(reformulate(c("A", covariates), "Y"), data = d)
+  coef_ancova <- sum(r * d$Y) / sum(r^2)
+  se_ancova <- sqrt(sum((r * residuals(fit))^2 / (1 - hatvalues(fit)))) / sum(r^2)
+  stopifnot(nrow(ref) == 1L, abs(mean(treated) - mean(control) - ref$ANOVA) < 1e-10,
+            abs(qnorm(.975) * se - ref$ANOVA_halfwidth) < 1e-10,
+            abs(coef_ancova - ref$ANCOVA) < 1e-10,
+            abs(qnorm(.975) * se_ancova - ref$ANCOVA_halfwidth) < 1e-10)
 }
 
 # New and historical archive formats give TAP the same joint GLS scales.

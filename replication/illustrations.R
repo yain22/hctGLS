@@ -1,4 +1,4 @@
-# Draw three method diagrams and the nine treatment-effect estimates in Figure S6.
+# Draw three method diagrams and the eleven treatment-effect estimates in Figure S6.
 script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 here <- dirname(normalizePath(script))
 out <- commandArgs(trailingOnly = TRUE)
@@ -193,18 +193,19 @@ draw_methods <- function() {
   interval <- "#15535E"
   par(mar = rep(0, 4), family = "sans", xaxs = "i", yaxs = "i", col = ink)
   plot.new()
-  plot.window(c(-2, 414), c(-17, 212))
-  text(0, 202, "Method", adj = 0, font = 2)
-  text(c(207, 307, 369), 202, c("Treatment effect", "Estimate", "95% CI"), font = 2)
-  segments(0, 192, 409, 192, col = "#889296")
-  axis_x <- function(value) 160 + 250 * value
-  segments(axis_x(0), 190, axis_x(0), 4, col = "#738084", lty = 2)
-  y <- c(178, 161, 144, 127, 110, 69, 52, 35, 18)
-  text(0, y[1:5], data$method[1:5], adj = 0)
-  segments(0, 98, 409, 98, col = "#CCD5D6")
-  text(0, 86, "Design-weighted Borrowing GLS", font = 3, adj = 0)
-  text(7, y[6:9], c("B = 0 (full borrowing)", "B = 0.25", "B = 0.50", "Test-and-pool (TAP)"),
-       adj = 0)
+  plot.window(c(-2, 414), c(-17, 278))
+  text(0, 268, "Method", adj = 0, font = 2)
+  text(c(207, 307, 369), 268, c("Treatment effect", "Estimate", "95% CI"), font = 2)
+  segments(0, 258, 409, 258, col = "#889296")
+  axis_x <- function(value) 147 + 250 * value
+  segments(axis_x(0), 253, axis_x(0), 4, col = "#738084", lty = 2)
+  y <- c(228, 211, 178, 161, 144, 127, 86, 69, 52, 35, 18)
+  text(0, c(245,194,103), c("RCT-only", "External-control comparators", "Design-weighted Borrowing GLS"), font=3, adj=0)
+  segments(0, 115, 409, 115, col = "#CCD5D6")
+  text(7, y[1:2], data$method[1:2], adj=0)
+  text(0, y[3:6], data$method[3:6], adj=0)
+  text(7, y[7:11], c("B = 0 (full borrowing)", "B = 0.25", "B = 0.50",
+                      expression(B %->% infinity~"(RCT-only GLS)"), "Test-and-pool (TAP)"), adj=0)
   segments(axis_x(data$lower), y, axis_x(data$upper), y, lwd = 1.35, col = interval)
   for (limit in list(data$lower, data$upper)) {
     segments(axis_x(limit), y - 2.3, axis_x(limit), y + 2.3, col = interval)
@@ -212,16 +213,16 @@ draw_methods <- function() {
   points(axis_x(data$estimate), y, pch = 16, cex = .82, col = interval)
   text(307, y, sprintf("%.3f", data$estimate))
   text(369, y, sprintf("[%.3f, %.3f]", data$lower, data$upper))
-  ticks <- seq(-.1, .4, by = .1)
-  segments(axis_x(-.1), 4, axis_x(.45), 4)
+  ticks <- seq(0, .5, by=.1)
+  segments(axis_x(-.05), 4, axis_x(.52), 4)
   segments(axis_x(ticks), 4, axis_x(ticks), 1)
-  text(axis_x(ticks), -6, c("-0.1", "0", "0.1", "0.2", "0.3", "0.4"), cex = .85)
+  text(axis_x(ticks), -6, c("0", "0.1", "0.2", "0.3", "0.4", "0.5"), cex=.85)
 }
 
 # Dimensions are in inches. The graphic is scaled to the manuscript text width.
 panels <- list(sampling_structure=draw_sampling, recruitment_discrepancy=draw_projection,
                gls_borrowing=draw_gls, borrowing_methods=draw_methods)
-height <- c(3.64, 2.56, 2.95, 3.6)
+height <- c(3.64, 2.56, 2.95, 4.55)
 for (i in seq_along(panels)) {
   cairo_pdf(file.path(out, paste0(names(panels)[i], '.pdf')), width=6.4, height=height[i],
             family='sans', pointsize=10, symbolfamily=cairoSymbolFont('sans', usePUA=FALSE))

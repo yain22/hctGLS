@@ -4,15 +4,15 @@ The paper compares six-month change in glycated haemoglobin (HbA1c) between the 
 
 ## Table S5 and the clinical forest plots
 
-For Design-weighted Borrowing GLS, the paper used an **analytic plug-in variance**. We combined the estimated variances of the RCT-only treatment contrast and the external-minus-trial control gap with their estimated covariance, then used a critical value calibrated to the bias bound `B`. The trial estimates and intervals fitted for this paper were calculated **without bootstrapping**. The participant bootstrap is an optional diagnostic.
+ANOVA compares the two randomized arm means. ANCOVA adjusts for baseline HbA1c, age, diabetes duration, sex and pump use with common slopes. Both use HC2 standard errors. Design-weighted Borrowing GLS combines the randomized GLS contrast with the adjusted external-minus-trial control gap using their estimated joint covariance. The fixed-bound interval accounts for the chosen bias allowance. As the bound increases, the fit approaches RCT-only GLS.
 
-Run the following command from the repository root to reproduce Table S5 and the values plotted in Figure 2 and Supplementary Figure S12. It calculates the RCT-only, design-weighted and test-and-pool (TAP) estimates from the unrounded trial contrast, adjusted control gap and their analytic covariance. It reads the four other estimates and the published trial results from the reference tables. This replay uses base R and the package source included in the repository. [Aggregate GLS inputs](reference/design_moments.csv)
+Run the following command from the repository root to reproduce Table S5 and the values plotted in Figure 2 and Supplementary Figure S12. It calculates the two RCT-only regression intervals from unrounded estimates and HC2 standard errors, and the five GLS-family results from the trial contrast, adjusted control gap and their joint covariance. The four external-control comparators and published trial results come from the reference tables. This replay uses base R and the package source included in the repository. [RCT-only regression inputs](reference/rct_benchmarks.csv) · [Aggregate GLS inputs](reference/design_moments.csv)
 
 ```sh
 Rscript replication/clinical/paper_results.R
 ```
 
-The outputs appear in `replication/clinical/results/`. Table S5 has nine method columns and two rows (estimate and approximate 95% interval). Figure 2 uses five of the nine JDRF estimates. Figure S12 shows all nine in `figure_s12.csv`. Both include the reported intervals from DIAMOND, GOLD and CITY. GOLD compared end-of-period HbA1c in a crossover design. The other studies compared change from baseline. [JDRF results as printed](reference/trial_estimates.csv) · [Published trials and source articles](reference/published_trials.csv)
+The outputs appear in `replication/clinical/results/`. Table S5 gives the estimate and approximate 95% interval for all eleven methods. Figure 2 shows ANOVA and ANCOVA under RCT-only, followed by the five Design-weighted Borrowing GLS rows (three fixed bounds, the RCT-only GLS limit and TAP). Figure S12 also includes unweighted full GLS, AIPW, ACW and adaptive lasso. Both figures include the reported intervals from DIAMOND, GOLD and CITY. GOLD compared end-of-period HbA1c in a crossover design. The other studies compared change from baseline. [JDRF results as printed](reference/trial_estimates.csv) · [Published trials and source articles](reference/published_trials.csv)
 
 The first stage of TAP is a two-sided test of zero adjusted control gap. The CGM analysis and simulation comparisons use a first-stage significance level of 0.50. The clinical test gave `p = 0.0458`, so TAP selected the RCT-only estimate of −0.226 percentage points. Its selection-adjusted 95% interval was (−0.330, −0.122). The branch standard errors were 0.0490 under full borrowing and 0.0528 for RCT-only GLS. The sampling variance of TAP depends on the true gap. The file `tap_details.csv` reports those two standard errors, the TAP standard error at a true gap of zero, the test level, the interval level and its calibrated half-width.
 
@@ -20,7 +20,7 @@ The first stage of TAP is a two-sided test of zero adjusted control gap. The CGM
 
 Obtain the two study archives directly from the Jaeb Center for Health Research under the custodian’s access terms. Use the JDRF randomized clinical trial archive and the longitudinal registry release dated 28 March 2025. The analysis and conclusions are the authors’ responsibility and have not been reviewed or approved by the study groups or the Jaeb Center. [JDRF trial, dataset 563](https://public.jaeb.org/dataset/563) and [T1D Exchange registry, dataset 536](https://public.jaeb.org/dataset/536).
 
-Install the R packages `digest`, `MASS`, `caret`, `glmnet` and `nleqslv`. From the repository root, supply the trial and registry ZIP files. This command refits all nine methods for Table S5. It also reproduces the clinical figure values, draws Figure S11, summarizes registry follow-up weights and fits the supplementary analysis without an upper HbA1c limit.
+Install the R packages `digest`, `MASS`, `caret`, `glmnet` and `nleqslv`. From the repository root, supply the trial and registry ZIP files. This command refits all eleven methods for Table S5. It also reproduces the clinical figure values, draws Figure S11, summarizes registry follow-up weights and fits the supplementary analysis without an upper HbA1c limit.
 
 ```sh
 Rscript replication/clinical/reproduce.R --paper-only data/trial.zip data/registry.zip
@@ -46,6 +46,7 @@ The driver builds the cohorts, fits the trial and external regressions, and writ
 
 | Files in `results/` | Contents |
 | --- | --- |
+| `rct_benchmarks.csv` | ANOVA and ANCOVA estimates, HC2 standard errors and 95% intervals for the 442 complete trial records |
 | `affine.csv`, `adaptive_intervals.csv` | Trial-only, raw and response-weighted borrowing estimates and working intervals |
 | `summaries.csv`, `external_coefficients.csv`, `*_coefficient_covariance.csv` | Transported predictions, regression coefficients and the full coefficient covariance of each fit |
 | `response_weights.csv`, `covariates.csv`, `joint_support.csv` | Registry follow-up, covariate balance and overlap |
@@ -65,7 +66,7 @@ The primary effect analysis uses response probabilities estimated in the 18,571 
 
 The paper-only refit writes the counts for Figure S8 to `figure_s8_flow.csv`. For Figure S9, `outcome_visits.csv` gives each visit mean and its pointwise 95% interval, and `outcome_changes.csv` gives the group means and quantiles of paired change. For Figure S10, `clinical_balance.csv` and `clinical_source_scores.csv` describe trial membership among 440 trial profiles and 273 registry responders. The paired projection changes and missing-outcome sensitivity results produce `clinical_projection.pdf` for Figure S11.
 
-The [repository map](../../README.md#repository-map) also lists three diagrams of sampling and borrowing and the nine treatment-effect estimates with 95% confidence intervals in Figure S6. To draw these in base R, supply an output directory from the repository root.
+The [repository map](../../README.md#repository-map) also lists three diagrams of sampling and borrowing and the eleven treatment-effect estimates with 95% confidence intervals in Figure S6. To draw these in base R, supply an output directory from the repository root.
 
 ```sh
 Rscript replication/illustrations.R results/illustrations

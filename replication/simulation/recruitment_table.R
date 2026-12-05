@@ -1,5 +1,5 @@
 # Reproduce Table 1 and Table S3 from simulated estimates and interval half-widths.
-# Rscript recruitment_table.R [replicate CSV or CSV.gz] [output directory]
+# Rscript recruitment_table.R [fits.csv.gz] [output directory] [RCT benchmarks.csv.gz]
 script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])
 here <- dirname(normalizePath(script))
 source(file.path(here, "..", "..", "R", "test_pool.R"), local=TRUE)
@@ -8,6 +8,7 @@ args <- commandArgs(trailingOnly = TRUE)
 reference <- file.path(here, "reference")
 input <- if (length(args)) args[1] else file.path(reference, "paper_replicates.csv.gz")
 out <- if (length(args) >= 2L) args[2] else file.path(here, "results", "informative_sampling")
+benchmark_input <- if (length(args) >= 3L) args[3] else file.path(reference, "rct_benchmarks.csv.gz")
 
 methods <- c("trial_gls", "raw_gls", "AIPW_R", "Gao_paper_ACW", "Gao_official_acw.lasso",
              "design_gls", "design_gls_B025", "design_gls_B05", "test_and_pool")
@@ -100,10 +101,30 @@ write_table <- function(table, csv, tex) {
   writeLines(rows, file.path(out, tex))
 }
 main <- do.call(rbind, tables[c(1, 2, 4, 5, 6)])
+# Pair the randomized regression benchmarks to the same trial and primary basis.
+bench <- read.csv(benchmark_input)
+id <- c("scenario", "degree", "rep")
+rct <- subset(fits, method == "trial_gls" & degree == ifelse(scenario == "S2", 2L, 1L))
+paired <- merge(rct[c(id,"estimate")], bench, by=id, all=TRUE)
+stopifnot(nrow(paired) == nrow(rct), !anyDuplicated(bench[id]), !anyNA(paired),
+          all(abs(paired$estimate - paired$rct_estimate) < 1e-9))
+for (m in c("ANOVA","ANCOVA")) {
+  result <- lapply(unique(main$Setting), function(setting) {
+    z <- paired[paired$scenario == setting, ]
+    estimate <- z[[m]]
+    half <- z[[paste0(m,"_halfwidth")]]
+    v <- c(mean(estimate), sqrt(mean(estimate^2)), 100*mean(abs(estimate) <= half), 2*mean(half))
+    v[metrics != "Coverage" & abs(v) < .0005] <- 0
+    sprintf(c("%.3f", "%.3f", "%.1f", "%.3f"), v)
+  })
+  main[[m]] <- unlist(result, use.names=FALSE)
+}
+main <- main[c("Setting","Metric","ANOVA","ANCOVA",labels[-1L])]
 write_table(main, "table_1.csv", "design_results.tex")
 basis <- do.call(rbind, tables[3:4])
 names(basis)[1] <- "Basis"
 basis$Basis <- rep(c("Linear", "Quadratic"), each = 4)
+basis <- basis[c("Basis","Metric",labels[c(2:8,1,9)])]
 write_table(basis, "table_s3.csv", "design_basis_results.tex")
 
 # Pair estimates by replicate to reproduce the comparisons in the text.

@@ -2,25 +2,30 @@
 
 From the repository root, run `Rscript reproduce_tables.R`. Base R reads the archived replicate-level fits and writes `table_1.csv`, `table_s3.csv` and `table_s4.csv` to `results/tables/`.
 
-Tables 1 and S3 compare nine estimates on the same 1,000 simulated trials per setting. Each trial has 300 treated participants, 150 concurrent controls and 1,000 external controls, with randomized arm sizes fixed in every replicate. In the eligible population, the ten baseline covariates are independent uniform draws on [−1, 1]. The slopes for X1 through X10 are 1.5, 0.2, −0.2, 0.2, −0.2, 0.2, −0.2, 0.2, −0.2 and 0.2. The control outcome adds an independent standard normal residual. Sampling depends on X1 and, in designated settings, the residual. In S2 the control outcome also includes 2(X1² − 1/3). Every Table 1 estimator includes all ten covariates and adds X1² in S2. Table S3 omits only X1² on the same S2 records. Both tables report RCT-only GLS, unweighted full GLS, AIPW, ACW, adaptive lasso and four design-weighted borrowing rules. The first three design-weighted fits use bias bounds of 0, 0.25 and 0.50. The last column, TAP, tests the null hypothesis of zero adjusted control gap using a two-sided first-stage test at the 50% significance level. It selects full borrowing when the observed absolute standardized gap is at most 0.67449 and RCT-only GLS otherwise. Its 95% treatment-effect interval accounts for that choice over all true gaps. Table S4 uses a separate [three-stratum experiment](paired/README.md).
+Tables 1 and S3 use the same 1,000 simulated trials per setting. Each trial has 300 treated participants, 150 concurrent controls and 1,000 external controls, with randomized arm sizes fixed in every replicate. In the eligible population, the ten baseline covariates are independent uniform draws on [−1, 1]. The slopes for X1 through X10 are 1.5, 0.2, −0.2, 0.2, −0.2, 0.2, −0.2, 0.2, −0.2 and 0.2. The control outcome adds an independent standard normal residual. Sampling depends on X1 and, in designated settings, the residual. In S2 the control outcome also includes 2(X1² − 1/3). Every covariate-adjusted Table 1 fit includes all ten covariates and adds X1² in S2. Table S3 omits only X1² on the same S2 records. Main Table 1 reports the RCT-only ANOVA and common-slope ANCOVA benchmarks, four external-control comparators and four design-weighted borrowing rules. Table S3 compares the four comparators and the design-weighted GLS family, including its RCT-only limit. The first three design-weighted fits use bias bounds of 0, 0.25 and 0.50. The last column, TAP, tests the null hypothesis of zero adjusted control gap using a two-sided first-stage test at the 50% significance level. It selects full borrowing when the observed absolute standardized gap is at most 0.67449 and RCT-only GLS otherwise. Its 95% treatment-effect interval accounts for that choice over all true gaps. Table S4 uses a separate [three-stratum experiment](paired/README.md).
 
 To reproduce the numerical comparisons in the text accompanying Tables 1 and S3, run `Rscript recruitment_table.R` from this directory. In `results/informative_sampling/`, `bounded_adjustment.csv` gives the average fraction of the full GLS adjustment retained and the percentage reduction in RMSE relative to RCT-only GLS. `paired_coverage_changes.csv` gives the within-replicate coverage changes and their Monte Carlo standard errors in percentage points. For the population prediction errors in each setting, run `Rscript population_truth.R results/truth`.
 
 ## Point estimates and 95% intervals for one trial (Figure S6)
 
-Figure S6 uses the first Table 1 replicate in S0. The trial had 300 treated participants and 150 concurrent controls. The borrowing methods also had 1,000 external controls available. The [manual plots the nine estimates and intervals together](https://yain22.github.io/hctGLS/hctgls-comparators.html#point-estimates-95-ci). The [reported values](reference/method_intervals.csv) give the point estimate and the lower and upper limits of the two-sided 95% confidence interval for each method. The RCT-only row uses the analytic standard error of the baseline-adjusted randomized contrast. Table 1 evaluates 95% interval coverage across 1,000 trials per setting.
+Figure S6 uses the first Table 1 replicate in S0. The trial had 300 treated participants and 150 concurrent controls. The borrowing methods also had 1,000 external controls available. The [manual plots the eleven estimates and intervals together](https://yain22.github.io/hctGLS/hctgls-comparators.html#point-estimates-95-ci). The [reported values](reference/method_intervals.csv) give the point estimate and the lower and upper limits of the two-sided 95% confidence interval for each method. ANOVA and ANCOVA use HC2 standard errors. The RCT-only GLS endpoint uses the covariance of the randomized arm summaries. Table 1 evaluates 95% interval coverage across 1,000 trials per setting.
 
 | Method | Point estimate | 95% CI lower | 95% CI upper |
 | --- | ---: | ---: | ---: |
-| RCT-only GLS | 0.300 | 0.113 | 0.486 |
+| **RCT-only** | | | |
+| ANOVA | 0.259 | 0.001 | 0.518 |
+| ANCOVA | 0.304 | 0.112 | 0.497 |
+| **External-control comparators** | | | |
 | Unweighted full GLS | 0.124 | 0.001 | 0.247 |
 | AIPW | 0.112 | -0.011 | 0.236 |
 | ACW | 0.116 | -0.009 | 0.240 |
 | Adaptive lasso | 0.303 | 0.198 | 0.408 |
-| Design-weighted Borrowing GLS (B = 0, full borrowing) | 0.119 | -0.005 | 0.243 |
-| Design-weighted Borrowing GLS (B = 0.25) | 0.279 | 0.099 | 0.460 |
-| Design-weighted Borrowing GLS (B = 0.50) | 0.294 | 0.109 | 0.479 |
-| Design-weighted Borrowing GLS (test-and-pool) | 0.300 | 0.108 | 0.491 |
+| **Design-weighted Borrowing GLS** | | | |
+| B = 0 (full borrowing) | 0.119 | -0.005 | 0.243 |
+| B = 0.25 | 0.279 | 0.099 | 0.460 |
+| B = 0.50 | 0.294 | 0.109 | 0.479 |
+| B → ∞ (RCT-only GLS) | 0.300 | 0.113 | 0.486 |
+| Test-and-pool (TAP) | 0.300 | 0.108 | 0.491 |
 
 After [installing the package and comparator dependencies](../../README.md#installation), run the following command from this directory. The [script](method_intervals.R) regenerates the records from the original seed and refits every method. It applies the bias-aware interval at each fixed bound and the selection-adjusted TAP interval with the 50% first-stage significance level.
 
@@ -38,14 +43,15 @@ For the optional refits, install the R dependencies once.
 install.packages(c("glmnet", "MASS", "nleqslv", "caret", "gmp"))
 ```
 
-Run the commands below from `replication/simulation/`. The first regenerates the trials and external records and computes all nine methods. The second tabulates those fits.
+Run these commands from `replication/simulation/` to refit the GLS and comparator estimates, refit the two randomized regressions on the same trials, and regenerate the tables.
 
 ```sh
 Rscript refit_recruitment.R 1000 4
-Rscript recruitment_table.R results/informative_sampling/refitted.csv.gz
+Rscript refit_rct_benchmarks.R 4
+Rscript recruitment_table.R results/informative_sampling/refitted.csv.gz results/informative_sampling results/informative_sampling/rct_benchmarks.csv.gz
 ```
 
-The tabulator expects 1,000 replicates per setting and basis. The [paper archive](reference/paper_replicates.csv.gz) includes all nine fits on each trial, with a common replicate identifier for paired comparisons.
+Each fitted method has 1,000 replicates per setting and basis used in its table. The tabulator matches the [GLS and comparator fits](reference/paper_replicates.csv.gz) and the [RCT benchmarks for Table 1](reference/rct_benchmarks.csv.gz) by scenario, basis and replicate and checks that their randomized GLS estimates agree.
 
 The RCT-only interval uses the analytic variance of the baseline-adjusted treatment contrast. The TAP calculation pairs the RCT-only and full design-weighted fits from each replication using the joint covariance. Their difference has variance equal to the RCT-only variance minus the full-borrowing variance under the common GLS covariance. Dividing the absolute difference by this standard error gives the absolute adjusted-gap statistic. The tabulator then computes the same selection-adjusted critical values as the package function `test_and_pool()`. The output `test_and_pool_selection.csv` reports the percentage of replications selecting full borrowing in each setting and basis.
 

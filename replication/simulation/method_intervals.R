@@ -3,11 +3,8 @@
 library(hctGLS)
 script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1L])
 here <- dirname(normalizePath(script))
-generator <- file.path(here, "R", "gls_methods.R")
-if (!file.exists(generator)) {
-    generator <- file.path(here, "simulation_implementation", "fits", "gls_methods.R")
-}
-source(generator)
+source(file.path(here, "R", "gls_methods.R"))
+source(file.path(here, "R", "rct_benchmarks.R"))
 
 # Table 1, S0, replicate 1. Preserve the draw order in refit_recruitment.R.
 RNGkind("Mersenne-Twister", "Inversion", "Rejection")
@@ -33,19 +30,21 @@ wald <- function(fit) {
     half <- qnorm((1 + level) / 2) * fit$se
     c(estimate = fit$estimate, lower = fit$estimate - half, upper = fit$estimate + half)
 }
+rct <- rct_benchmarks(trial, terms)
 out <- rbind(
-    wald(gls_fit(moments, method = "trial")),
+    wald(as.list(rct["ANOVA", ])), wald(as.list(rct["ANCOVA", ])),
     wald(gls_fit(raw, method = "full")),
     wald(aipw_fit(trial, external, terms, treatment_prob = 2/3)),
     wald(acw_fit(trial, external, terms, treatment_prob = 2/3)),
     wald(adaptive_lasso_fit(trial, external, terms, treatment_prob = 2/3)),
     do.call(rbind, fixed),
+    wald(gls_fit(moments, method = "trial")),
     unlist(tap[c("estimate", "lower", "upper")])
 )
 result <- data.frame(
-    method = c("RCT-only GLS", "Unweighted full GLS", "AIPW", "ACW", "Adaptive lasso",
+    method = c("ANOVA", "ANCOVA", "Unweighted full GLS", "AIPW", "ACW", "Adaptive lasso",
                "Design-weighted GLS (B = 0)", "Design-weighted GLS (B = 0.25)",
-               "Design-weighted GLS (B = 0.50)", "Design-weighted GLS (TAP)"),
+               "Design-weighted GLS (B = 0.50)", "RCT-only GLS", "Design-weighted GLS (TAP)"),
     out, confidence_level = level, row.names = NULL
 )
 args <- commandArgs(trailingOnly = TRUE)
