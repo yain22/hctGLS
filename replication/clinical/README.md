@@ -65,7 +65,7 @@ The primary effect analysis uses response probabilities estimated in the 18,571 
 
 The paper-only refit writes the counts for Figure S8 to `figure_s8_flow.csv`. For Figure S9, `outcome_visits.csv` gives each visit mean and its pointwise 95% interval, and `outcome_changes.csv` gives the group means and quantiles of paired change. For Figure S10, `clinical_balance.csv` and `clinical_source_scores.csv` describe trial membership among 440 trial profiles and 273 registry responders. The paired projection changes and missing-outcome sensitivity results produce `clinical_projection.pdf` for Figure S11.
 
-The [repository map](../../README.md#repository-map) also lists four conceptual illustrations of sampling and borrowing. To draw these in base R, supply an output directory from the repository root.
+The [repository map](../../README.md#repository-map) also lists three diagrams of sampling and borrowing and the nine treatment-effect estimates with 90% confidence intervals in Figure S6. To draw these in base R, supply an output directory from the repository root.
 
 ```sh
 Rscript replication/illustrations.R results/illustrations

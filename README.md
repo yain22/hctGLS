@@ -28,7 +28,7 @@
 | [Design-weighted Borrowing GLS (Fixed B)](https://yain22.github.io/hctGLS/hctgls-implementation.html) | Follow Algorithm S1. [Choose the trial profiles](https://yain22.github.io/hctGLS/hctgls-implementation.html#prediction-explorer) and [vary the bias bound](https://yain22.github.io/hctGLS/hctgls-implementation.html#borrowing-curve-explorer) to see how the treatment estimate changes. | [Fixed-bound source](docs/hctgls-implementation.Rmd) |
 | [Design-weighted Borrowing GLS — Test-and-pool (TAP)](https://yain22.github.io/hctGLS/hctgls-tap.html) | Follow Algorithm S2. [Change the external outcomes and first-stage level](https://yain22.github.io/hctGLS/hctgls-tap.html#tap-explorer), then compare the selected estimate and its selection-adjusted interval. | [TAP source](docs/hctgls-tap.Rmd) |
 | [AIPW, ACW and adaptive lasso](https://yain22.github.io/hctGLS/hctgls-comparators.html) | [Shift the external outcomes](https://yain22.github.io/hctGLS/hctgls-comparators.html#method-explorer). Compare the three estimates and intervals, and see how many external residuals adaptive lasso selects. | [Comparator source](docs/hctgls-comparators.Rmd) |
-| [Comparison of all methods](https://yain22.github.io/hctGLS/hctgls-comparators.html#all-methods) | Compare estimates, standard errors and 95% intervals for all nine fits on the same trial as you vary the external outcomes. | [Comparison source](docs/hctgls-comparators.Rmd) |
+| [Comparison of all methods](https://yain22.github.io/hctGLS/hctgls-comparators.html#all-methods) | [Compare the nine point estimates and 90% confidence intervals in Figure S6](https://yain22.github.io/hctGLS/hctgls-comparators.html#point-estimates-90-ci) or [read the results table](replication/simulation/README.md#point-estimates-and-90-intervals-for-one-trial-figure-s6). Vary the external outcomes in the worked cohort to compare estimates and 95% intervals. | [Comparison source](docs/hctgls-comparators.Rmd) |
 
 <a name="hctgls-implementation"></a>
 
@@ -52,7 +52,7 @@ The comparator manual fits AIPW, ACW and adaptive lasso to a common synthetic co
 | [inst/reproduce/](inst/reproduce/) | The worked GLS example installed with the package. |
 | [reproduce_tables.R](reproduce_tables.R) | The single command that reconstructs Tables 1, S3 and S4. |
 | [replication/worked_examples.R](replication/worked_examples.R) | Prints the six records in Table S2 and the weighted means, coverage probabilities and borrowing calculations used in Figures S1, S2, S4 and S5. |
-| [replication/illustrations.R](replication/illustrations.R) | Draws four additional method diagrams as PDFs. Run `Rscript replication/illustrations.R results/illustrations` from the repository root. |
+| [replication/illustrations.R](replication/illustrations.R) | Draws three method diagrams and the nine estimates with 90% intervals in Figure S6. Run `Rscript replication/illustrations.R results/illustrations` from the repository root. |
 | [replication/simulation/](replication/simulation/) | Saved simulation replicates and scripts to refit the methods from their seeds. |
 | [replication/clinical/](replication/clinical/) | Reported trial estimates, published trial comparisons and clinical refit instructions. |
 
@@ -83,6 +83,8 @@ The three CSV files appear in `results/tables/`. From a terminal, the equivalent
 | Table 1 | Bias, RMSE, coverage and interval width for nine estimates under five sampling settings | [Table 1 CSV](replication/simulation/tests/published/table_1.csv) |
 | Table S3 | Linear and quadratic regression terms on the same 1,000 simulated trials in setting S2 | [Table S3 CSV](replication/simulation/tests/published/table_s3.csv) |
 | Table S4 | Coverage and width for six interval procedures under unequal randomization | [Table S4 CSV](replication/simulation/tests/published/table_s4.csv) |
+
+Figure S6 shows the point estimate and 90% confidence interval for every method on the first S0 trial. [View the nine estimates and intervals](replication/simulation/README.md#point-estimates-and-90-intervals-for-one-trial-figure-s6). [Download the full-precision CSV](replication/simulation/reference/method_intervals.csv).
 
 The TAP comparison uses a 20% first-stage significance level and a 95% treatment-effect interval. Figure S7 plots coverage against the first-stage significance level for S0–S4. The sensitivity results also give RMSE and the percentage of trials that borrow at each of the eight levels. The validation script repeats the calculation on 5,000 fresh trials per setting with the first-stage level fixed at 20%. [Figure S7 (PDF)](docs/tap-screen-coverage.pdf) · [Results by level](replication/simulation/reference/tap_screen_sensitivity.csv) · [First-stage sensitivity analysis in R](replication/simulation/tap_screen_sensitivity.R) · [Independent validation in R](replication/simulation/validate_tap_screen.R) · [Independent validation results](replication/simulation/reference/tap_screen_validation.csv)
 

@@ -1,4 +1,6 @@
-# Draw four conceptual illustrations of sampling, prediction and borrowing.
+# Draw three method diagrams and the nine treatment-effect estimates in Figure S6.
+script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
+here <- dirname(normalizePath(script))
 out <- commandArgs(trailingOnly = TRUE)
 if (length(out) != 1L) stop("Supply the output directory for the four illustrations.")
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
@@ -186,76 +188,40 @@ draw_gls <- function() {
 
 
 draw_methods <- function() {
+  data <- read.csv(file.path(here, "simulation", "reference", "method_intervals.csv"))
   ink <- "#203641"
-  muted <- "#53666D"
-  external <- "#1B6668"
-  trial <- "#945022"
-  pale <- "#C2DBD9"
-  rule <- "#CCD5D6"
-  old <- par(mar = rep(0, 4), xaxs = "i", yaxs = "i", family = "sans")
-  on.exit(par(old))
+  interval <- "#15535E"
+  par(mar = rep(0, 4), family = "sans", xaxs = "i", yaxs = "i", col = ink)
   plot.new()
-  plot.window(xlim = c(0, 100), ylim = c(0, 100))
-
-  y <- seq(87.1, 13.3, length.out = 7)
-  text(c(0.7, 24.8, 50.4), 97.2, c("Method", "Control data", "Treatment-effect calculation"),
-       adj = 0, font = 2, cex = 1.00, col = ink)
-  segments(0.7, 93.7, 99.3, 93.7, col = ink, lwd = 1.15)
-  segments(0.7, (y[-1] + y[-7])/2, 99.3, (y[-1] + y[-7])/2, col = rule)
-  segments(0.7, 7.2, 99.3, 7.2, col = rule)
-  name <- c("RCT-only GLS", "Unweighted full GLS", "AIPW", "ACW",
-            "Adaptive lasso", "Design-weighted\nBorrowing GLS", "Test-and-pool GLS")
-  explanation <- c(
-    "Adjust the randomized contrast for baseline\ndifferences between the trial arms.",
-    "Fit the external regression with unit weights.\nUse its trial-average prediction in full GLS.",
-    "Fit the control regression to pooled controls.\nWeight control residuals using the estimated\nprobability of trial membership.",
-    "Match external covariate totals to trial totals.\nUse all external controls in the weighted\nresidual correction.",
-    "Select external controls by adaptive lasso.\nUse their residuals without further matching.",
-    "Average design-weighted predictions over the\ntrial. Use the full adjustment at B = 0 and a\nsmaller adjustment at B = 0.25 or 0.50.",
-    "Use full GLS when the absolute standardized\ngap is at most 1.28155 (20% first-stage level).\nOtherwise use RCT-only GLS.")
-  text(0.7, y, name, adj = 0, font = 2, cex = 0.99, col = ink)
-  text(50.4, y, explanation, adj = 0, cex = 0.98, col = ink)
-
-  # The treated patients contribute to every contrast; only control inputs are drawn.
-  xx <- rep(c(26.2, 30.3, 34.4), each = 2)
-  yy <- rep(c(-1.65, 1.65), times = 3)
-  points(xx, y[1] + yy, pch = 24, cex = 1.13, col = trial, bg = "#EDCBB5")
-
-  # All three regressions yield a trial-standardized prediction. The last
-  # two use the same design weights and apply different borrowing rules.
-  external_fit <- function(at, size) {
-    points(xx, at + yy, pch = 21, cex = size, col = external, bg = pale)
-    segments(36.2, at + c(-1.65, 1.65), 39.6, at, col = external, lwd = 1.05)
-    arrows(39.6, at, 43.1, at, length = 0.05, angle = 23, col = external)
-    points(44.8, at, pch = 23, cex = 1.38, col = external, bg = external)
+  plot.window(c(-2, 414), c(-17, 212))
+  text(0, 202, "Method", adj = 0, font = 2)
+  text(c(207, 307, 369), 202, c("Treatment effect", "Estimate", "90% CI"), font = 2)
+  segments(0, 192, 409, 192, col = "#889296")
+  axis_x <- function(value) 160 + 282 * value
+  segments(axis_x(0), 190, axis_x(0), 4, col = "#738084", lty = 2)
+  y <- c(178, 161, 144, 127, 110, 69, 52, 35, 18)
+  text(0, y[1:5], data$method[1:5], adj = 0)
+  segments(0, 98, 409, 98, col = "#CCD5D6")
+  text(0, 86, "Design-weighted Borrowing GLS", font = 3, adj = 0)
+  text(7, y[6:9], c("B = 0 (full borrowing)", "B = 0.25", "B = 0.50", "Test-and-pool (TAP)"),
+       adj = 0)
+  segments(axis_x(data$lower), y, axis_x(data$upper), y, lwd = 1.35, col = interval)
+  for (limit in list(data$lower, data$upper)) {
+    segments(axis_x(limit), y - 2.3, axis_x(limit), y + 2.3, col = interval)
   }
-  design_sizes <- sqrt(c(0.78, 2.35, 1.42, 3.05, 0.96, 1.85))
-  external_fit(y[2], 1.20)
-  external_fit(y[6], design_sizes)
-  external_fit(y[7], design_sizes)
-
-  xx <- rep(c(26.2, 31.0, 35.8, 40.6, 45.4), each = 2)
-  yy <- rep(c(-1.65, 1.65), times = 5)
-  concurrent <- c(TRUE, FALSE, FALSE, TRUE, FALSE, TRUE, TRUE, FALSE, FALSE, TRUE)
-  points(xx[concurrent], y[3] + yy[concurrent], pch = 24, cex = 1.13,
-         col = trial, bg = "#EDCBB5")
-  points(xx[!concurrent], y[3] + yy[!concurrent], pch = 21, cex = 1.18,
-         col = external, bg = pale)
-  points(c(26.2, 31.0, 35.8, 40.6, 45.4), rep(y[4], 5), pch = 21, col = external,
-         bg = pale, cex = sqrt(c(1.5, 3.0, 1.0, 2.1, 0.7)))
-  selected <- c(TRUE, FALSE, FALSE, TRUE, FALSE, TRUE, FALSE, FALSE, TRUE, FALSE)
-  points(xx[selected], y[5] + yy[selected], pch = 21, cex = 1.25, col = external, bg = external)
-  points(xx[!selected], y[5] + yy[!selected], pch = 4, cex = 0.94, col = muted)
-  points(c(1.8, 31.3, 58.0), rep(2.9, 3), pch = c(24, 21, 23), cex = 1.10,
-         col = c(trial, external, external), bg = c("#EDCBB5", pale, external))
-  text(c(3.9, 33.4, 60.1), 2.9, c("Concurrent control", "External control", "Trial-average prediction"),
-       adj = 0, cex = 0.90, col = ink)
+  points(axis_x(data$estimate), y, pch = 16, cex = .82, col = interval)
+  text(307, y, sprintf("%.3f", data$estimate))
+  text(369, y, sprintf("[%.3f, %.3f]", data$lower, data$upper))
+  ticks <- seq(-.1, .4, by = .1)
+  segments(axis_x(-.1), 4, axis_x(.41), 4)
+  segments(axis_x(ticks), 4, axis_x(ticks), 1)
+  text(axis_x(ticks), -6, c("-0.1", "0", "0.1", "0.2", "0.3", "0.4"), cex = .85)
 }
 
 # Dimensions are in inches. The graphic is scaled to the manuscript text width.
 panels <- list(sampling_structure=draw_sampling, recruitment_discrepancy=draw_projection,
                gls_borrowing=draw_gls, borrowing_methods=draw_methods)
-height <- c(3.64, 2.56, 2.95, 4.92)
+height <- c(3.64, 2.56, 2.95, 3.6)
 for (i in seq_along(panels)) {
   cairo_pdf(file.path(out, paste0(names(panels)[i], '.pdf')), width=6.4, height=height[i],
             family='sans', pointsize=10, symbolfamily=cairoSymbolFont('sans', usePUA=FALSE))
