@@ -93,7 +93,7 @@ intervals <- function(name, fit, gap_if, n) {
   var_effect <- sum(fit$effect_if^2)
   var_gap <- sum(gap_if^2) + sum(external_if^2)
   joint <- sum(fit$effect_if * gap_if)
-  bound <- if (unit_weights) 0 else c(Inf, 0, 0.1, 0.25, 0.5)
+  bound <- if (unit_weights) 0 else c(Inf, 0, 0.25, 0.5)
   a <- -joint / (var_gap + bound^2)
   estimate <- fit$estimate + a * sub$gap
   se <- sqrt(var_effect + 2 * a * joint + a^2 * var_gap)

@@ -47,14 +47,14 @@ for (k in seq_along(settings)) {
   estimate <- half <- matrix(NA_real_, 1000, length(methods))
   for (j in seq_len(nrow(estimate))) {
     set.seed(seed[k] + j)
-    trial <- sample_source(400L, settings[k], "trial")
-    trial$A <- sample(rep(0:1, each = 200L))
-    external <- sample_source(800L, settings[k], "external")
+    trial <- sample_source(300L, settings[k], "trial")
+    trial$A <- sample(rep(0:1, c(100L, 200L)))
+    external <- sample_source(1000L, settings[k], "external")
     raw <- moment_stack(trial, external, degree = 1L, design = FALSE)
     weighted <- moment_stack(trial, external, degree = 1L, design = TRUE)
     fit <- rbind(gls_estimate(raw), gls_estimate(weighted), gls_estimate(weighted, B = .5))
     aipw <- fit_aipwr(trial, external)
-    acw <- gao_paper_acw(trial, external)
+    acw <- gao_paper_acw(trial, external, e = mean(trial$A))
     estimate[j, ] <- c(fit[, "estimate"], aipw[["estimate"]], acw$estimate)
     half[j, ] <- c(fit[, "halfwidth"], aipw[["halfwidth"]], qnorm(.975)*acw$se)
   }

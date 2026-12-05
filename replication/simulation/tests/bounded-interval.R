@@ -24,8 +24,8 @@ stopifnot(!anyDuplicated(names(m$Z)),identical(names(m$Z),rownames(m$H)),
           identical(rownames(m$V),names(m$Z)),identical(colnames(m$V),names(m$Z)),
           identical(m$b,c(rep(0,nrow(m$H)-1L),1)))
 if (requireNamespace("hctGLS",quietly=TRUE)) {
-  direct <- hctGLS::gls_fit(m,method="fixed",B=.1)
-  stand <- gls_estimate(m,B=.1)
+  direct <- hctGLS::gls_fit(m,method="fixed",B=.25)
+  stand <- gls_estimate(m,B=.25)
   stopifnot(all.equal(unname(stand[c("estimate","se")]),c(direct$estimate,direct$se),tolerance=1e-10))
 }
 K <- 2^54
@@ -74,10 +74,10 @@ if (requireNamespace("gmp",quietly=TRUE)) {
     stopifnot(max(abs(ref[c("estimate","se")]-high[c("estimate","se")]))<1e-12)
   }
 }
-fit <- gls_estimate(m, B=.1)
+fit <- gls_estimate(m, B=.25)
 se <- unname(fit["se"])
 c <- unname(fit["halfwidth"]) / se
-u <- .1 * abs(unname(fit["external_coefficient"])) / se
+u <- .25 * abs(unname(fit["external_coefficient"])) / se
 stopifnot(abs(pnorm(c-u)-pnorm(-c-u)-.95) < 1e-12)
 limit <- gls_estimate(m, B=1e200)
 trial <- gls_estimate(m, trial_only=TRUE)

@@ -25,7 +25,8 @@ test_analysis <- function(trial, external) {
     stopifnot(status==0L)
     d <- read.csv(output)
     sub <- with(trial,age>=8 & duration>=1 & hba1c0<10)
-    stopifnot(nrow(d)==10L,all(d$borrowing_n==sum(sub)),all(d$registry_responders==sum(external$observed_Y)),
+    stopifnot(nrow(d)==8L,identical(unique(d$B),c(Inf,0,.25,.50)),
+              all(d$borrowing_n==sum(sub)),all(d$registry_responders==sum(external$observed_Y)),
               all(d$trial_n[d$target=="Complete trial"]==nrow(trial)),
               all(d$trial_n[d$target=="Shared eligibility"]==sum(sub)))
     base <- d[is.infinite(d$B),]

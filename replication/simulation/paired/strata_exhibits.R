@@ -1,6 +1,7 @@
 # Write the paired performance summary and the supplementary interval comparison.
 script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])
 here <- dirname(normalizePath(script))
+source(file.path(here, "strata_tap.R"))
 args <- commandArgs(trailingOnly = TRUE)
 results <- if (length(args)) args[1L] else file.path(here, "strata_results")
 source_dir <- results
@@ -32,9 +33,11 @@ scale_check <- scale_check[match(setting, scale_check$setting), ]
 stopifnot(identical(scale_check$setting, setting), all(intervals$n == scale_check$n),
           max(abs(scale_check$lasso_coverage - lasso$coverage)) < 1e-8,
           max(abs(scale_check$lasso_mean_width - lasso$width)) < 1e-8)
-rows <- sprintf("%s & %.2f & %.1f & %.3f & %.1f & %.3f & %.1f & %.3f & %.1f & %.3f \\\\",
-                labels, delta, intervals$calibrated_coverage, intervals$calibrated_width,
-                intervals$ordinary_coverage, intervals$ordinary_width,
-                scale_check$lasso_coverage, scale_check$lasso_mean_width,
-                scale_check$aipw_se_coverage, scale_check$aipw_se_mean_width)
+stopifnot(max(abs(intervals$tap_coverage - subset(metrics,method=="test_and_pool")$coverage[
+    match(setting,subset(metrics,method=="test_and_pool")$setting)])) < 1e-8)
+intervals$software_coverage <- scale_check$lasso_coverage
+intervals$software_width <- scale_check$lasso_mean_width
+intervals$rct_only_se_coverage <- scale_check$aipw_se_coverage
+intervals$rct_only_se_width <- scale_check$aipw_se_mean_width
+rows <- paired_table_rows(intervals)
 writeLines(rows, file.path(source_dir, "paired_diagnostics.tex"))

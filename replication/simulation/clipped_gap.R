@@ -48,5 +48,5 @@ calibrate_clip <- function(bound, gap_se, compatible_se, r) {
 }
 s <- sqrt(.25/25+.25/50)
 sigma <- sqrt(.25/25+.25/75)
-print(do.call(rbind,lapply(c(.1,.25,.5),calibrate_clip,gap_se=s,compatible_se=sigma,
+print(do.call(rbind,lapply(c(.25,.5),calibrate_clip,gap_se=s,compatible_se=sigma,
                           r=-(2/3)*s/sigma)), row.names=FALSE, digits=9)

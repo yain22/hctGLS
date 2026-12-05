@@ -2,7 +2,7 @@
 
 From the repository root, run `Rscript reproduce_tables.R`. Base R reads the archived replicate-level fits and writes `table_1.csv`, `table_s3.csv` and `table_s4.csv` to `results/tables/`.
 
-Tables 1 and S3 compare nine estimates on the same 1,000 simulated trials per setting. Each trial has 200 participants per randomized arm and 800 external controls. Table 1 uses a quadratic fit in S2. Table S3 compares it with the linear fit on the same trials. The nine columns cover RCT-only GLS, unweighted full GLS, AIPW, ACW, adaptive lasso and Design-weighted Borrowing GLS at four bias bounds (0, 0.10, 0.25 and 0.50). Table S4 uses a separate [unequal-randomization experiment](paired/README.md).
+Tables 1 and S3 compare nine estimates on the same 1,000 simulated trials per setting. Each trial has 200 treated participants, 100 concurrent controls and 1,000 external controls, with randomized arm sizes fixed in every replicate. Table 1 uses a quadratic fit in S2. Table S3 compares it with the linear fit on the same trials. Both tables report RCT-only GLS, unweighted full GLS, AIPW, ACW, adaptive lasso and four design-weighted borrowing rules. The first three design-weighted fits use bias bounds of 0, 0.25 and 0.50. The last column, TAP, uses a 50% two-sided screen of the adjusted control gap. It selects full borrowing when the observed absolute standardized gap is at most 0.67449 and RCT-only GLS otherwise. Its 95% treatment-effect interval accounts for that choice over all true gaps. Table S4 uses a separate [three-stratum experiment](paired/README.md).
 
 To reproduce the numerical comparisons in the text accompanying Tables 1 and S3, run `Rscript recruitment_table.R` from this directory. In `results/informative_sampling/`, `bounded_adjustment.csv` gives the average fraction of the full GLS adjustment retained and the percentage reduction in RMSE relative to RCT-only GLS. `paired_coverage_changes.csv` gives the within-replicate coverage changes and their Monte Carlo standard errors in percentage points. For the population prediction errors in each setting, run `Rscript population_truth.R results/truth`.
 
@@ -16,20 +16,24 @@ For the optional refits, install the R dependencies once.
 install.packages(c("glmnet", "MASS", "nleqslv", "caret", "gmp"))
 ```
 
-Run the commands below from `replication/simulation/`. The first refits all nine columns from their seeds, including Design-weighted Borrowing GLS at all four bias bounds. The second tabulates those fits.
+Run the commands below from `replication/simulation/`. The first regenerates the trials and external records and computes all nine methods. The second tabulates those fits.
 
 ```sh
 Rscript refit_recruitment.R 1000 4
 Rscript recruitment_table.R results/informative_sampling/refitted.csv.gz
 ```
 
-The tabulator expects 1,000 replicates per setting and basis. The earlier archive stores the two bounds 0.10 and 0.25 separately. When reading an earlier seven-column file, the tabulator matches its trial IDs and the RCT-only, full design-weighted and 0.50-bound estimates and interval half-widths to the archive before using those saved fits.
+The tabulator expects 1,000 replicates per setting and basis. The 0.25-bound results are in a separate archive. Before combining files, the tabulator matches trial IDs, point estimates and interval half-widths for RCT-only GLS, full design-weighted GLS and the 0.50-bound fit.
+
+The TAP calculation pairs the RCT-only and full design-weighted fits from each replication. Their difference has variance equal to the RCT-only variance minus the full-borrowing variance under the common GLS covariance. Dividing the absolute difference by this standard error gives the absolute adjusted-gap statistic. The tabulator then computes the same selection-adjusted critical values as the package function `test_and_pool()`. The output `test_and_pool_selection.csv` reports the percentage of replications selecting full borrowing in each setting and basis.
+
+Supplementary Section S2.5 and Figure S12 compare eight two-sided screening levels on the Table 1 trials, each with 200 treated patients, 100 concurrent controls and 1,000 external controls. An earlier balanced-design simulation informed the choice of the 50% screen, which was fixed before evaluating this design. Run `Rscript tap_screen_sensitivity.R` from this directory. The script recalibrates the 95% treatment-effect interval at each level and reports pooling, coverage and width. It also evaluates Gaussian coverage across true gaps at the median fitted ratio of standard errors. [R script](tap_screen_sensitivity.R) · [Simulation results](reference/tap_screen_sensitivity.csv) · [Gaussian coverage](reference/tap_screen_gaussian.csv).
 
 The two augmented estimates use normal intervals. AIPW uses a pooled control regression and a unit working variance ratio. ACW uses entropy calibration and an estimated constant variance ratio. Adaptive lasso uses the software estimate and standard error before post-selection matching. [Li et al., Section 2.4](https://doi.org/10.1111/biom.13583) and [Gao et al., equation (1) and Remark 1](https://doi.org/10.1093/biomet/asae069).
 
 ## Additional 12-method simulation study
 
-This earlier study compares 12 methods, including several adaptive borrowing rules, on the same five sampling settings. It also reports Monte Carlo standard errors and lower-limit probabilities under additive treatment shifts.
+This additional study compares 12 methods, including several adaptive borrowing rules, on the same five sampling settings. It also reports Monte Carlo standard errors and lower-limit probabilities under additive treatment shifts.
 
 The standalone summary helper also uses the R package `gmp` when large terms nearly cancel in a trial prediction or variance, or when summing variance components would erase the independent external contribution. The packaged estimator installs this dependency automatically.
 
@@ -59,7 +63,7 @@ The scenarios and data generator are in `R/gls_methods.R`. S0 selects both sourc
 
 Fixed-bound GLS uses the folded-normal critical value with $B=0.5$. The REML, thresholded REML, two fixed-cutoff L1 and empirical-Bayes L1 rules use Gaussian selection-aware critical values calibrated over the same prespecified gap range. The fixed-size empirical covariance enters the reported intervals. Coverage in these simulations is measured across repeated datasets.
 
-The `Gao_paper_ACW` comparator implements the baseline equation (1), using the article's working variance ratio and within-source influence-function variance. The `Gao_official_acw.lasso` comparator reports the authors' direct postselection software output. The upstream implementation uses its own variance ratio, zero-bias indicators and tuning criterion. With no selected external controls the adapter returns its trial AIPW fit. All 6,000 reported fits selected some external controls. The published selective algorithm includes a matching cap that would select zero controls in this balanced trial. These two comparator labels distinguish the implementations used. See the [article](https://doi.org/10.1093/biomet/asae069) and [pinned upstream release](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c).
+The `Gao_paper_ACW` comparator implements the baseline equation (1), using the article's working variance ratio and within-source influence-function variance. The `Gao_official_acw.lasso` comparator reports the authors' direct postselection software output. The upstream implementation uses its own variance ratio, zero-bias indicators and tuning criterion. With no selected external controls the adapter returns its trial AIPW fit. The article's subsequent matching step caps the eligible subset at 100, the difference between the randomized arm sizes. The table uses the selected subset returned by version 0.5 before matching. Across the 6,000 setting-by-basis fits, one selected 106 controls and the other 5,999 selected at most 100. All six settings and bases included at least one selected control in every replicate. These two comparator labels distinguish the implementations used. See the [article](https://doi.org/10.1093/biomet/asae069) and [pinned upstream release](https://github.com/IntegrativeStats/SelectiveIntegrative/tree/9aa23352402c467892ae8f817630bc98d312603c).
 
 ## Additional R calculations
 

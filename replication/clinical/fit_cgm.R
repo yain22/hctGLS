@@ -108,7 +108,7 @@ q <- penalty_reduction(weighted)
 raw_q <- penalty_reduction(raw)
 trial_fit <- affine(weighted, 0, TRUE)
 stopifnot(abs(q$trial - trial_fit$estimate) < 1e-9)
-B_grid <- c(.10, .25, .50)
+B_grid <- c(.25, .50)
 fixed <- do.call(rbind, lapply(B_grid, function(B) affine(weighted, B)))
 fixed$method <- "Fixed-B GLS"
 affines <- rbind(cbind(affine(weighted, 0, TRUE), method = "Trial-only GLS"),

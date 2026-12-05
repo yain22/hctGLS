@@ -1,7 +1,7 @@
 Package: hctGLS
 Type: Package
 Title: Design-Based External-Control Borrowing in Hybrid Randomized Trials
-Version: 0.2.0
+Version: 0.3.0
 Authors@R: person("Se Yoon", "Lee", role = c("aut", "cre"),
     email = "seyoonlee.stat.math@gmail.com")
 Description: Estimate a treatment effect in a randomized trial using concurrent
@@ -9,7 +9,8 @@ Description: Estimate a treatment effect in a randomized trial using concurrent
     sample. Propagate the joint covariance of the trial statistics and the
     transported prediction, fit generalized least squares borrowing rules, and
     calibrate fixed-linear confidence intervals under a specified bound on the
-    external discrepancy. Fit augmented inverse probability weighting, augmented
+    external discrepancy. Fit test-and-pool GLS and account for the preliminary
+    test in its confidence interval. Fit augmented inverse probability weighting, augmented
     calibration weighting and adaptive-lasso comparators to the same trial and
     external control data.
 License: MIT + file LICENSE

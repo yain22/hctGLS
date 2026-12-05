@@ -4,6 +4,6 @@ glmnet,4.1.10
 MASS,7.3.65
 nleqslv,3.3.5
 caret,7.0.1
-Python,3.11.9
-NumPy,2.4.6
-SciPy,1.17.1
+gmp,0.7.5
+jsonlite,2.0.0
+SelectiveIntegrative (vendored),0.5

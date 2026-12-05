@@ -2,9 +2,9 @@
 
 From the repository root, run `Rscript reproduce_tables.R`. The script uses base R to summarize the archived replicate-level fits and writes Table S4 to `results/tables/table_s4.csv`, alongside Tables 1 and S3.
 
-The same trial of 200 treated and 80 concurrent controls and the same 120 external controls are used for both methods in each replicate. Four settings change which baseline groups have a discrepancy. The trial effect is 0.25 and the fixed GLS allowance is 0.10 in all settings. The external design weights are equal in this experiment.
+Each replicate contains 200 treated participants, 100 concurrent controls and 1,000 external controls. All methods use the same records. Four settings change which baseline groups have a discrepancy. The trial effect is 0.25 and the fixed GLS bias allowance is 0.25 in all four settings. The external design weights are equal in this experiment.
 
-Within each setting, Table S4 compares two intervals around the same GLS estimate (calibrated and ordinary) and two around the same adaptive-lasso estimate (software and RCT-only standard errors). Coverage is the percentage of the 1,000 intervals containing 0.25. Width is the mean interval length.
+Table S4 reports two intervals for each estimate. For fixed GLS, the bias-calibrated and ordinary intervals use the same sampling standard error. TAP selects full design-weighted GLS when the absolute adjusted-gap statistic is at most 0.67449 (a two-sided 50% screen), and RCT-only GLS otherwise. Its primary 95% interval accounts for that choice over all true gaps. The selected-fit diagnostic uses the ordinary 95% interval from the chosen branch. The two adaptive-lasso intervals use the software and augmented RCT-only standard errors. Coverage is the percentage of the 1,000 intervals containing 0.25. Width is the mean interval length.
 
 The [implementation guide](https://yain22.github.io/hctGLS/hctgls-implementation.html) shows how the bias bound determines the critical value for the calibrated GLS interval.
 
@@ -20,7 +20,9 @@ Rscript strata_lasso_intervals.R
 Rscript strata_exhibits.R
 ```
 
-The first command fits both methods on 1,000 replicates per setting. The second writes bias, root mean squared error, coverage, interval width and paired Monte Carlo errors. The third and fourth calculate the GLS and lasso interval diagnostics. The last command writes LaTeX table rows to `strata_results/`. The direct lasso result is `acw.lasso` from the vendored version 0.5, with the software trial-only fallback when selection is empty. The paired design makes the matching cap nonbinding.
+The first command fits the fixed GLS, TAP and adaptive-lasso estimates and saves their trial and full-borrowing reference fits. The second writes bias, root mean squared error, coverage, interval width and paired Monte Carlo errors. The third and fourth calculate the GLS and lasso interval diagnostics. The last command writes the six rows of Table S4 to `strata_results/paired_diagnostics.tex`. The direct lasso result is `acw.lasso` from the vendored version 0.5, with the software trial-only fallback when selection is empty. The article's subsequent matching cap is 100. The file `strata_selection.csv` reports how many replicates selected more than 100 controls before matching. In these 4,000 fits the selected sets ranged from 2 to 34 controls, so the cap did not bind.
+
+For a GLS-only refit paired with the archived lasso results, run `Rscript tap_intervals.R`, then `Rscript paired_table.R strata_results strata_results/paired_intervals.csv.gz`. The refit checks each trial-only, full and fixed GLS result against the archive before reusing the lasso results for the same generated trial.
 
 To use another results directory, pass it as the fourth argument to `strata_comparison.R` (use `..` for the third argument) and as the single argument to each subsequent script.
 

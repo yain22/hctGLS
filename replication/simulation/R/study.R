@@ -4,9 +4,9 @@ scenarios <- c("S0_covariates", "S1_external_selection", "S2_projection",
 fit_replication <- function(scenario_id, replicate_id, official) {
   scenario <- scenarios[scenario_id]
   set.seed(20261119L + scenario_id * 100000L + replicate_id)
-  trial <- sample_source(400L, scenario, "trial")
-  trial$A <- sample(rep(0:1, each = 200L))
-  external <- sample_source(800L, scenario, "external")
+  trial <- sample_source(300L, scenario, "trial")
+  trial$A <- sample(rep(0:1, c(100L, 200L)))
+  external <- sample_source(1000L, scenario, "external")
   trial$X2 <- trial$X^2
   external$X2 <- external$X^2
   degrees <- if (scenario == "S2_projection") 1:2 else 1L
@@ -19,8 +19,8 @@ fit_replication <- function(scenario_id, replicate_id, official) {
                    raw_gls = gls_estimate(raw),
                    design_gls = gls_estimate(weighted),
                    design_gls_B05 = gls_estimate(weighted, B = .5))
-    baseline <- gao_paper_acw(trial, external, basis)
-    official_fits <- gao_official(trial, external, official, basis)
+    baseline <- gao_paper_acw(trial, external, basis, e = mean(trial$A))
+    official_fits <- gao_official(trial, external, official, basis, e = mean(trial$A))
     selected <- official_fits[official_fits$method == "Gao_official_acw.lasso", ]
     aipw <- fit_aipwr(trial, external, degree)
     adaptive <- penalty_point_estimates(weighted)

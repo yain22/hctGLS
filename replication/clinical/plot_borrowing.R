@@ -35,7 +35,7 @@ par(mfrow = c(1, 2), mar = c(4, 4, 1.8, .7), mgp = c(2.35, .65, 0), tcl = -.24,
     fg = ink, col.axis = ink, col.lab = ink, bty = "l")
 plot(bound, estimate, type = "n", ylim = c(-.39,-.11), xlim = c(0,.5), xaxt = "n",
      xlab = "Allowed mean gap B (percentage points)", ylab = "CGM minus control (percentage points)")
-axis(1, at = c(0,.1,.25,.50), labels = c("0",".10",".25",".50"))
+axis(1, at = c(0,.25,.50), labels = c("0",".25",".50"))
 polygon(c(bound, rev(bound)), c(low, rev(high)), col = "#D7E9E6", border = NA)
 lines(bound, low, col = teal, lwd = .8)
 lines(bound, high, col = teal, lwd = .8)
@@ -54,13 +54,13 @@ methods <- c("Response-weighted full GLS", "Fixed-B GLS", "Trial-only GLS")
 cols <- c(rust, teal, ink)
 for (i in seq_along(methods)) {
   part <- shifts[shifts$method == methods[i], ]
-  if (i == 2) part <- part[part$borrowing_B == .1, ]
+  if (i == 2) part <- part[part$borrowing_B == .25, ]
   lines(part$missing_minus_observed, part$contrast_at_baseline_weights,
         lwd = if (i == 3) 1 else 2, col = cols[i], lty = if (i == 3) 2 else 1)
   if (i != 3) points(part$missing_minus_observed, part$contrast_at_baseline_weights,
                      pch = if (i == 1) 17 else 16, cex = .62, col = cols[i])
 }
 mtext("B   Registry nonresponse", side = 3, adj = 0, font = 2, line = .4, cex = .98)
-legend("topright", legend = c("Full GLS", "Fixed B = .10", "Trial only"), col = cols,
+legend("topright", legend = c("Full GLS", "Fixed B = .25", "Trial only"), col = cols,
        lty = c(1,1,2), lwd = c(2,2,1), bty = "n", cex = .76, inset = c(.02,.01))
 invisible(dev.off())

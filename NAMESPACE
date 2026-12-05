@@ -1,6 +1,8 @@
 export(external_regression)
 export(trial_moments)
 export(gls_fit)
+export(test_and_pool)
+export(tap_variance)
 export(fixed_interval)
 export(aipw_fit)
 export(acw_fit)

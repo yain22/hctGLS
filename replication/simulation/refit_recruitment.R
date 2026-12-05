@@ -1,6 +1,8 @@
 # Refit all nine columns of Tables 1 and S3 on shared synthetic trials.
 # Rscript refit_recruitment.R [replicates] [workers] [output CSV or CSV.gz]
 here <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(), value=TRUE)[1])))
+source(file.path(here, "..", "..", "R", "test_pool.R"))
+source(file.path(here, "R", "test_pool_fits.R"))
 args <- commandArgs(trailingOnly=TRUE)
 n <- if (length(args)) as.integer(args[1L]) else 1000L
 workers <- if (length(args)>1L) as.integer(args[2L]) else 1L
@@ -19,9 +21,9 @@ refit <- function(j) {
     s <- (j-1L) %/% n + 1L
     id <- (j-1L) %% n + 1L
     set.seed(20261119L + s*100000L + id)
-    trial <- sample_source(400L,settings[s],"trial")
-    trial$A <- sample(rep(0:1,each=200L))
-    external <- sample_source(800L,settings[s],"external")
+    trial <- sample_source(300L,settings[s],"trial")
+    trial$A <- sample(rep(0:1,c(100L,200L)))
+    external <- sample_source(1000L,settings[s],"external")
     trial$X2 <- trial$X^2
     external$X2 <- external$X^2
     degree <- if(s==3L) 1:2 else 1L
@@ -29,12 +31,12 @@ refit <- function(j) {
         weighted <- moment_stack(trial,external,k)
         raw <- moment_stack(trial,external,k,design=FALSE)
         gls <- rbind(trial_gls=gls_estimate(weighted,trial_only=TRUE),raw_gls=gls_estimate(raw),
-                     design_gls=gls_estimate(weighted),design_gls_B01=gls_estimate(weighted,B=.10),
+                     design_gls=gls_estimate(weighted),
                      design_gls_B025=gls_estimate(weighted,B=.25),design_gls_B05=gls_estimate(weighted,B=.50))
         basis <- c("X","X2")[seq_len(k)]
         aipw <- fit_aipwr(trial,external,k)
-        acw <- gao_paper_acw(trial,external,basis)
-        selective <- gao_official(trial,external,official,basis)
+        acw <- gao_paper_acw(trial,external,basis,e=mean(trial$A))
+        selective <- gao_official(trial,external,official,basis,e=mean(trial$A))
         lasso <- selective[selective$method=="Gao_official_acw.lasso",]
         stopifnot(nrow(lasso)==1L)
         data.frame(scenario=substr(settings[s],1,2),degree=k,rep=id,
@@ -59,6 +61,9 @@ run <- function() {
     parallel::parLapplyLB(cl,jobs,refit)
 }
 fits <- do.call(rbind,run())
+tap <- test_pool_fits(fits)
+tap$selected_external <- NA_integer_
+fits <- rbind(fits, tap[names(fits)])
 stopifnot(nrow(fits)==54L*n,all(is.finite(fits$estimate)),all(is.finite(fits$halfwidth)))
 dir.create(dirname(out),recursive=TRUE,showWarnings=FALSE)
 con <- if (endsWith(out,".gz")) gzfile(out,"wt") else file(out,"wt")

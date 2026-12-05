@@ -20,3 +20,13 @@ stopifnot(nrow(trial) == 9L, nrow(published) == 3L, nrow(main) == 8L, nrow(supp)
 for (value in c("estimate", "lower", "upper"))
   stopifnot(identical(supp[[value]], c(trial[[value]], published[[value]])),
             identical(main[[value]], supp[[value]][c(1L, 6:12)]))
+tap <- read.csv(file.path(out, "tap_details.csv"))
+moments <- read.csv(file.path(folder, "reference", "design_moments.csv"))
+stopifnot(identical(tail(names(table), 1L), "TAP"), !tap$pooled, tap$level == .95,
+          tap$test_level == .50, abs(tap$T - moments$gap / moments$gap_se) < 1e-12,
+          abs(tap$p_value - 2 * pnorm(-abs(tap$T))) < 1e-12,
+          abs(tap$estimate - moments$estimate) < 1e-12,
+          abs(tap$trial_se - moments$sampling_se) < 1e-12,
+          abs(tap$full_se^2 - moments$sampling_se^2 +
+              (moments$covariance / moments$gap_se)^2) < 1e-12,
+          abs(tap$halfwidth - tap$full_se * tap$critical) < 1e-12)

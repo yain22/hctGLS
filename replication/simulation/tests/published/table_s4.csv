@@ -1,5 +1,5 @@
-group_differences,delta_P,calibrated_coverage,calibrated_width,ordinary_coverage,ordinary_width,software_coverage,software_width,rct_only_se_coverage,rct_only_se_width
-All groups agree,0.00,95.3,0.432,94.2,0.404,71.2,0.298,93.8,0.510
-High differs,0.10,94.7,0.426,92.8,0.399,72.5,0.293,94.0,0.501
-Opposite gaps cancel,0.00,95.9,0.419,93.9,0.394,73.4,0.289,94.2,0.490
-Middle and high differ,0.30,83.0,0.412,80.0,0.387,76.3,0.294,94.1,0.479
+"group_differences","delta_P","calibrated_coverage","calibrated_width","ordinary_coverage","ordinary_width","tap_coverage","tap_width","selected_coverage","selected_width","software_coverage","software_width","rct_only_se_coverage","rct_only_se_width"
+"All groups agree","0.00","95.7","0.454","93.9","0.435","95.0","0.489","91.6","0.390","74.6","0.278","94.3","0.476"
+"High differs","0.10","94.9","0.445","93.5","0.427","95.0","0.479","88.0","0.411","73.6","0.273","94.1","0.466"
+"Opposite gaps cancel","0.00","95.7","0.437","94.8","0.420","95.7","0.469","92.4","0.377","71.8","0.267","94.6","0.456"
+"Middle and high differ","0.30","94.3","0.428","93.2","0.412","94.8","0.458","94.0","0.444","73.0","0.262","94.3","0.446"

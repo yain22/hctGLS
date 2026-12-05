@@ -16,7 +16,7 @@ fit_aipwr <- local({
       external$X2 <- external$X^2
       basis <- c("X", "X2")
     }
-    fit <- li_aipw(trial, external, basis, e = 0.5)
+    fit <- li_aipw(trial, external, basis, e = mean(trial$A))
     if (fit[["se"]] <= 0) stop("The AIPW interval requires a positive standard error")
     fit
   }

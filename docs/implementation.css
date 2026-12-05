@@ -282,7 +282,6 @@ table {
 .curve-plot img { display: block; width: 100%; height: auto; }
 .curve-state { display: none; }
 #allowance-b000:checked ~ .curve-panel .b000,
-#allowance-b010:checked ~ .curve-panel .b010,
 #allowance-b025:checked ~ .curve-panel .b025,
 #allowance-b050:checked ~ .curve-panel .b050,
 #allowance-b075:checked ~ .curve-panel .b075,
@@ -378,7 +377,8 @@ table {
 .basis-pair { display: none; }
 #basis-rct:checked ~ .basis-results .rct,
 #basis-full:checked ~ .basis-results .full,
-#basis-b010:checked ~ .basis-results .b010,
+#basis-b050:checked ~ .basis-results .b050,
+#basis-tap:checked ~ .basis-results .tap,
 #basis-b025:checked ~ .basis-results .b025 { display: block; }
 .basis-row {
   display: grid;

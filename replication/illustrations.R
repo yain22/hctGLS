@@ -203,16 +203,16 @@ draw_methods <- function() {
   segments(0.7, 93.7, 99.3, 93.7, col = ink, lwd = 1.15)
   segments(0.7, (y[-1] + y[-7])/2, 99.3, (y[-1] + y[-7])/2, col = rule)
   segments(0.7, 7.2, 99.3, 7.2, col = rule)
-  name <- c("Trial-only GLS", "Unweighted full GLS", "Hybrid AIPW", "Gao ACW",
-            "Uncapped lasso", "Design full GLS", "Design bounded GLS")
+  name <- c("RCT-only GLS", "Unweighted full GLS", "AIPW", "ACW",
+            "Adaptive lasso", "Design-weighted\nBorrowing GLS", "Test-and-pool GLS")
   explanation <- c(
     "Adjust the randomized contrast for baseline\ndifferences between the trial arms.",
     "Fit the external regression with unit weights.\nUse its trial-average prediction in full GLS.",
     "Fit the control regression to pooled controls.\nWeight control residuals using the estimated\nprobability of trial membership.",
     "Match external covariate totals to trial totals.\nUse all external controls in the weighted\nresidual correction.",
-    "Select external controls by adaptive lasso.\nTheir weighted residuals adjust the trial\ntreatment estimate.",
-    "Fit the external regression with inverse inclusion\nweights. Use its trial-average prediction in full\nGLS, with zero discrepancy allowance.",
-    "Use the same design-weighted prediction. Set\nB = 0.5 to attenuate the full GLS adjustment\nand allow for bias in the interval.")
+    "Select external controls by adaptive lasso.\nUse their residuals without further matching.",
+    "Average design-weighted predictions over the\ntrial. Use the full adjustment at B = 0 and a\nsmaller adjustment at B = 0.25 or 0.50.",
+    "Use the full adjustment when the absolute\nstandardized gap is at most 0.67449 (50%\nscreen). Otherwise use RCT-only GLS.")
   text(0.7, y, name, adj = 0, font = 2, cex = 0.99, col = ink)
   text(50.4, y, explanation, adj = 0, cex = 0.98, col = ink)
 
@@ -221,8 +221,8 @@ draw_methods <- function() {
   yy <- rep(c(-1.65, 1.65), times = 3)
   points(xx, y[1] + yy, pch = 24, cex = 1.13, col = trial, bg = "#EDCBB5")
 
-  # These three GLS fits produce one trial-standardized prediction.
-  # The last two have the same control inputs and differ in their use of that prediction.
+  # All three regressions yield a trial-standardized prediction. The last
+  # two use the same design weights and apply different borrowing rules.
   external_fit <- function(at, size) {
     points(xx, at + yy, pch = 21, cex = size, col = external, bg = pale)
     segments(36.2, at + c(-1.65, 1.65), 39.6, at, col = external, lwd = 1.05)

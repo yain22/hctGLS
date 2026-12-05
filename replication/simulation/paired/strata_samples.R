@@ -2,8 +2,8 @@
 strata_samples <- function(replicate) {
   set.seed(641830L + replicate)
   nt <- 200L
-  nc <- 80L
-  ne <- 120L
+  nc <- 100L
+  ne <- 1000L
   n <- nt + nc
   pr <- c(.25, .50, .25)
   X <- sample(-1:1, n, replace = TRUE, prob = pr)

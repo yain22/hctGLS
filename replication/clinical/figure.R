@@ -41,9 +41,9 @@ delta <- seq(-.27,.27,length.out=251)
 gap <- fit$adjusted_gap
 slope <- env$constant_shift_multiplier
 plot(delta,gap+slope*delta,type="n",xlab="Assumed missing-outcome shift (pp)",ylab="",
-     ylim=c(-.18,.40),axes=FALSE)
-rect(-.27,-.1,.27,.1,col="#E2F0EE",border=NA)
-axis(1,at=seq(-.2,.2,.1)); axis(2,at=seq(-.1,.4,.1),las=1)
+     ylim=c(-.30,.40),axes=FALSE)
+rect(-.27,-.25,.27,.25,col="#E2F0EE",border=NA)
+axis(1,at=seq(-.2,.2,.1)); axis(2,at=c(-.25,0,.25,.40),las=1)
 mtext("Adjusted discrepancy (pp)",2,line=3.15)
 abline(h=0,v=0,col="#73898D",lty=3)
 lines(delta,gap+slope*delta,col=color[2],lwd=1.8)

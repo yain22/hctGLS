@@ -11,6 +11,8 @@ impl <- normalizePath(impl, winslash = "/", mustWork = TRUE)
 stopifnot(replicates >= 1L, workers >= 1L)
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 source(file.path(here, "strata_samples.R"))
+source(file.path(here, "strata_tap.R"))
+source(file.path(here, "..", "..", "..", "R", "test_pool.R"))
 
 load_methods <- function(impl) {
   source(file.path(impl, "R", "gls_methods.R"), local = .GlobalEnv)
@@ -30,7 +32,8 @@ fit_study <- function(j) {
     trial <- draws$trials[[setting]]
     moments <- moment_stack(trial, external, degree = 2L)
     trial_only <- gls_estimate(moments, trial_only = TRUE)
-    gls <- gls_estimate(moments, B = .10)
+    gls <- gls_estimate(moments, B = .25)
+    full <- gls_estimate(moments)
     dr <- official$dataInput(trial, formula, A ~ 1)
     warnings <- character()
     fit <- withCallingHandlers(official$srEC(dr, de, ps.rct = rep(nt/n, n), method = "glm",
@@ -41,20 +44,21 @@ fit_study <- function(j) {
         invokeRestart("muffleWarning")
       })
     selected <- fit$subset.idx
-    stopifnot(length(selected) <= nt-nc)
+    stopifnot(!anyDuplicated(selected), all(selected %in% seq_len(nrow(external))))
     lasso <- if (length(selected)) fit$acw.lasso else fit$aipw
     # Preserve the upstream combined fit for the historical archive. Both paper tables use acw.lasso.
     # In this one-source design acw.final reuses the lasso score variance as its cross-covariance.
     combined <- if (length(selected)) fit$acw.final else fit$aipw
     count <- tabulate(external$X[selected] + 2L, nbins = 3L)
     available <- tabulate(external$X + 2L, nbins = 3L)
-    estimate <- c(gls["estimate"], lasso$tau.hat, combined$tau.hat, trial_only["estimate"])
-    halfwidth <- c(gls["halfwidth"], qnorm(.975)*lasso$sd.hat, qnorm(.975)*combined$sd.hat, trial_only["halfwidth"])
+    estimate <- c(gls["estimate"], lasso$tau.hat, combined$tau.hat, trial_only["estimate"], full["estimate"])
+    halfwidth <- c(gls["halfwidth"], qnorm(.975)*lasso$sd.hat, qnorm(.975)*combined$sd.hat,
+                   trial_only["halfwidth"], full["halfwidth"])
     stopifnot(all(is.finite(estimate[ c(1L, 2L, 4L) ])),
               all(is.finite(halfwidth[ c(1L, 2L, 4L) ])),
               all(halfwidth[ c(1L, 2L, 4L) ] > 0))
     data.frame(replicate = j, setting = setting,
-               method = c("fixed_GLS", "acw.lasso", "acw.final", "trial_GLS"),
+               method = c("fixed_GLS", "acw.lasso", "acw.final", "trial_GLS", "full_GLS"),
                estimate = unname(estimate), halfwidth = unname(halfwidth),
                n_minus = available[1], n_middle = available[2], n_plus = available[3],
                select_minus = count[1], select_middle = count[2], select_plus = count[3],
@@ -81,7 +85,8 @@ run_studies <- function() {
 }
 
 draws <- do.call(rbind, run_studies())
-stopifnot(nrow(draws) == 16L * replicates)
+draws <- append_paired_tap(draws)
+stopifnot(nrow(draws) == 24L * replicates)
 con <- gzfile(file.path(out, "strata_draws.csv.gz"), "wt")
 write.csv(draws, con, row.names = FALSE)
 close(con)

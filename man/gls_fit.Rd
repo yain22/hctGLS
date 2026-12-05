@@ -29,4 +29,4 @@ fit <- gls_fit(z, H, diag(c(.04, .04, .01)), c(1, -1),
                method = "fixed", B = .5)
 fit$estimate
 }
-\seealso{\code{\link{fixed_interval}}, \code{\link{trial_moments}}}
+\seealso{\code{\link{fixed_interval}}, \code{\link{test_and_pool}}, \code{\link{trial_moments}}}

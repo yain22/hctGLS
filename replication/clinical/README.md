@@ -6,13 +6,15 @@ The paper compares six-month change in glycated haemoglobin (HbA1c) between the 
 
 For Design-weighted Borrowing GLS, the paper used an **analytic plug-in variance**. We combined the estimated variances of the RCT-only treatment contrast and the external-minus-trial control gap with their estimated covariance, then used a critical value calibrated to the bias bound `B`. The trial estimates and intervals fitted for this paper were calculated **without bootstrapping**. The participant bootstrap is an optional diagnostic.
 
-Run the following command from the repository root to format the reported aggregate estimates into Table S5 and the plotted values for main Figure 2 and supplementary Figure S11. This public replay uses base R.
+Run the following command from the repository root to reproduce Table S5 and the values plotted in Figure 2 and Supplementary Figure S11. It calculates the RCT-only, design-weighted and test-and-pool (TAP) estimates from the unrounded trial contrast, adjusted control gap and their analytic covariance. It reads the four other estimates and the published trial results from the reference tables. This replay uses base R and the package source included in the repository. [Aggregate GLS inputs](reference/design_moments.csv)
 
 ```sh
 Rscript replication/clinical/paper_results.R
 ```
 
-The three CSVs appear in `replication/clinical/results/`. Table S5 has nine method columns and two rows (estimate and approximate 95% interval). Figure 2 uses five of the nine JDRF estimates. Figure S11 shows all nine. Both include the reported intervals from DIAMOND, GOLD and CITY. GOLD compared end-of-period HbA1c in a crossover design. The other studies compared change from baseline. [JDRF results as printed](reference/trial_estimates.csv) · [Published trials and source articles](reference/published_trials.csv)
+The outputs appear in `replication/clinical/results/`. Table S5 has nine method columns and two rows (estimate and approximate 95% interval). Figure 2 uses five of the nine JDRF estimates. Figure S11 shows all nine. Both include the reported intervals from DIAMOND, GOLD and CITY. GOLD compared end-of-period HbA1c in a crossover design. The other studies compared change from baseline. [JDRF results as printed](reference/trial_estimates.csv) · [Published trials and source articles](reference/published_trials.csv)
+
+TAP tests whether the adjusted control gap is zero. The paper chose a two-sided screening level of 0.50 after comparing five levels in simulations. The clinical test gave `p = 0.0458`, so TAP selected the RCT-only estimate of −0.226 percentage points. Its selection-adjusted 95% interval was (−0.330, −0.122). The branch standard errors were 0.0490 under full borrowing and 0.0528 for RCT-only GLS. The sampling variance of TAP depends on the true gap. The file `tap_details.csv` reports those two standard errors, the TAP standard error at a true gap of zero, the test level, the interval level and its calibrated half-width.
 
 ## Refit the estimates from the clinical records
 
@@ -24,7 +26,7 @@ Install the R packages `digest`, `MASS`, `caret`, `glmnet` and `nleqslv`. From t
 Rscript replication/clinical/reproduce.R --paper-only data/trial.zip data/registry.zip
 ```
 
-To run just the cutoff check, rebuild the registry with no upper HbA1c limit and evaluate the same trial comparison. At `B = 0.10`, this gives −0.240 percentage points using 297 external controls and all 442 trial profiles.
+To run the cutoff check, rebuild the registry with no upper HbA1c limit and evaluate the same trial comparison. At `B = 0.25`, this gives −0.229 percentage points using 297 external controls and all 442 trial profiles.
 
 ```sh
 Rscript replication/clinical/full_trial.R --no-upper-limit data/trial.zip data/registry.zip replication/clinical/results/full_trial_no_upper_limit.csv
@@ -59,7 +61,7 @@ The driver builds the cohorts, fits the trial and external regressions, and writ
 | `known_sampling_experiment.csv` | Bias and root mean squared error over 3000 imposed probability samples of the 273 measured registry controls |
 | `adaptive_points.csv`, `calibration_check.csv` | Inputs and checks for the complete adaptive borrowing rules |
 
-The primary effect analysis uses response probabilities estimated in the 18,571 registry patients with complete baseline covariates. The imposed sampling experiment uses known probabilities in the 273 people with measured outcomes and an observed complete-cohort benchmark. The `design_` method names in the primary output refer to the fitted response-weighted regression. Table S5 illustrates discrepancy bounds of 0, 0.10, 0.25 and 0.50 HbA1c percentage points. The supplement works through the calculation at 0.10.
+The primary effect analysis uses response probabilities estimated in the 18,571 registry patients with complete baseline covariates. The imposed sampling experiment uses known probabilities in the 273 people with measured outcomes and an observed complete-cohort benchmark. The `design_` method names in the primary output refer to the fitted response-weighted regression. Table S5 illustrates discrepancy bounds of 0, 0.25 and 0.50 HbA1c percentage points and TAP with a screening level of 0.50.
 
 The paper-only refit writes the counts for Figure S7 to `figure_s7_flow.csv`. For Figure S8, `outcome_visits.csv` gives each visit mean and its pointwise 95% interval, and `outcome_changes.csv` gives the group means and quantiles of paired change. For Figure S9, `clinical_balance.csv` and `clinical_source_scores.csv` describe trial membership among 440 trial profiles and 273 registry responders. The paired projection changes and missing-outcome sensitivity results produce `clinical_projection.pdf` for Figure S10.
 

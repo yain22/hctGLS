@@ -35,7 +35,7 @@
 
 Algorithm S1 fits a regression to external controls using inverse inclusion weights, averages its predictions over trial participants, and combines that prediction with the randomized arm estimates by generalized least squares (GLS). The analyst specifies `B`, a bound on the absolute bias of the predicted control mean, in outcome units. It determines how much to borrow and how to adjust the interval.
 
-Design-weighted Borrowing GLS uses an **analytic plug-in variance** in the paper. Its 95% intervals are calibrated to the prespecified bias bound `B`. The bootstrap is an optional clinical diagnostic. The intervals shown for DIAMOND, GOLD and CITY come from their published reports.
+Design-weighted Borrowing GLS uses an **analytic plug-in variance** in the paper. The fixed-`B` intervals are calibrated to the prespecified bias allowance. The test-and-pool (TAP) variant uses a 50% two-sided screen of the adjusted control gap, then uses full design-weighted borrowing or RCT-only GLS. Its 95% interval accounts for that choice across possible true control gaps. The bootstrap is an optional clinical diagnostic. The intervals shown for DIAMOND, GOLD and CITY come from their published reports.
 
 The GLS manual starts with six participant records and follows the five steps of Algorithm S1 through the estimate and its bias-calibrated interval. [Participant data structure](https://yain22.github.io/hctGLS/hctgls-implementation.html#data-structure) · [Work through Algorithm S1](https://yain22.github.io/hctGLS/hctgls-implementation.html#implementation-steps) · [Editable R Markdown](docs/hctgls-implementation.Rmd)
 
@@ -75,13 +75,15 @@ remotes::install_github("yain22/hctGLS", dependencies = TRUE)
 source("reproduce_tables.R")
 ```
 
-The three CSV files appear in `results/tables/`. From a terminal, the equivalent command is `Rscript reproduce_tables.R`.
+The three CSV files appear in `results/tables/`. From a terminal, the equivalent command is `Rscript reproduce_tables.R`. Each setting uses 1,000 replicates with 200 treated participants, 100 concurrent controls and 1,000 external controls. Tables 1 and S3 use a true treatment effect of zero. Table S4 uses a three-stratum model with a true effect of 0.25.
 
 | Manuscript table | What it compares | Reported values |
 | --- | --- | --- |
 | Table 1 | Bias, RMSE, coverage and interval width for nine estimates under five sampling settings | [Table 1 CSV](replication/simulation/tests/published/table_1.csv) |
 | Table S3 | Linear and quadratic regression terms on the same 1,000 simulated trials in setting S2 | [Table S3 CSV](replication/simulation/tests/published/table_s3.csv) |
-| Table S4 | Coverage and width for four interval procedures under unequal randomization | [Table S4 CSV](replication/simulation/tests/published/table_s4.csv) |
+| Table S4 | Coverage and width for six interval procedures under unequal randomization | [Table S4 CSV](replication/simulation/tests/published/table_s4.csv) |
+
+The TAP comparison uses a 50% disagreement screen and a 95% treatment-effect interval. The supplement plots coverage against the screening level for each of S0–S4. The validation script repeats the calculation on 5,000 fresh trials per setting after fixing the screen at 50%. [Figure S12 (PDF)](docs/tap-screen-coverage.pdf) · [Screening-level analysis in R](replication/simulation/tap_screen_sensitivity.R) · [Independent validation in R](replication/simulation/validate_tap_screen.R) B7 [Independent validation results](replication/simulation/reference/tap_screen_validation.csv)
 
 To refit the methods from their simulation seeds, use the [instructions for Tables 1 and S3](replication/simulation/README.md) or the [instructions for Table S4](replication/simulation/paired/README.md). Run `Rscript replication/worked_examples.R` from the repository root to print the worked calculations. The illustrations command in the repository map writes `sampling_structure.pdf`, `recruitment_discrepancy.pdf`, `gls_borrowing.pdf` and `borrowing_methods.pdf` to `results/illustrations/`.
 
@@ -116,6 +118,8 @@ round(fixed_interval(fit)[c("lower", "upper")], 3)
 # 0.777 5.666
 ```
 
+To fit TAP on the same weighted data, run `tap <- test_and_pool(trial, test_level = 0.50)`. Inspect `tap$p_value` and `tap$pooled` for the decision, and `tap$lower` and `tap$upper` for its selection-adjusted interval. The variance at a specified true control gap `delta` is `tap_variance(tap, delta)`. [TAP calculation and worked R example](https://yain22.github.io/hctGLS/hctgls-implementation.html#test-and-pool)
+
 The trial control mean is 3.000 and the weighted external mean is 2.333. Borrowing lowers the estimated control mean and increases the treatment contrast. The interval uses the estimated sampling covariance from these ten observations.
 
 For the unweighted full GLS benchmark, omit `inclusion_prob` in `external_regression()`, pass the resulting fit to `trial_moments()`, and call `gls_fit()` with `method = "full"`.
@@ -126,20 +130,20 @@ The complete [example script](inst/reproduce/toy_example.R) is also available in
 
 ## Comparator methods
 
-Version 0.2.0 provides the three comparators used in Tables 1, S3 and S5. Each takes two participant-level data frames with a continuous outcome and shared baseline covariates. The trial also has a treatment indicator (1 for treatment, 0 for control). This example uses the default outcome and treatment names, `Y` and `A`, and equal randomization.
+Version 0.2.0 provides the three comparators used in Tables 1, S3 and S5. Each takes two participant-level data frames with a continuous outcome and shared baseline covariates. The trial also has a treatment indicator (1 for treatment, 0 for control). This example uses the default outcome and treatment names, `Y` and `A`, and the paper's 2:1 randomization.
 
 ```r
 library(hctGLS)
 set.seed(17)
-trial_data <- data.frame(x = rnorm(100), A = sample(rep(0:1, each = 50)))
-trial_data$Y <- 0.4 * trial_data$A + trial_data$x + rnorm(100)
-external_data <- data.frame(x = rnorm(120))
-external_data$Y <- external_data$x + rnorm(120)
+trial_data <- data.frame(x = rnorm(300), A = sample(rep(0:1, c(100, 200))))
+trial_data$Y <- 0.4 * trial_data$A + trial_data$x + rnorm(nrow(trial_data))
+external_data <- data.frame(x = rnorm(1000))
+external_data$Y <- external_data$x + rnorm(nrow(external_data))
 
 fits <- list(
-  AIPW = aipw_fit(trial_data, external_data, "x"),
-  ACW = acw_fit(trial_data, external_data, "x"),
-  adaptive_lasso = adaptive_lasso_fit(trial_data, external_data, "x")
+  AIPW = aipw_fit(trial_data, external_data, "x", treatment_prob = 2/3),
+  ACW = acw_fit(trial_data, external_data, "x", treatment_prob = 2/3),
+  adaptive_lasso = adaptive_lasso_fit(trial_data, external_data, "x", treatment_prob = 2/3)
 )
 t(vapply(fits, function(fit) unlist(fit[c("estimate", "se", "lower", "upper")]), numeric(4)))
 fits$adaptive_lasso$selected   # Row indices in the supplied external controls
@@ -157,7 +161,7 @@ Each fit returns a treatment-minus-control estimate, standard error and approxim
 
 The application compares six-month HbA1c change for continuous glucose monitoring versus control. All 442 participants with complete randomized trial records contribute to the treatment comparison. We fit the external regression to 273 registry controls, then average its predictions over the 440 trial participants whose baseline profiles meet the registry criteria.
 
-From the repository root, run `Rscript replication/clinical/paper_results.R` to format the public aggregate estimates. It writes Table S5 and the values plotted in Figures 2 and S11 to `replication/clinical/results/`. The figures include the published DIAMOND, GOLD and CITY trial comparisons. [Trial estimates](replication/clinical/reference/trial_estimates.csv) · [Published trials and sources](replication/clinical/reference/published_trials.csv)
+From the repository root, run `Rscript replication/clinical/paper_results.R` to calculate the five RCT-only, design-weighted and TAP results from unrounded trial aggregates and read the four other estimates from their reference table. It writes Table S5 and the values plotted in Figures 2 and S11 to `replication/clinical/results/`. The figures include the published DIAMOND, GOLD and CITY trial comparisons. [Trial estimates](replication/clinical/reference/trial_estimates.csv) · [Published trials and sources](replication/clinical/reference/published_trials.csv)
 
 Refitting the nine methods requires the two study archives from the data custodian. The clinical guide gives the access links and the `--paper-only` command. [Clinical replication guide](replication/clinical/README.md)
 

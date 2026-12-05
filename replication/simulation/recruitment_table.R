@@ -2,16 +2,17 @@
 # Rscript recruitment_table.R [replicate CSV or CSV.gz] [output directory]
 script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])
 here <- dirname(normalizePath(script))
+source(file.path(here, "..", "..", "R", "test_pool.R"), local=TRUE)
+source(file.path(here, "R", "test_pool_fits.R"), local=TRUE)
 args <- commandArgs(trailingOnly = TRUE)
 reference <- file.path(here, "reference")
 input <- if (length(args)) args[1] else file.path(reference, "replicates.csv.gz")
 out <- if (length(args) >= 2L) args[2] else file.path(here, "results", "informative_sampling")
 
 methods <- c("trial_gls", "raw_gls", "AIPW_R", "Gao_paper_ACW", "Gao_official_acw.lasso",
-             "design_gls", "design_gls_B01", "design_gls_B025", "design_gls_B05")
+             "design_gls", "design_gls_B025", "design_gls_B05", "test_and_pool")
 labels <- c("RCT-only GLS", "Unweighted full GLS", "AIPW", "ACW", "Adaptive lasso",
-            "Design-weighted B=0", "Design-weighted B=0.10", "Design-weighted B=0.25",
-            "Design-weighted B=0.50")
+            "Design-weighted B=0", "Design-weighted B=0.25", "Design-weighted B=0.50", "TAP")
 metrics <- c("Bias", "RMSE", "Coverage", "Width")
 key <- c("scenario", "degree", "rep", "method")
 read_fits <- function(path) {
@@ -21,9 +22,9 @@ read_fits <- function(path) {
 }
 
 fits <- read_fits(input)
-missing <- setdiff(c("design_gls_B01", "design_gls_B025"), fits$method)
+missing <- setdiff("design_gls_B025", fits$method)
 if (length(missing)) {
-  # The earlier archive contains seven methods. Pair its fits with the two bounded fits.
+  # Pair the earlier archive with its separately fitted 0.25-bound results.
   if (length(args)) {
     anchor <- function(x) {
       x <- x[x$method %in% c("trial_gls", "design_gls", "design_gls_B05"), ]
@@ -39,6 +40,14 @@ if (length(missing)) {
   extra <- read_fits(file.path(reference, "bounded_replicates.csv.gz"))
   fits <- rbind(fits, extra[extra$method %in% missing, ])
 }
+tap <- test_pool_fits(fits)
+given <- fits[fits$method == "test_and_pool", ]
+if (nrow(given)) {
+  verified <- merge(given, tap, by=key, all=TRUE)
+  stopifnot(!anyNA(verified), max(abs(verified$estimate.x-verified$estimate.y)) < 1e-9,
+            max(abs(verified$halfwidth.x-verified$halfwidth.y)) < 1e-8)
+}
+fits <- rbind(fits[fits$method != "test_and_pool", ], tap[names(fits)])
 stopifnot(!anyDuplicated(fits[key]), all(is.finite(fits$estimate)),
           all(is.finite(fits$halfwidth)), all(fits$halfwidth > 0))
 
@@ -69,6 +78,9 @@ for (i in seq_along(groups)) {
 
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
 write.csv(do.call(rbind, summaries), file.path(out, "six_cell_performance.csv"), row.names = FALSE)
+selection <- aggregate(pooled ~ scenario + degree, tap, function(p) 100*mean(p))
+names(selection)[3L] <- "full_borrowing_percent"
+write.csv(selection, file.path(out, "test_and_pool_selection.csv"), row.names=FALSE)
 write_table <- function(table, csv, tex) {
   write.csv(table, file.path(out, csv), row.names = FALSE)
   rows <- character(nrow(table))
@@ -99,7 +111,7 @@ borrowing <- lapply(main_cells, function(i) {
   rct <- ordered_fit(scenario, degree, "trial_gls")$estimate
   full_adjustment <- ordered_fit(scenario, degree, "design_gls")$estimate - rct
   defined <- abs(full_adjustment) > 1e-12
-  bounds <- c(design_gls_B01 = 0.10, design_gls_B025 = 0.25, design_gls_B05 = 0.50)
+  bounds <- c(design_gls_B025 = 0.25, design_gls_B05 = 0.50)
   do.call(rbind, lapply(names(bounds), function(method) {
     estimate <- ordered_fit(scenario, degree, method)$estimate
     data.frame(setting = scenario, B = bounds[[method]], n_defined = sum(defined),

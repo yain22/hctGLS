@@ -10,7 +10,7 @@ d$error <- d$estimate - .25
 d$covered <- 100 * (abs(d$error) <= d$halfwidth)
 d$width <- 2*d$halfwidth
 d$selected <- d$select_minus + d$select_middle + d$select_plus
-stopifnot(!anyDuplicated(d[c("setting","method","replicate")]), all(d$selected <= 120L))
+stopifnot(!anyDuplicated(d[c("setting","method","replicate")]), all(d$selected <= d$n_minus + d$n_middle + d$n_plus))
 metrics <- function(a) {
   rmse <- sqrt(mean(a$error^2))
   c(bias = mean(a$error), rmse = rmse, coverage = mean(a$covered), width = mean(a$width))
@@ -51,9 +51,9 @@ for (setting in unique(d$setting)) {
                               mcse = 100*sd(s - sum(s)/sum(n)*n)/(sqrt(length(s))*mean(n)))
   selection[[setting]] <- data.frame(setting, stratum = c("low","middle","high","all"),
                rbind(rates(ref$select_minus,ref$n_minus), rates(ref$select_middle,ref$n_middle),
-                     rates(ref$select_plus,ref$n_plus), rates(ref$selected,rep(120L,nrow(ref)))),
+                     rates(ref$select_plus,ref$n_plus), rates(ref$selected,ref$n_minus+ref$n_middle+ref$n_plus)),
                minimum_selected = min(ref$selected), maximum_selected = max(ref$selected),
-               none_selected = sum(ref$selected == 0L))
+               none_selected = sum(ref$selected == 0L), exceeding_matching_cap = sum(ref$selected > 100L))
 }
 write.csv(do.call(rbind, summary), file.path(out, "strata_summary.csv"), row.names = FALSE)
 write.csv(do.call(rbind, paired), file.path(out, "strata_paired.csv"), row.names = FALSE)
