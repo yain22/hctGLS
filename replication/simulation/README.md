@@ -6,21 +6,21 @@ Tables 1 and S3 compare nine estimates on the same 1,000 simulated trials per se
 
 To reproduce the numerical comparisons in the text accompanying Tables 1 and S3, run `Rscript recruitment_table.R` from this directory. In `results/informative_sampling/`, `bounded_adjustment.csv` gives the average fraction of the full GLS adjustment retained and the percentage reduction in RMSE relative to RCT-only GLS. `paired_coverage_changes.csv` gives the within-replicate coverage changes and their Monte Carlo standard errors in percentage points. For the population prediction errors in each setting, run `Rscript population_truth.R results/truth`.
 
-## Point estimates and 90% intervals for one trial (Figure S6)
+## Point estimates and 95% intervals for one trial (Figure S6)
 
-Figure S6 uses the first Table 1 replicate in S0. The trial had 200 treated participants and 100 concurrent controls. The borrowing methods also had 1,000 external controls available. The [manual plots the nine estimates and intervals together](https://yain22.github.io/hctGLS/hctgls-comparators.html#point-estimates-90-ci). The [reported values](reference/method_intervals.csv) give the point estimate and the lower and upper limits of the two-sided 90% confidence interval for each method. Table 1 evaluates 95% interval coverage across 1,000 trials per setting.
+Figure S6 uses the first Table 1 replicate in S0. The trial had 200 treated participants and 100 concurrent controls. The borrowing methods also had 1,000 external controls available. The [manual plots the nine estimates and intervals together](https://yain22.github.io/hctGLS/hctgls-comparators.html#point-estimates-95-ci). The [reported values](reference/method_intervals.csv) give the point estimate and the lower and upper limits of the two-sided 95% confidence interval for each method. Table 1 evaluates 95% interval coverage across 1,000 trials per setting.
 
-| Method | Point estimate | 90% CI lower | 90% CI upper |
+| Method | Point estimate | 95% CI lower | 95% CI upper |
 | --- | ---: | ---: | ---: |
-| RCT-only GLS | 0.192 | 0.007 | 0.377 |
-| Unweighted full GLS | 0.078 | -0.051 | 0.207 |
-| AIPW | 0.072 | -0.058 | 0.202 |
-| ACW | 0.082 | -0.047 | 0.211 |
-| Adaptive lasso | 0.194 | 0.076 | 0.312 |
-| Design-weighted Borrowing GLS (B = 0, full borrowing) | 0.073 | -0.056 | 0.202 |
-| Design-weighted Borrowing GLS (B = 0.25) | 0.176 | -0.003 | 0.355 |
-| Design-weighted Borrowing GLS (B = 0.50) | 0.187 | 0.004 | 0.371 |
-| Design-weighted Borrowing GLS (test-and-pool) | 0.192 | -0.017 | 0.401 |
+| RCT-only GLS | 0.192 | -0.029 | 0.412 |
+| Unweighted full GLS | 0.078 | -0.076 | 0.232 |
+| AIPW | 0.072 | -0.083 | 0.227 |
+| ACW | 0.082 | -0.072 | 0.236 |
+| Adaptive lasso | 0.194 | 0.053 | 0.335 |
+| Design-weighted Borrowing GLS (B = 0, full borrowing) | 0.073 | -0.081 | 0.227 |
+| Design-weighted Borrowing GLS (B = 0.25) | 0.176 | -0.037 | 0.389 |
+| Design-weighted Borrowing GLS (B = 0.50) | 0.187 | -0.031 | 0.406 |
+| Design-weighted Borrowing GLS (test-and-pool) | 0.192 | -0.055 | 0.438 |
 
 After [installing the package and comparator dependencies](../../README.md#installation), run the following command from this directory. The [script](method_intervals.R) regenerates the records from the original seed and refits every method. It applies the bias-aware interval at each fixed bound and the selection-adjusted TAP interval with the original 20% first-stage significance level.
 

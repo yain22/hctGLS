@@ -195,9 +195,9 @@ draw_methods <- function() {
   plot.new()
   plot.window(c(-2, 414), c(-17, 212))
   text(0, 202, "Method", adj = 0, font = 2)
-  text(c(207, 307, 369), 202, c("Treatment effect", "Estimate", "90% CI"), font = 2)
+  text(c(207, 307, 369), 202, c("Treatment effect", "Estimate", "95% CI"), font = 2)
   segments(0, 192, 409, 192, col = "#889296")
-  axis_x <- function(value) 160 + 282 * value
+  axis_x <- function(value) 160 + 250 * value
   segments(axis_x(0), 190, axis_x(0), 4, col = "#738084", lty = 2)
   y <- c(178, 161, 144, 127, 110, 69, 52, 35, 18)
   text(0, y[1:5], data$method[1:5], adj = 0)
@@ -213,7 +213,7 @@ draw_methods <- function() {
   text(307, y, sprintf("%.3f", data$estimate))
   text(369, y, sprintf("[%.3f, %.3f]", data$lower, data$upper))
   ticks <- seq(-.1, .4, by = .1)
-  segments(axis_x(-.1), 4, axis_x(.41), 4)
+  segments(axis_x(-.1), 4, axis_x(.45), 4)
   segments(axis_x(ticks), 4, axis_x(ticks), 1)
   text(axis_x(ticks), -6, c("-0.1", "0", "0.1", "0.2", "0.3", "0.4"), cex = .85)
 }

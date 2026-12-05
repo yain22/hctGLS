@@ -18,7 +18,7 @@ external <- sample_source(1000L, "S0_covariates", "external")
 terms <- study_basis(trial)
 hr <- as.matrix(trial[terms])
 he <- as.matrix(external[terms])
-level <- .90
+level <- .95
 
 weighted <- external_regression(external$Y, he, inclusion_prob = external$pi)
 moments <- trial_moments(trial$Y, trial$A, hr, weighted)
@@ -46,7 +46,7 @@ result <- data.frame(
     method = c("RCT-only GLS", "Unweighted full GLS", "AIPW", "ACW", "Adaptive lasso",
                "Design-weighted GLS (B = 0)", "Design-weighted GLS (B = 0.25)",
                "Design-weighted GLS (B = 0.50)", "Design-weighted GLS (TAP)"),
-    out, row.names = NULL
+    out, confidence_level = level, row.names = NULL
 )
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args)) write.csv(result, args[1L], row.names = FALSE) else print(result)
