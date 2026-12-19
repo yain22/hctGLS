@@ -39,6 +39,20 @@ test_analysis <- function(trial, external) {
     critical <- (d$upper-d$lower)/(2*d$sampling_se)
     stopifnot(max(abs(pnorm(critical-shift)-pnorm(-critical-shift)-.95))<1e-10)
 
+    # Check the fitted-slope covariance against direct perturbation refits
+    # for both fixed eligible counts and random counts within retained arms.
+    slopes <- file.path("replication", "clinical", "retained_slopes.R")
+    status <- system2(file.path(R.home("bin"), "Rscript"),
+                      shQuote(c("--vanilla", slopes, cache, output)))
+    stopifnot(status == 0L)
+    check <- read.csv(output)
+    same_order <- base[match(c("Shared eligibility", "Complete trial"), base$target), ]
+    stopifnot(max(abs(check$estimate - c(rbind(same_order$estimate, same_order$gap)))) < 1e-10,
+              max(abs(check$slope_fitted_se -
+                      c(rbind(same_order$sampling_se, same_order$gap_se)))) < 1e-10,
+              max(abs(check$covariance_with_gap -
+                      c(rbind(same_order$covariance, same_order$gap_se^2)))) < 1e-10)
+
     # Nonrespondents contribute only to response weighting. A unit-weight refit
     # should be identical when these registry rows are removed.
     unit_fit <- function(registry) {

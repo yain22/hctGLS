@@ -22,27 +22,24 @@ evaluate <- function(id) {
     stack <- moment_stack(trial, external, degree)
     full <- gls_estimate(stack)
     rct <- gls_estimate(stack, trial_only = TRUE)
-    # Compute the discrepancy directly, removing its projection onto arm imbalance.
-    p <- ncol(stack$H) - 2L
-    J <- matrix(0, p, length(stack$Z))
-    J[, seq_len(p)] <- diag(p)
-    J[, p + 1L + seq_len(p)] <- -diag(p)
-    d <- numeric(length(stack$Z))
-    d[2L * p + 2:3] <- c(-1, 1)
-    d <- drop(d - d %*% stack$V %*% t(J) %*% solve(J %*% stack$V %*% t(J)) %*% J)
-    s <- sqrt(drop(d %*% stack$V %*% d))
-    Tstat <- sum(d * stack$Z) / s
-    pool <- abs(Tstat) <= qnorm(1 - screen / 2)
+    gap <- adjusted_control_gap(stack)
+    s <- gap[["se"]]
+    pool <- abs(gap[["z"]]) <= qnorm(1 - screen / 2)
     c(estimate = unname(if (pool) full["estimate"] else rct["estimate"]),
+      rct_estimate = unname(rct["estimate"]),
       pooled = pool, se = unname(full["se"]), ratio = unname(abs(full["external_coefficient"]) * s / full["se"]))
-  }, numeric(4))
+  }, numeric(5))
   fit_half <- fits["se", ] * tap_critical(fits["ratio", ], test_level = screen, level = .95)
   covered <- mean(abs(fits["estimate", ]) <= fit_half)
+  # The treatment effect is zero in every validation setting.
+  tap_rmse <- sqrt(mean(fits["estimate", ]^2))
+  rct_rmse <- sqrt(mean(fits["rct_estimate", ]^2))
   data.frame(setting = substr(scenario, 1, 2), n_treatment = 300L,
              n_control = 150L, n_external = 1000L, replicates = n, screen = screen,
              pooled_percent = 100 * mean(fits["pooled", ]), coverage_percent = 100 * covered,
              coverage_mcse_pp = 100 * sqrt(covered * (1 - covered) / n),
-             mean_width = 2 * mean(fit_half), rmse = sqrt(mean(fits["estimate", ]^2)))
+             mean_width = 2 * mean(fit_half), rmse = tap_rmse, rct_rmse = rct_rmse,
+             rmse_reduction_percent = 100 * (1 - tap_rmse / rct_rmse))
 }
 RNGkind("Mersenne-Twister", "Inversion", "Rejection")
 results <- do.call(rbind, lapply(seq_along(scenarios), evaluate))

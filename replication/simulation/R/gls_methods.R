@@ -231,6 +231,22 @@ gls_interval_halfwidth <- function(se, max_bias, alpha = .05) {
   max_bias + se * upper
 }
 
+# Residualize the external-minus-control gap on the randomized baseline imbalance.
+adjusted_control_gap <- function(moments) {
+  p <- ncol(moments$H) - 2L
+  d <- numeric(length(moments$Z))
+  d[2L * p + 2:3] <- c(-1, 1)
+  if (p > 0L) {
+    J <- matrix(0, p, length(d))
+    J[, seq_len(p)] <- diag(p)
+    J[, p + 1L + seq_len(p)] <- -diag(p)
+    d <- drop(d - d %*% moments$V %*% t(J) %*% solve(J %*% moments$V %*% t(J)) %*% J)
+  }
+  se <- sqrt(drop(d %*% moments$V %*% d))
+  if (!is.finite(se) || se <= 0) stop("TAP requires a positive adjusted control gap standard error")
+  c(z = sum(d * moments$Z) / se, se = se)
+}
+
 gls_estimate <- function(moments, B=0, trial_only=FALSE, alpha=.05) {
   stopifnot(length(B) == 1L, is.finite(B), B >= 0)
   Z <- moments$Z; H <- moments$H; V <- moments$V

@@ -22,7 +22,8 @@ read_fits <- function(path) {
     # Historical trial-only half-widths were computed from the joint GLS covariance.
     x$rct_joint_variance <- ifelse(x$method=="trial_gls", (x$halfwidth/qnorm(.975))^2, NA_real_)
   }
-  x <- x[c(key, "estimate", "halfwidth", "rct_joint_variance")]
+  if (!"gap_z" %in% names(x)) x$gap_z <- NA_real_
+  x <- x[c(key, "estimate", "halfwidth", "rct_joint_variance", "gap_z")]
   x$scenario <- substr(x$scenario, 1, 2)
   x[x$method %in% methods, ]
 }
@@ -55,6 +56,7 @@ if (nrow(given)) {
             max(abs(verified$halfwidth.x-verified$halfwidth.y)) < 1e-8)
 }
 tap$rct_joint_variance <- NA_real_
+tap$gap_z <- NA_real_
 fits <- rbind(fits[fits$method != "test_and_pool", ], tap[names(fits)])
 stopifnot(!anyDuplicated(fits[key]), all(is.finite(fits$estimate)),
           all(is.finite(fits$halfwidth)), all(fits$halfwidth > 0))
@@ -133,6 +135,27 @@ ordered_fit <- function(scenario, degree, method) {
   x[order(x$rep), ]
 }
 main_cells <- c(1, 2, 4, 5, 6)
+# Use the ratio of mean widths and retain the covariance within each trial.
+widths <- lapply(main_cells, function(i) {
+  setting <- settings[i]
+  fixed <- ordered_fit(setting, degrees[i], "design_gls_B05")
+  trial <- ordered_fit(setting, degrees[i], "trial_gls")
+  a <- bench[bench$scenario == setting & bench$degree == degrees[i], ]
+  a <- a[order(a$rep), ]
+  stopifnot(identical(fixed$rep, trial$rep), identical(fixed$rep, a$rep))
+  u <- 2 * fixed$halfwidth
+  compare <- function(v, reference) {
+    ratio <- mean(u) / mean(v)
+    influence <- (u - ratio * v) / mean(v)
+    data.frame(setting, reference, fixed_width = mean(u), reference_width = mean(v),
+               ratio, reduction_pct = 100 * (1 - ratio),
+               mcse_pp = 100 * sd(influence) / sqrt(length(v)))
+  }
+  rbind(compare(2 * a$ANCOVA_halfwidth, "ANCOVA"),
+        compare(2 * trial$halfwidth, "trial_GLS"))
+})
+write.csv(do.call(rbind, widths), file.path(out, "paired_widths.csv"), row.names = FALSE)
+
 borrowing <- lapply(main_cells, function(i) {
   scenario <- settings[i]
   degree <- degrees[i]

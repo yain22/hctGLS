@@ -1,6 +1,6 @@
 # Simulation tables
 
-From the repository root, run `Rscript reproduce_tables.R`. Base R reads the archived replicate-level fits and writes `table_1.csv`, `table_s3.csv` and `table_s4.csv` to `results/tables/`.
+From the repository root, run `Rscript reproduce_tables.R`. Base R reads the archived fits and the 50,000-trial summary, then writes `table_1.csv`, `table_s3.csv`, `table_s4.csv`, `table_s4b.csv` and `paired_widths.csv` to `results/tables/`.
 
 ## Design and methods for Tables 1 and S3
 
@@ -11,6 +11,16 @@ S0 selects on baseline covariates alone. S1 adds outcome-dependent external samp
 Table 1 compares the randomized ANOVA and ANCOVA benchmarks, four external-control comparators and four design-weighted GLS rules. Three rules fix the bias bound at 0, 0.25 or 0.50. The fourth, test-and-pool (TAP), uses full borrowing when the two-sided test of zero adjusted control gap gives a p-value of at least 0.50. Otherwise it uses RCT-only GLS. Its 95% interval accounts for this choice. Table S3 also reports the RCT-only GLS limit. Table S4 uses a separate [three-stratum experiment](paired/README.md).
 
 The two augmented estimates use normal intervals. AIPW uses a pooled control regression and a unit working variance ratio. ACW uses entropy calibration and an estimated constant variance ratio. Adaptive lasso uses the software estimate and standard error before post-selection matching. [Li et al., Section 2.4](https://doi.org/10.1111/biom.13583) and [Gao et al., equation (1) and Remark 1](https://doi.org/10.1093/biomet/asae069).
+
+## Mean interval widths
+
+The trial-only GLS fit uses the same arm covariance estimates and baseline terms as fixed-bound GLS. To measure the change from borrowing at B = 0.50, compare these two fits on each set of 1,000 trials. The mean interval width fell by 0.68% to 0.82% across settings. Compared with trial-only ANCOVA, the reduction was 3.65% to 4.04%. ANCOVA uses a common least-squares slope and HC2 standard errors. GLS estimates the adjustment by minimizing the variance of the contrast using empirical arm covariances. The two slope estimates can differ with unequal allocation.
+
+For each setting, let U be the GLS interval width at B = 0.50 and V the comparator width in the same trial. The ratio in `paired_widths.csv` is r = mean(U) / mean(V). The percentage reduction is 100(1 − r). Its paired Monte Carlo standard error in percentage points is 100 sd(U − r V) / (mean(V) sqrt(n)), where n counts trials.
+
+## Replaying TAP
+
+New fits save `gap_z`, the adjusted control gap divided by its standard error. For earlier archives the selection decision can be recovered from the fitted contrasts and variances when the adjustment variance is positive and numerically distinguishable from zero. If the variances coincide, the two contrasts alone cannot identify which branch the test selected. In that case the replay requires `gap_z`. The direct `test_and_pool()` function computes the test from the moment stack.
 
 ## Point estimates and 95% intervals for one trial (Figure S6)
 

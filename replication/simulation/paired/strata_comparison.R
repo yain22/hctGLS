@@ -60,6 +60,7 @@ fit_study <- function(j) {
               all(halfwidth[ c(1L, 2L, 4L) ] > 0))
     data.frame(replicate = j, setting = setting,
                method = c("fixed_GLS", "acw.lasso", "acw.final", "trial_GLS", "full_GLS"),
+               gap_z = adjusted_control_gap(moments)[["z"]],
                estimate = unname(estimate), halfwidth = unname(halfwidth),
                n_minus = available[1], n_middle = available[2], n_plus = available[3],
                select_minus = count[1], select_middle = count[2], select_plus = count[3],

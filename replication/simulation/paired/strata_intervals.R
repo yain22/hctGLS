@@ -25,12 +25,13 @@ replay <- function(j) {
     data.frame(replicate = j, setting = setting, point = unname(fit["estimate"]),
                se = se, ordinary = qnorm(.975)*se,
                calibrated = unname(fit["halfwidth"]), max_shift = max_shift,
+               gap_z = adjusted_control_gap(moments)[["z"]],
                full=unname(full["estimate"]), full_se=unname(full["se"]),
                trial=unname(trial["estimate"]), trial_se=unname(trial["se"]))
   }))
 }
 fits <- do.call(rbind, lapply(sort(unique(archive$replicate)), replay))
-fits <- cbind(fits, paired_tap(fits$full,fits$trial,fits$full_se,fits$trial_se))
+fits <- cbind(fits, paired_tap(fits$full,fits$trial,fits$full_se,fits$trial_se,gap_z=fits$gap_z))
 tap <- merge(subset(saved,method=="test_and_pool"),fits,by=c("replicate","setting"),all=TRUE)
 stopifnot(nrow(tap)==nrow(fits), !anyDuplicated(tap[c("replicate","setting")]),
           all(tap$pooled.x == tap$pooled.y), max(abs(tap$estimate-tap$tap)) < 1e-12,

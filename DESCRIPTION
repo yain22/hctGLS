@@ -1,7 +1,7 @@
 Package: hctGLS
 Type: Package
 Title: Design-Based External-Control Borrowing in Hybrid Randomized Trials
-Version: 0.3.0
+Version: 0.3.1
 Authors@R: person("Se Yoon", "Lee", role = c("aut", "cre"),
     email = "seyoonlee.stat.math@gmail.com")
 Description: Estimate a treatment effect in a randomized trial using concurrent

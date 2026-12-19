@@ -21,6 +21,7 @@ rows <- lapply(sort(unique(lasso$replicate)), function(j) {
     trial <- gls_estimate(m, trial_only = TRUE)
     data.frame(replicate = j, setting = setting, gls_estimate = unname(bounded["estimate"]),
                gls_halfwidth = unname(bounded["halfwidth"]), gls_se = unname(bounded["se"]),
+               gap_z = adjusted_control_gap(m)[["z"]],
                full = unname(full["estimate"]), full_se = unname(full["se"]),
                trial = unname(trial["estimate"]), trial_se = unname(trial["se"]))
   }))

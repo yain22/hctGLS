@@ -16,7 +16,8 @@ labels <- c("All groups agree", "High differs", "Opposite gaps cancel", "Middle 
 gaps <- c(0, .10, 0, .30)
 critical <- qnorm(.975)
 truth <- .25
-draws <- cbind(draws, paired_tap(draws$full, draws$trial, draws$full_se, draws$trial_se))
+draws <- cbind(draws, paired_tap(draws$full, draws$trial, draws$full_se, draws$trial_se,
+                                gap_z = draws$gap_z))
 
 for (setting in settings) {
   ids <- draws$replicate[draws$setting == setting]

@@ -46,48 +46,12 @@ hba1c_upper <- cohort$spec$hba1c_upper
 if (is.null(hba1c_upper)) hba1c_upper <- 10
 eligible <- with(trial, age >= 8 & duration >= 1 & hba1c0 < hba1c_upper)
 
-arm_fit <- function(included, need_gap = FALSE) {
-  rows <- lapply(c(1L, 0L), function(a) which(included & trial$A == a))
-  n <- lengths(rows)
-  fraction <- n / sum(n)
-  hx <- lapply(rows, function(i) colMeans(x[i, , drop = FALSE]))
-  my <- vapply(rows, function(i) mean(trial$Y[i]), numeric(1))
-  xc <- Map(function(i, m) sweep(x[i, , drop = FALSE], 2, m), rows, hx)
-  yc <- Map(function(i, m) trial$Y[i] - m, rows, my)
-  xx <- Map(function(m, k) crossprod(m) / k^2, xc, n)
-  xy <- Map(function(m, v, k) drop(crossprod(m, v)) / k^2, xc, yc, n)
-  A <- xx[[1L]] + xx[[2L]]
-  slope <- solve(A, xy[[1L]] + xy[[2L]])
-  imbalance <- hx[[1L]] - hx[[2L]]
-  estimate <- my[1L] - my[2L] - sum(slope * imbalance)
-  effect_if <- numeric(nrow(trial))
-  for (j in 1:2) {
-    effect_if[rows[[j]]] <- c(1, -1)[j] * (yc[[j]] - drop(xc[[j]] %*% slope)) / n[j]
-  }
-  if (!need_gap) return(list(estimate = estimate, effect_if = effect_if))
-  gap_if <- numeric(nrow(trial))
-  pooled <- fraction[1L] * hx[[1L]] + fraction[2L] * hx[[2L]]
-  J <- fraction[1L] * xx[[1L]] - fraction[2L] * xx[[2L]]
-  gap_slope <- drop(solve(A, J %*% beta + xy[[2L]]))
-  gap <- sum(c(1, pooled) * outcome$coefficients) - my[2L] - sum(imbalance * gap_slope)
-  for (j in 1:2) {
-    sign <- c(1, -1)[j]
-    i <- rows[[j]]
-    gap_if[i] <- (fraction[j] * drop(xc[[j]] %*% beta) -
-                  (j == 2L) * yc[[j]] - sign * drop(xc[[j]] %*% gap_slope)) / n[j]
-  }
-  list(estimate = estimate, effect_if = effect_if, gap = gap, gap_if = gap_if,
-       fraction = fraction[1L], pooled = pooled, imbalance = imbalance)
-}
-
-sub <- arm_fit(eligible, need_gap = TRUE)
-full <- arm_fit(rep(TRUE, nrow(trial)))
-external_if <- drop(coefficient_if %*% c(1, sub$pooled))
-# The eligible groups' share of the pooled profiles is random when conditioning
-# only on the full trial arm sizes. Differentiate its numerator and denominator.
-eligible_rate <- ave(as.numeric(eligible), trial$A)
-share_if <- (trial$A - sub$fraction) * (eligible - eligible_rate) / sum(eligible)
-pooled_gap_if <- sub$gap_if + sum(sub$imbalance * beta) * share_if
+clinical_dir <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))))
+source(file.path(clinical_dir, "retained_arm_fit.R"))
+full <- retained_arm_fit(trial, x, outcome$coefficients, rep(TRUE, nrow(trial)))
+sub <- retained_arm_fit(trial, x, outcome$coefficients, eligible, condition_on_eligible = TRUE)
+pooled_gap_if <- retained_arm_fit(trial, x, outcome$coefficients, eligible)$gap_if
+external_if <- drop(coefficient_if %*% sub$gamma_gradient)
 
 intervals <- function(name, fit, gap_if, n) {
   var_effect <- sum(fit$effect_if^2)

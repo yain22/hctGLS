@@ -144,7 +144,7 @@ install.packages("remotes")
 remotes::install_local(".", upgrade = "never")
 ```
 
-This guide uses hctGLS version 0.3.0. The fixed-bound estimator is available from version 0.1.1 and test-and-pool from version 0.3.0.
+For the replication described here, choose tag v0.3.1 before downloading the source archive. The fixed-bound estimator is available from version 0.1.1 and test-and-pool from version 0.3.0.
 
 | Manuscript notation | R input | What to supply |
 |:--|:--|:--|
@@ -606,10 +606,15 @@ Rscript reproduce_tables.R
 | `table_1.csv` | Ten estimators across five sampling settings, including RCT-only ANOVA and ANCOVA. Each setting reports bias, RMSE, coverage (%) and mean interval width. |
 | `table_s3.csv` | The same S2 trials fitted with linear and quadratic baseline terms. |
 | `table_s4.csv` | Coverage and width for six interval constructions across four patterns of group differences. |
+| `table_s4b.csv` | Coverage, width, mean SE relative to empirical SD and paired coverage differences for fixed-bound and trial-only GLS. |
 
 Read Table 1 across a row to compare estimators on the same records. In S0 both samples select on the first covariate, \(X_1\), alone and the control mean is linear. In S1, external inclusion also favours high control outcomes. In S3, outcome-dependent selection occurs at trial entry. In S4, it acts on both sources through the same factor, so the sampled control means can agree even when trial entry violates Assumption 3. In S2 both recruitment and the control mean depend on \(X_1^2\). Its primary fit includes the quadratic term, and Table S3 removes that term on the same trials to show what changes.
 
-To generate the fits from the study seeds, use the refit commands in `replication/simulation/README.md` for Tables 1 and S3 and in `replication/simulation/paired/README.md` for Table S4. Fixed-bound GLS and TAP use the analytic joint covariance. The two RCT-only regression benchmarks use HC2 standard errors. The supplement also reports the no-borrowing GLS endpoint.
+At B = 0.50, the mean interval width was 0.68% to 0.82% smaller than for trial-only GLS across S0–S4. The 3.65% to 4.04% difference from trial-only ANCOVA also reflects the choice of adjustment slopes and the use of HC2 standard errors for ANCOVA. Both comparisons use ratios of unrounded mean widths. The paired_widths.csv output also reports Monte Carlo standard errors for the percentage reductions.
+
+Table S4b extends the fixed-bound and trial-only GLS comparison to 50,000 trials per configuration, including the original 1,000. At B = 0.25, fixed GLS covered in 94.64% to 94.73% of trials when the absolute gap was within the bound and in 93.87% when the gap was 0.30. Trial-only GLS covered in 93.93% to 94.16%. Both procedures used estimated covariances. Their mean standard errors were about 96% of their empirical standard deviations. The Gaussian coverage guarantee for fixed GLS requires known covariance and a valid bound.
+
+To generate the fits from the study seeds, use the refit commands in `replication/simulation/README.md` for Tables 1 and S3 and in `replication/simulation/paired/README.md` for Tables S4 and S4b. Fixed-bound GLS and TAP use the analytic joint covariance. The two RCT-only regression benchmarks use HC2 standard errors. The supplement also reports the no-borrowing GLS endpoint.
 
 #### How does the choice of regression terms affect coverage? {#basis-explorer}
 
@@ -661,7 +666,7 @@ The three fixed-bound fits use the same design-weighted external prediction. Ful
 
 Table S5 reports unadjusted and adjusted CGM-minus-control differences in six-month HbA1c change, in percentage points. All 442 participants with complete trial records contribute to this descriptive comparison of the retained arms. The registry supplied 273 measured outcomes for the response-weighted regression. Its fitted values were averaged over the 440 trial profiles with baseline HbA1c below 10%. The adjusted control gap compares this prediction with the 212 concurrent controls below the same cutoff. The clinical allowance \(B\) bounds the absolute population value of this adjusted gap, \(\lvert\delta_{<}\rvert\) (Supplementary Sections S3.2–S3.3).
 
-The paper estimated follow-up probabilities within 18,571 registry members with complete baseline covariates. Registry entry probabilities were unknown. The analytic joint covariance used for borrowing includes uncertainty from fitting the follow-up model and the covariance induced by overlapping trial profiles. It holds the fitted trial adjustment slopes fixed. The RCT-only GLS endpoint uses the fitted trial covariance.
+The paper estimated follow-up probabilities within 18,571 registry members with complete baseline covariates. Registry entry probabilities were unknown. The joint covariance accounts for estimation of the follow-up model and the adjustment slopes. It also accounts for the shared trial records and allows the numbers below the cutoff to vary within the retained arms. We treat the two sources as independent and use an approximate Gaussian calibration for the intervals.
 
 The first command replays Table S5 and both clinical figures from aggregates. It reads ANOVA and ANCOVA coefficients and HC2 standard errors, evaluates the five GLS-family results from the trial moments, and reads the four other comparator estimates and the published trials from reference tables. The second command refits the methods from participant records using the two study archives described in `replication/clinical/README.md`.
 
@@ -673,7 +678,7 @@ system2(rscript, c("replication/clinical/reproduce.R", "--paper-only",
                    shQuote("data/trial.zip"), shQuote("data/registry.zip")))
 ```
 
-Negative differences favour CGM. On the same 442 records, ANOVA gave −0.225 (95% CI −0.341 to −0.109), and ANCOVA gave −0.226 (−0.331 to −0.121). The RCT-only GLS endpoint estimated −0.226 percentage points with a 95% interval of (−0.329, −0.122). Full design-weighted borrowing gave −0.265, and the estimate at `B = 0.25` was −0.228. The CGM analysis used a 50% first-stage significance level. TAP selected RCT-only (two-sided gap-test `p = 0.046`) and gave −0.226 with a selection-adjusted 95% interval of (−0.330, −0.122).
+Negative differences favour CGM. On the same 442 records, ANOVA gave −0.225 (95% CI −0.341 to −0.109), and ANCOVA gave −0.226 (−0.331 to −0.121). The RCT-only GLS endpoint estimated −0.226 percentage points with a 95% interval of (−0.330, −0.122). Full design-weighted borrowing gave −0.265, and the estimate at `B = 0.25` was −0.228. The CGM analysis used a 50% first-stage significance level. TAP selected RCT-only (two-sided gap-test `p = 0.046`) and gave −0.226 with a selection-adjusted 95% interval of (−0.331, −0.121).
 
 The DIAMOND, GOLD and CITY estimates in Figures 2 and S12 are published trial results displayed for clinical context. GOLD compared end-of-period HbA1c in a crossover design. DIAMOND and CITY compared change from baseline. The clinical replication directory records the endpoint, estimate, interval and article DOI for each in `reference/published_trials.csv`.
 
@@ -683,7 +688,7 @@ The refit also produces Supplementary Figure S11. The observed adjusted external
 
 Open `docs/hctgls-implementation.Rmd` in RStudio to run the chunks in order or select **Knit** to rebuild the guide. The **Code** menu on the HTML page lets you show or hide code and download the source. To rebuild the complete page, use the repository copy, which includes the stylesheet, package logo and Table S3 data for the simulation illustration.
 
-With `hctGLS` version 0.3.0 or later, `rmarkdown`, `knitr`, `htmltools` and Pandoc installed, run this command from the repository root. RStudio includes Pandoc.
+With `hctGLS` version 0.3.1 or later, `rmarkdown`, `knitr`, `htmltools` and Pandoc installed, run this command from the repository root. RStudio includes Pandoc.
 
 ```r
 rmarkdown::render("docs/hctgls-implementation.Rmd")

@@ -40,12 +40,15 @@ refit <- function(j) {
         selective <- gao_official(trial,external,official,basis,e=mean(trial$A))
         lasso <- selective[selective$method=="Gao_official_acw.lasso",]
         stopifnot(nrow(lasso)==1L)
+        methods <- c(rownames(gls),"AIPW_R",acw$method,lasso$method)
         data.frame(scenario=substr(settings[s],1,2),degree=k,rep=id,
-          method=c(rownames(gls),"AIPW_R",acw$method,lasso$method),
+          method=methods,
           estimate=c(gls[,"estimate"],aipw[["estimate"]],acw$estimate,lasso$estimate),
           halfwidth=c(gls[,"halfwidth"],aipw[["halfwidth"]],qnorm(.975)*c(acw$se,lasso$se)),
           selected_external=c(rep(NA_integer_,nrow(gls)+2L),as.integer(round(nrow(external)*lasso$retained))),
           rct_joint_variance=c(joint_variance, rep(NA_real_, nrow(gls)+2L)),
+          gap_z=ifelse(methods == "design_gls",
+                       adjusted_control_gap(weighted)[["z"]], NA_real_),
           row.names=NULL)
     })
     do.call(rbind,rows)
@@ -66,6 +69,7 @@ fits <- do.call(rbind,run())
 tap <- test_pool_fits(fits, test_level = .50)
 tap$selected_external <- NA_integer_
 tap$rct_joint_variance <- NA_real_
+tap$gap_z <- NA_real_
 fits <- rbind(fits, tap[names(fits)])
 stopifnot(nrow(fits)==54L*n,all(is.finite(fits$estimate)),all(is.finite(fits$halfwidth)))
 dir.create(dirname(out),recursive=TRUE,showWarnings=FALSE)

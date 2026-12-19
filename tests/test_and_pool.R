@@ -49,5 +49,12 @@ irrelevant <- stack
 irrelevant$f <- c(1,0)
 same <- test_and_pool(irrelevant, test_level=.01, level=.9)
 stopifnot(abs(same$critical - qnorm(.95)) < 1e-12, abs(tap_variance(same)-.36) < 1e-12)
+# Tiny central probabilities lose all precision if subtracted from one.
+irrelevant$Z[1] <- 0
+tiny <- test_and_pool(irrelevant, level=1e-20, diagnostic=TRUE)
+stopifnot(abs(tiny$critical / 1e-20 - sqrt(pi/2)) < 1e-12,
+          tiny$halfwidth > 0, diff(tiny$selected_interval) > 0)
+rare <- test_and_pool(stack, test_level=.Machine$double.xmin * .Machine$double.eps)
+stopifnot(rare$pooled, is.finite(rare$halfwidth), is.finite(tap_variance(rare)))
 stopifnot(inherits(try(test_and_pool(stack, test_level=0),silent=TRUE),"try-error"),
           inherits(try(tap_variance(fit, delta=NaN),silent=TRUE),"try-error"))

@@ -350,11 +350,13 @@ knitr::kable(comparison, digits = c(0, 3, 3, 1))
 
 With the first-stage level fixed at 50%, we evaluated TAP on 5,000 new trials per setting. Empirical coverage ranged from `r sprintf("%.1f%% to %.1f%%", min(validation$coverage_percent), max(validation$coverage_percent))` across S0–S4. The validation trials were generated independently of the trials used to select the level. `r xfun::embed_file(file.path(reference, "tap_screen_validation.csv"), text = "Download the independent validation results and Monte Carlo standard errors by setting")`
 
+Table S4 compares TAP with the other interval procedures on 1,000 paired trials. The 50,000 trials per configuration in Table S4b extend only the fixed-bound and trial-only GLS comparison. In the independent TAP validation, RMSE was 1.36% to 2.35% lower than for trial-only GLS in S0–S2. In S3 and S4 the two RMSEs agreed to three decimal places.
+
 ## What TAP selected in the clinical application {#tap-clinical}
 
 For the descriptive comparison in 442 complete trial records, the design-weighted registry prediction was averaged over 440 trial profiles below the baseline HbA1c cutoff and compared with 212 concurrent controls below that cutoff. The external regression used 273 registry controls. Its weights describe follow-up among registry members. Probabilities of entering the registry were unknown.
 
-The adjusted control gap was 0.11488 HbA1c percentage points with standard error 0.05753. The application used a 50% first-stage level, so the pooling cutoff was 0.67449. The absolute test statistic was 1.997 (two-sided \(p=0.046\)). TAP selected RCT-only GLS and reported −0.226 percentage points with a selection-adjusted 95% interval of (−0.330, −0.122). TAP and the no-borrowing GLS endpoint give the same point estimate in this trial. The RCT-only GLS interval is (−0.329, −0.122). A negative contrast means the mean change in HbA1c was lower in the retained CGM arm. [Clinical replication and target population](hctgls-implementation.html#clinical-application)
+The adjusted control gap was 0.11488 HbA1c percentage points with standard error 0.05763. The application used a 50% first-stage level, so the pooling cutoff was 0.67449. The absolute test statistic was 1.993 (two-sided \(p=0.046\)). TAP selected RCT-only GLS and reported −0.226 percentage points with a selection-adjusted 95% interval of (−0.331, −0.121). TAP and the no-borrowing GLS endpoint give the same point estimate in this trial. The RCT-only GLS interval is (−0.330, −0.122). A negative contrast means the mean change in HbA1c was lower in the retained CGM arm. [Clinical replication and target population](hctgls-implementation.html#clinical-application)
 
 To rebuild this manual with the package installed, run the following from the replication repository root.
 

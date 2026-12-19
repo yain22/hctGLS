@@ -6,10 +6,35 @@ read_table <- function(directory, table) {
 }
 actual <- file.path("results", "tables")
 published <- file.path("replication", "simulation", "tests", "published")
-for (table in c("table_1", "table_s3", "table_s4")) {
+for (table in c("table_1", "table_s3", "table_s4", "table_s4b")) {
   if (!identical(read_table(actual, table), read_table(published, table)))
     stop("Published rows or displayed precision differ in ", table)
 }
+
+# S4b uses sample standard deviations of paired coverage indicators.
+ext <- read.csv("replication/simulation/reference/strata_50000.csv")
+with(ext, {
+  mcse <- function(pct) sqrt(pct * (100 - pct) / (n - 1))
+  stopifnot(all(n == 50000L), identical(original_trial, c(92.6, 92.4, 92.3, 92.8)),
+            max(abs(gain - (fixed - trial))) < 1e-10,
+            max(abs(fixed_mcse - mcse(fixed))) < 1e-10,
+            max(abs(trial_mcse - mcse(trial))) < 1e-10,
+            max(abs(calibration_gain - (fixed - ordinary))) < 1e-10)
+  # For paired indicators (F,T), (F-T)^2 indicates a discordant trial.
+  discordant <- n * ((n - 1) * gain_mcse^2 + gain^2) / 10000
+  only_fixed <- (discordant + n * gain / 100) / 2
+  only_trial <- (discordant - n * gain / 100) / 2
+  stopifnot(all(only_fixed >= 0), all(only_trial >= 0),
+            max(abs(only_fixed - round(only_fixed))) < 1e-7,
+            max(abs(only_trial - round(only_trial))) < 1e-7)
+})
+
+widths <- read_table(actual, "paired_widths")
+stopifnot(identical(widths$setting, rep(paste0("S", 0:4), each = 2L)),
+          identical(widths$reference, rep(c("ANCOVA", "trial_GLS"), 5L)),
+          identical(round(as.numeric(widths$reduction_pct), 2),
+                    c(3.84, .82, 3.82, .81, 4.04, .81, 3.72, .72, 3.65, .68)),
+          all(as.numeric(widths$mcse_pp) > 0))
 
 # Table 1 uses the quadratic fit for setting S2.
 main <- read_table(actual, "table_1")
@@ -79,3 +104,22 @@ stopifnot(identical(test_pool_fits(pair), test_pool_fits(pair, test_level=.50)),
                            tolerance = 1e-10)),
           isTRUE(all.equal(test_pool_fits(pair, .20), test_pool_fits(historical, .20),
                            tolerance = 1e-10)))
+
+# A gap orthogonal to the trial contrast still determines which branch is selected.
+# The two fitted treatment contrasts alone cannot recover that decision.
+source("replication/simulation/paired/strata_tap.R")
+stack <- list(H = rbind(c(1,0),c(0,1),c(0,1)), Z = c(2,1,4),
+              V = rbind(c(1,0,0),c(0,1,1),c(0,1,2)))
+gap <- adjusted_control_gap(stack)
+stopifnot(isTRUE(all.equal(unname(gap), c(3,1))))
+one <- data.frame(scenario="S0", degree=1L, rep=1L, method=c("trial_gls","design_gls"),
+                  estimate=1, halfwidth=qnorm(.975)*sqrt(2), gap_z=c(NA_real_,gap[["z"]]))
+rejected <- test_pool_fits(one)
+one$gap_z[2] <- 0
+accepted <- test_pool_fits(one)
+one$gap_z <- NULL
+stopifnot(!rejected$pooled, accepted$pooled, accepted$estimate == rejected$estimate,
+          accepted$halfwidth == rejected$halfwidth,
+          inherits(try(test_pool_fits(one), silent=TRUE), "try-error"),
+          !paired_tap(1, 1, sqrt(2), sqrt(2), gap_z=3)$pooled,
+          inherits(try(paired_tap(1, 1, sqrt(2), sqrt(2)), silent=TRUE), "try-error"))

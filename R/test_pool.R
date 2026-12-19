@@ -1,9 +1,23 @@
+# Invert Pr(|Z| <= z) without rounding 1 - level to 1. At the smallest
+# levels the linear term has relative error O(level^2), below machine precision.
+tap_normal_critical <- function(level) {
+    if (level < 1e-8) return(level * sqrt(pi/2))
+    if (level < .1) return(sqrt(stats::qchisq(level, df = 1)))
+    stats::qnorm((1 - level) / 2, lower.tail = FALSE)
+}
+
+tap_cutoff <- function(test_level) {
+    if (test_level < .Machine$double.xmin)
+        return(stats::qnorm(log(test_level) - log(2), lower.tail = FALSE, log.p = TRUE))
+    stats::qnorm(test_level / 2, lower.tail = FALSE)
+}
+
 # Selection-adjusted Gaussian critical values in units of the full-borrowing SE.
 # The conditional absolute-normal coverage decreases with r for every gap and
 # every branch. Rounding r upward therefore protects each ratio in that bin.
 tap_critical <- function(r, test_level = .50, level = .95) {
-    k <- stats::qnorm(test_level / 2, lower.tail = FALSE)
-    z <- stats::qnorm((1 - level) / 2, lower.tail = FALSE)
+    k <- tap_cutoff(test_level)
+    z <- tap_normal_critical(level)
     if (any(!is.finite(r)) || any(r < 0)) stop("Invalid test-and-pool variance ratio")
     hyp <- ifelse(r > 1, r * sqrt(1 + (1 / pmax(1, r))^2), sqrt(1 + pmin(1, r)^2))
     # In either branch the centre is within k*r of the RCT-only estimate.
@@ -71,6 +85,22 @@ tap_critical <- function(r, test_level = .50, level = .95) {
     h
 }
 
+# Recover the first-stage decision from paired archived fits when the directly
+# measured, standardized control gap was not saved.
+tap_replay_selection <- function(full, trial, full_se, trial_se, adjustment_se,
+                                 gap_z, test_level) {
+    cutoff <- tap_cutoff(test_level)
+    if (is.null(gap_z)) gap_z <- rep(NA_real_, length(full))
+    stopifnot(length(gap_z) == length(full), !any(is.infinite(gap_z)))
+    missing <- is.na(gap_z)
+    tolerance <- 64 * .Machine$double.eps * pmax(trial_se, full_se)
+    if (any(missing & trial_se - full_se <= tolerance))
+        stop("The archived fits cannot identify the TAP decision when their sampling variances coincide. Supply the standardized adjusted control gap (gap_z) from the trial.")
+    pooled <- abs(gap_z) <= cutoff
+    pooled[missing] <- abs(full[missing] - trial[missing]) <= cutoff * adjustment_se[missing]
+    pooled
+}
+
 test_and_pool <- function(moments, test_level = .50, level = .95, diagnostic = FALSE) {
     for (p in list(test_level, level)) {
         if (!is.numeric(p) || length(p) != 1L || !is.finite(p) || p <= 0 || p >= 1)
@@ -82,7 +112,7 @@ test_and_pool <- function(moments, test_level = .50, level = .95, diagnostic = F
     if (!is.finite(fit$T) || !is.finite(fit$gap_se) || fit$gap_se <= 0 ||
         !is.finite(fit$trial_estimate) || !is.finite(fit$se) || fit$se <= 0)
         stop("An identifiable external gap and positive full-borrowing SE are required")
-    k <- stats::qnorm(test_level/2, lower.tail=FALSE)
+    k <- tap_cutoff(test_level)
     pooled <- abs(fit$T) <= k
     estimate <- if (pooled) fit$estimate else fit$trial_estimate
     r <- abs(fit$external_coefficient) * fit$gap_se / fit$se
@@ -98,7 +128,7 @@ test_and_pool <- function(moments, test_level = .50, level = .95, diagnostic = F
         trial_estimate=fit$trial_estimate, full_se=fit$se, trial_se=trial_se,
         adjustment_se=adjustment_se, test_level=test_level, level=level)
     if (diagnostic) {
-        width <- stats::qnorm((1-level)/2, lower.tail=FALSE) *
+        width <- tap_normal_critical(level) *
             (if (pooled) fit$se else trial_se)
         answer$selected_interval <- c(lower=estimate-width, upper=estimate+width)
     }
@@ -109,7 +139,7 @@ tap_variance <- function(fit, delta = 0) {
     if (!inherits(fit, "hct_tap")) stop("fit must come from test_and_pool()")
     if (!is.numeric(delta) || !is.null(dim(delta)) || any(!is.finite(delta)))
         stop("delta must be a vector of finite true discrepancies in outcome units")
-    k <- stats::qnorm(fit$test_level/2, lower.tail=FALSE)
+    k <- tap_cutoff(fit$test_level)
     t <- abs(delta)/fit$gap_se
     # W = T 1{|T| > k}. Subtract the constant t before forming its moments:
     # on rejection W-t = T-t, and on pooling W-t = -t.

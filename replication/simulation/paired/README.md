@@ -1,4 +1,4 @@
-# Table S4. Paired interval comparison
+# Paired interval comparisons in Tables S4 and S4b
 
 From the repository root, run `Rscript reproduce_tables.R`. The script uses base R to summarize the archived replicate-level fits and writes Table S4 to `results/tables/table_s4.csv`, alongside Tables 1 and S3.
 
@@ -8,7 +8,24 @@ Table S4 reports two intervals for each estimate. For fixed GLS, the bias-calibr
 
 The [implementation guide](../../../docs/hctgls-implementation.html) shows how the bias bound determines the critical value for the calibrated GLS interval.
 
-## Optional refit
+## Table S4b
+
+The [50,000-trial summary](../reference/strata_50000.csv) compares fixed GLS at B = 0.25 with trial-only GLS. Each configuration uses replicate IDs 1 through 50,000, including the 1,000 in Table S4. Only these GLS comparisons were extended. The benchmark uses the same arm covariance estimator as fixed GLS. It is distinct from the adaptive-lasso interval using an augmented trial-only standard error in the last row of Table S4.
+
+The generator uses seed 641830 plus the replicate ID. Within each ID, the four configurations share covariates, assignment, underlying random draws and external records. Trial outcomes can differ across configurations. The two fits use the same patients in each comparison. To repeat the extension from the repository root with four R workers, run
+
+```r
+system2(file.path(R.home('bin'), 'Rscript'),
+        c('--vanilla', 'replication/simulation/paired/strata_50000.R', '4'))
+```
+
+The default output is `replication/simulation/results/strata_50000.csv`. The worker count is optional and defaults to one. A second argument changes the output filename. The script uses the study functions and the same fixed arm sizes as Table S4. The optional `gmp` package supports the numerical fallback for ill-conditioned covariance matrices.
+
+For each method, coverage is the percentage of intervals containing the true effect of 0.25. The difference is fixed minus trial-only coverage in percentage points. The paired Monte Carlo standard error is 100 times the sample standard deviation of the within-trial difference of the two coverage indicators divided by the square root of 50,000. Table S4b rounds this difference only after averaging. The SE/SD ratio divides the mean estimated standard error by the empirical standard deviation of the estimates.
+
+The four population gaps are 0, 0.10, 0 and 0.30. For the first three, the calibrated fixed interval covered 94.64% to 94.73% of the time. Its coverage was 93.87% for the last configuration, which exceeds the bound. Trial-only coverage was 93.93% to 94.16%. The mean SE/SD ratio was about 0.96 for both methods. The fixed-bound guarantee assumes a Gaussian experiment with known covariance and a valid bias bound. Here covariance was estimated from each trial and its external sample.
+
+## Optional refit of Table S4
 
 Install the R packages `MASS`, `glmnet`, `nleqslv`, `caret` and `gmp`. Run these commands from `replication/simulation/paired/`.
 
