@@ -110,6 +110,23 @@ ordinary <- fixed_interval(gls_fit(stack,method="fixed",B=.5))
 named <- fixed_interval(gls_fit(stack,method="fixed",B=c(bound=.5)),level=c(confidence=.95))
 overridden <- fixed_interval(gls_fit(stack,method="fixed",B=.5),B=c(bound=.5))
 stopifnot(identical(ordinary,named),identical(ordinary,overridden),is.finite(named["lower"]))
+
+# Integrate over a rescaled interval to check very small central probabilities
+# independently of the inverse calculation. Include positive bias allowances.
+tiny_fit <- gls_fit(stack, method = "full")
+for (u in c(0, .3, 4, 9, 20, 38, 45)) {
+    B <- u * tiny_fit$se / abs(tiny_fit$external_coefficient)
+    for (level in c(1e-300, 1e-20, 1e-7)) {
+        h <- fixed_interval(tiny_fit, B = B, level = level)[["critical"]]
+        p <- if (h < 1) h * integrate(function(t) dnorm(h*t-u), -1, 1,
+                                      rel.tol = 1e-10, abs.tol = 0)$value else
+            pnorm(h-u) - pnorm(-h-u)
+        stopifnot(h > 0, abs(p / level - 1) < 1e-8)
+    }
+    level <- 1 - .Machine$double.eps / 2
+    h <- fixed_interval(tiny_fit, B = B, level = level)[["critical"]]
+    stopifnot(abs((pnorm(u-h) + pnorm(-u-h)) / (1-level) - 1) < 1e-8)
+}
 degenerate <- gls_fit(stack,method="fixed",B=.5)
 degenerate$se <- 0
 fails(fixed_interval(degenerate))

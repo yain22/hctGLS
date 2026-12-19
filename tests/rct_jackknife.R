@@ -23,3 +23,5 @@ stopifnot(abs(fit[["estimate"]] - full$estimate) < 1e-10,
 unadjusted <- rct_gls_jackknife(y, a)
 arm_variance <- sum(vapply(split(y, a), function(z) var(z)/length(z), numeric(1)))
 stopifnot(abs(unadjusted[["se"]]^2 - arm_variance) < 1e-10)
+tiny <- rct_gls_jackknife(y, a, level = 1e-20)
+stopifnot(abs(tiny[["halfwidth"]] / (1e-20 * tiny[["se"]]) - sqrt(pi/2)) < 1e-12)

@@ -340,6 +340,26 @@ gls_fit <- function(z, H=NULL, V=NULL, f=NULL, b=NULL,
                    retained=retained), class="hct_gls")
 }
 
+# A tiny central probability can disappear when subtracted from one, or
+# when computing the half-width as a bias plus a nearly opposite offset.
+small_gls_halfwidth <- function(se, bias, level) {
+    if (se == 0) return(bias)
+    u <- bias / se
+    # For u >= 40 the omitted tail is smaller than any positive double.
+    if (u >= 40) return(bias + se * stats::qnorm(level))
+    # Invert P(|Z+u| <= h) = 2 phi(u) h {1 + (u^2 - 1) h^2/6 + ...}.
+    # The next relative term is O(((1+u)*h)^4).
+    h <- level / (2 * stats::dnorm(u))
+    if ((1 + u) * h < 1e-4)
+        return(se * h * (1 + (1 - u^2) * h^2 / 6))
+    log_mass <- function(h) {
+        a <- stats::pnorm(h - u, log.p = TRUE)
+        b <- stats::pnorm(-h - u, log.p = TRUE)
+        a + log(-expm1(b - a)) - log(level)
+    }
+    se * stats::uniroot(log_mass, c(0, u + 1), f.lower = -Inf, tol = 1e-15)$root
+}
+
 fixed_interval <- function(fit, B=fit$B, level=0.95) {
     if (!inherits(fit, "hct_gls") || is.null(fit$weights))
         stop("fixed_interval requires a fixed linear GLS fit")
@@ -353,16 +373,20 @@ fixed_interval <- function(fit, B=fit$B, level=0.95) {
     if (!is.finite(bias)) stop("the bias allowance exceeds numeric range")
     u <- bias/se
     upper <- stats::qnorm((1-level)/2, lower.tail=FALSE)
-    if (u == 0) {
-        offset <- upper
+    if (level < 1e-4) {
+        half <- small_gls_halfwidth(se, bias, level)
+    } else if (u == 0) {
+        half <- upper * se
     } else {
         lower <- stats::qnorm(level)
         coverage <- function(v) stats::pnorm(v) - stats::pnorm(-v-2*u) - level
+        if (level > .9999)
+            coverage <- function(v) (1 - level) - stats::pnorm(-v) - stats::pnorm(-v-2*u)
         if (coverage(lower) >= 0) offset <- lower else if (coverage(upper) <= 0)
             offset <- upper else
                 offset <- stats::uniroot(coverage, c(lower, upper), tol=1e-12)$root
+        half <- bias + offset*se
     }
-    half <- bias + offset*se
     c(estimate=fit$estimate, lower=fit$estimate-half, upper=fit$estimate+half,
       se=se, critical=half/se, max_bias=bias, halfwidth=half)
 }

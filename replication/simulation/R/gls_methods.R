@@ -217,16 +217,24 @@ gls_interval_halfwidth <- function(se, max_bias, alpha = .05) {
             length(se) == 1L, is.finite(se), se >= 0,
             length(max_bias) == 1L, is.finite(max_bias), max_bias >= 0)
   if (se == 0) return(max_bias)
+  shift <- max_bias / se
+  if (alpha > .9999 && shift < 40) {
+    # Very small central probabilities need the inverse near zero.
+    h <- (1 - alpha) / (2 * dnorm(shift))
+    if ((1 + shift) * h < 1e-4)
+      return(se * h * (1 + (1 - shift^2) * h^2 / 6))
+  }
   upper <- qnorm(log(alpha) - log(2), lower.tail = FALSE, log.p = TRUE)
   if (max_bias == 0) return(se * upper)
   # Solve for the distance from the worst-case mean to the upper endpoint.
   # On this scale even a very large standardized bias has finite brackets.
-  shift <- max_bias / se
   lower <- qnorm(alpha, lower.tail = FALSE)
   for (i in seq_len(55)) {
     mid <- (lower + upper) / 2
-    misses <- pnorm(mid, lower.tail = FALSE) + pnorm(mid + 2*shift, lower.tail = FALSE)
-    if (misses > alpha) lower <- mid else upper <- mid
+    short <- if (alpha > .9999)
+      pnorm(mid) - pnorm(-mid - 2*shift) < 1 - alpha else
+      pnorm(mid, lower.tail = FALSE) + pnorm(mid + 2*shift, lower.tail = FALSE) > alpha
+    if (short) lower <- mid else upper <- mid
   }
   max_bias + se * upper
 }

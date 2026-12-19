@@ -82,7 +82,8 @@ rct_gls_jackknife <- function(y, a, h = NULL, level = .95) {
         variance <- variance + (ng - 1)/ng * sum((deleted - mean(deleted))^2)
     }
     se <- sqrt(variance)
-    half <- stats::qnorm((1 - level)/2, lower.tail = FALSE) * se
+    half <- if (level < 1e-4) small_gls_halfwidth(se, 0, level) else
+        stats::qnorm((1 - level)/2, lower.tail = FALSE) * se
     c(estimate = estimate, se = se, lower = estimate - half, upper = estimate + half,
       halfwidth = half, joint_variance = joint_variance)
 }

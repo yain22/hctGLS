@@ -13,6 +13,16 @@ for (alpha in c(.01, .05, .20, .80)) {
 }
 stopifnot(gls_interval_halfwidth(0, .3) == .3)
 
+# At the largest representable significance level below one the central
+# probability is far too small to recover by subtracting two rounded tails.
+alpha <- 1 - .Machine$double.eps / 2
+for (u in c(0, .5, 4, 8, 10, 20)) {
+    h <- gls_interval_halfwidth(1, u, alpha)
+    prob <- if (h < 1) h * integrate(function(t) dnorm(h*t-u), -1, 1)$value else
+        pnorm(h-u) - pnorm(-h-u)
+    stopifnot(h > 0, abs(prob / (1-alpha) - 1) < 1e-8)
+}
+
 sample <- strata_samples(1)
 m <- moment_stack(sample$trials$one_stratum, sample$external, degree=2L)
 tr <- sample$trials$one_stratum

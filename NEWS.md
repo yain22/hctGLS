@@ -1,3 +1,10 @@
+# hctGLS 0.3.2
+
+* Preserve very small positive confidence levels in fixed-bound intervals
+  and trial-only GLS jackknife intervals. Use the upper tail directly for
+  fixed-bound intervals with confidence levels close to one. The paper's
+  95% results are unchanged and remain reproducible at tag v0.3.1.
+
 # hctGLS 0.3.1
 
 * The clinical replication now propagates uncertainty in the fitted adjustment

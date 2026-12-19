@@ -25,7 +25,9 @@ To fit the methods in R, start with [installation](#installation) and the [worke
 
 ## Installation
 
-Use R 4.2 or later. Version 0.3.1 includes the [clinical covariance and replication updates](NEWS.md). Download the source archive for tag v0.3.1, unzip it and start R in the directory containing DESCRIPTION. Installing with `dependencies = TRUE` includes the packages needed for the comparator example below.
+The paper uses tag v0.3.1. Version 0.3.2 improves numerical precision for extreme confidence levels and gives the same 95% results. See the [release notes](NEWS.md).
+
+Use R 4.2 or later. Download the source archive for the chosen tag, unzip it and start R in the directory containing DESCRIPTION. Installing with `dependencies = TRUE` includes the packages needed for the comparator example below.
 
 ```r
 install.packages("remotes")
