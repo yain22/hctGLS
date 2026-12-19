@@ -25,9 +25,9 @@ To fit the methods in R, start with [installation](#installation) and the [worke
 
 ## Installation
 
-The paper uses tag v0.3.1. Version 0.3.2 improves numerical precision for extreme confidence levels and gives the same 95% results. See the [release notes](NEWS.md).
+Use tag `v0.3.2` to reproduce the paper. See the [release notes](NEWS.md) for the numerical and replication details.
 
-Use R 4.2 or later. Download the source archive for the chosen tag, unzip it and start R in the directory containing DESCRIPTION. Installing with `dependencies = TRUE` includes the packages needed for the comparator example below.
+Use R 4.2 or later. Download the source archive for `v0.3.2`, unzip it and start R in the directory containing DESCRIPTION. Installing with `dependencies = TRUE` includes the packages needed for the comparator example below.
 
 ```r
 install.packages("remotes")
@@ -109,7 +109,7 @@ Each fit returns a treatment-minus-control estimate, standard error and approxim
 
 ## Reproduce the simulation tables
 
-[Download the repository](https://github.com/yain22/hctGLS/archive/refs/heads/main.zip), unzip it, and open R in the folder containing `reproduce_tables.R`. This command uses only base R, the saved replicate-level fits and the archived summary for Table S4b.
+[Download the v0.3.2 source archive](https://github.com/yain22/hctGLS/archive/refs/tags/v0.3.2.zip), unzip it, and open R in the folder containing `reproduce_tables.R`. This command uses only base R, the saved replicate-level fits and the archived summary for Table S4b.
 
 ```r
 source("reproduce_tables.R")

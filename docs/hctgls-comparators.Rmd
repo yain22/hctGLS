@@ -48,7 +48,7 @@ AIPW, ACW and adaptive lasso use external control outcomes differently. Fit the 
 
 ## 1. Prepare the two samples {#shared-cohort}
 
-Download and unzip the package source using the [source download instructions](hctgls-implementation.html#installation-and-function-arguments). Start R in the directory containing `DESCRIPTION`. Install the package and its suggested comparator dependencies once. Use `hctGLS` version 0.3.0 or later to reproduce the full comparison, including TAP.
+Download and unzip the package source using the [source download instructions](hctgls-implementation.html#installation-and-function-arguments). Start R in the directory containing `DESCRIPTION`. Install the package and its suggested comparator dependencies once. Use `hctGLS` version 0.3.2 to reproduce the full comparison, including TAP.
 
 ```r
 install.packages("remotes")

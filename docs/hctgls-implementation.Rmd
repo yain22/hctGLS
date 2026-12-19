@@ -137,14 +137,14 @@ Even with valid design weights, the analyst must choose the baseline terms used 
 
 ### Installation and function arguments
 
-Download the hctGLS source repository (**Code → Download ZIP** on GitHub) and unzip it. Start R in the directory containing both `DESCRIPTION` and `reproduce_tables.R`, then install the package. Use that directory for the replication commands at the end of the guide. [Find the hctGLS repository on GitHub](https://github.com/search?q=hctGLS+in%3Aname+language%3AR&type=repositories)
+Choose tag v0.3.2 on GitHub, download the hctGLS source archive and unzip it. Start R in the directory containing both `DESCRIPTION` and `reproduce_tables.R`, then install the package. Use that directory for the replication commands at the end of the guide. [Find the hctGLS repository on GitHub](https://github.com/search?q=hctGLS+in%3Aname+language%3AR&type=repositories)
 
 ```r
 install.packages("remotes")
 remotes::install_local(".", upgrade = "never")
 ```
 
-For the replication described here, choose tag v0.3.1 before downloading the source archive. The fixed-bound estimator is available from version 0.1.1 and test-and-pool from version 0.3.0.
+The same installation reproduces the fixed-bound and test-and-pool analyses.
 
 | Manuscript notation | R input | What to supply |
 |:--|:--|:--|
@@ -688,7 +688,7 @@ The refit also produces Supplementary Figure S11. The observed adjusted external
 
 Open `docs/hctgls-implementation.Rmd` in RStudio to run the chunks in order or select **Knit** to rebuild the guide. The **Code** menu on the HTML page lets you show or hide code and download the source. To rebuild the complete page, use the repository copy, which includes the stylesheet, package logo and Table S3 data for the simulation illustration.
 
-With `hctGLS` version 0.3.1 or later, `rmarkdown`, `knitr`, `htmltools` and Pandoc installed, run this command from the repository root. RStudio includes Pandoc.
+With `hctGLS` version 0.3.2, `rmarkdown`, `knitr`, `htmltools` and Pandoc installed, run this command from the repository root. RStudio includes Pandoc.
 
 ```r
 rmarkdown::render("docs/hctgls-implementation.Rmd")
