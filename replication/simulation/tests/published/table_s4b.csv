@@ -1,5 +1,0 @@
-"group_differences","delta_P","fixed_coverage","fixed_mcse","fixed_width","fixed_se_sd","trial_coverage","trial_mcse","trial_width","trial_se_sd","difference","paired_mcse"
-"All groups agree","0.00","94.64","0.10","0.372","0.960","93.95","0.11","0.383","0.960","0.69","0.04"
-"High differs","0.10","94.65","0.10","0.365","0.963","93.93","0.11","0.376","0.963","0.72","0.05"
-"Opposite gaps cancel","0.00","94.73","0.10","0.357","0.963","94.08","0.11","0.368","0.962","0.66","0.04"
-"Middle and high differ","0.30","93.87","0.11","0.350","0.960","94.16","0.10","0.360","0.964","-0.30","0.08"

@@ -1,4 +1,4 @@
-# Refit the AIPW, ACW and adaptive-lasso entries of Table S5.
+# Refit the AIPW, ACW and adaptive-lasso entries of Table S4.
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 2L) stop("Supply the cohort RDS and output CSV.")
 script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1L])

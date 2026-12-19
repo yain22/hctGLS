@@ -25,7 +25,7 @@ To fit the methods in R, start with [installation](#installation) and the [worke
 
 ## Installation
 
-Use tag `v0.3.2` to reproduce the paper. See the [release notes](NEWS.md) for the numerical and replication details.
+Use the [v0.3.2 package source](https://github.com/yain22/hctGLS/archive/refs/tags/v0.3.2.zip) for the paper's estimators. See the [release notes](NEWS.md) for the numerical and replication details.
 
 Use R 4.2 or later. Download the source archive for `v0.3.2`, unzip it and start R in the directory containing DESCRIPTION. Installing with `dependencies = TRUE` includes the packages needed for the comparator example below.
 
@@ -77,7 +77,7 @@ The complete [example script](inst/reproduce/toy_example.R) is also available in
 
 ## Comparator methods
 
-The package provides the three comparators used in Tables 1, S3 and S5. Each takes two participant-level data frames with a continuous outcome and shared baseline covariates. The trial also has a treatment indicator (1 for treatment, 0 for control). This example uses the default outcome and treatment names, `Y` and `A`, and the paper's 2:1 randomization.
+The package provides the three comparators used in Tables 1, S3 and S4. Each takes two participant-level data frames with a continuous outcome and shared baseline covariates. The trial also has a treatment indicator (1 for treatment, 0 for control). This example uses the default outcome and treatment names, `Y` and `A`, and the paper's 2:1 randomization.
 
 ```r
 library(hctGLS)
@@ -109,30 +109,26 @@ Each fit returns a treatment-minus-control estimate, standard error and approxim
 
 ## Reproduce the simulation tables
 
-[Download the v0.3.2 source archive](https://github.com/yain22/hctGLS/archive/refs/tags/v0.3.2.zip), unzip it, and open R in the folder containing `reproduce_tables.R`. This command uses only base R, the saved replicate-level fits and the archived summary for Table S4b.
+[Download the current replication files](https://github.com/yain22/hctGLS/archive/refs/heads/main.zip) and unzip them. Open R in the folder containing `reproduce_tables.R`. The scripts use the v0.3.2 estimators and the current manuscript numbering. The archived package tag uses earlier output filenames.
 
 ```r
 source("reproduce_tables.R")
 ```
 
-The four tables and a paired width comparison appear in `results/tables/`. From a terminal, the equivalent command is `Rscript reproduce_tables.R`. Tables 1, S3 and S4 use 1,000 replicates per setting with 300 treated participants, 150 concurrent controls and 1,000 external controls. Tables 1 and S3 use ten independently generated, prognostic baseline covariates and a true treatment effect of zero. Table S4 uses a three-stratum model with a true effect of 0.25.
+From a terminal, run `Rscript reproduce_tables.R`. Base R uses the saved fits to write Tables 1 and S3 and the paired width comparison to `results/tables/`. Both tables use 1,000 trials per setting with 300 treated participants, 150 concurrent controls, 1,000 external controls, ten independent prognostic covariates and a true treatment effect of zero.
 
 | Manuscript table | What it compares | Reported values |
 | --- | --- | --- |
 | Table 1 | Bias, RMSE, coverage and interval width for ten estimates under five sampling settings | [Table 1 CSV](replication/simulation/tests/published/table_1.csv) |
 | Table S3 | Linear and quadratic regression terms on the same 1,000 simulated trials in setting S2 | [Table S3 CSV](replication/simulation/tests/published/table_s3.csv) |
-| Table S4 | Coverage and width for six interval procedures under unequal randomization | [Table S4 CSV](replication/simulation/tests/published/table_s4.csv) |
-| Table S4b | Fixed-bound and trial-only GLS over 50,000 paired trials per configuration | [Table S4b CSV](replication/simulation/tests/published/table_s4b.csv) |
 
 At B = 0.50, mean intervals were 0.68% to 0.82% shorter than for trial-only GLS across S0–S4. The comparison with trial-only ANCOVA (3.65% to 4.04% shorter) also reflects different adjustment slopes and covariance estimators. The file `paired_widths.csv` gives both ratios of unrounded mean widths and their paired Monte Carlo standard errors.
-
-Table S4b adds 49,000 trials to the original 1,000 for two GLS fits. With B = 0.25, fixed GLS coverage was 94.64% to 94.73% within the bound and 93.87% when the gap was 0.30. Trial-only GLS coverage ranged from 93.93% to 94.16%. Both methods use estimated covariances, so the Gaussian calibration is approximate. [Reproduce the 50,000-trial comparison](replication/simulation/paired/README.md#table-s4b) · [Unrounded results](replication/simulation/reference/strata_50000.csv)
 
 Figure S6 shows the point estimate and 95% confidence interval for every method on the first S0 trial. Table 1 reports RCT-only ANOVA and ANCOVA with HC2 intervals. Figure S6 also includes RCT-only GLS as the no-borrowing limit of design-weighted GLS. Fixed-bound GLS and TAP use their joint sampling covariance. [View the eleven estimates and intervals](replication/simulation/README.md#point-estimates-and-95-intervals-for-one-trial-figure-s6). [Download the full-precision CSV](replication/simulation/reference/method_intervals.csv).
 
 The TAP comparison uses a 50% first-stage significance level and a 95% treatment-effect interval. Of the eight levels examined on the Table 1 trials, 50% gave the smallest maximum absolute departure from 95% coverage across S0–S4. Figure S7 plots coverage against the first-stage significance level for S0–S4. The sensitivity results also give RMSE and the percentage of trials that borrow at each of the eight levels. The validation script repeats the calculation on 5,000 fresh trials per setting with the first-stage level fixed at 50%. [Figure S7 (PDF)](docs/tap-screen-coverage.pdf) · [Results by level](replication/simulation/reference/tap_screen_sensitivity.csv) · [First-stage sensitivity analysis in R](replication/simulation/tap_screen_sensitivity.R) · [Independent validation in R](replication/simulation/validate_tap_screen.R) · [Independent validation results](replication/simulation/reference/tap_screen_validation.csv)
 
-To refit the methods from their simulation seeds, use the [instructions for Tables 1 and S3](replication/simulation/README.md) or the [instructions for Tables S4 and S4b](replication/simulation/paired/README.md). Run `Rscript replication/worked_examples.R` from the repository root to print the worked calculations. The illustrations command in the [repository map](#repository-map) writes `sampling_structure.pdf`, `recruitment_discrepancy.pdf`, `gls_borrowing.pdf` and `borrowing_methods.pdf` to `results/illustrations/`.
+To refit the methods from their simulation seeds, use the [instructions for Tables 1 and S3](replication/simulation/README.md). Run `Rscript replication/worked_examples.R` from the repository root to print the worked calculations. The illustrations command in the [repository map](#repository-map) writes `sampling_structure.pdf`, `recruitment_discrepancy.pdf`, `gls_borrowing.pdf` and `borrowing_methods.pdf` to `results/illustrations/`.
 
 ## Clinical application
 
@@ -142,7 +138,7 @@ Registry weights address follow-up among enrolled members. Relative probabilitie
 
 Figure 2 compares RCT-only ANOVA and ANCOVA with the design-weighted GLS estimates. In the GLS family, increasing the bias bound moves the estimate towards RCT-only GLS. TAP selects between that endpoint and full borrowing. The published DIAMOND, GOLD and CITY contrasts provide clinical context.
 
-From the repository root, run `Rscript replication/clinical/paper_results.R` to replay eleven estimates. The trial regression benchmarks use aggregate coefficients and HC2 standard errors, five GLS-family estimates use unrounded trial moments, and the other four use the comparator reference table. It writes Table S5 and the values plotted in Figures 2 and S12 to `replication/clinical/results/`. [Trial estimates](replication/clinical/reference/trial_estimates.csv) · [Published trials and sources](replication/clinical/reference/published_trials.csv)
+From the repository root, run `Rscript replication/clinical/paper_results.R` to replay eleven estimates. The trial regression benchmarks use aggregate coefficients and HC2 standard errors, five GLS-family estimates use unrounded trial moments, and the other four use the comparator reference table. It writes Table S4 (`table_s4.csv`) and the values plotted in Figures 2 and S12 to `replication/clinical/results/`. [Trial estimates](replication/clinical/reference/trial_estimates.csv) · [Published trials and sources](replication/clinical/reference/published_trials.csv)
 
 Refitting the eleven methods requires the two study archives from the data custodian. The clinical guide gives the access links and the `--paper-only` command. [Clinical replication guide](replication/clinical/README.md)
 
@@ -154,7 +150,7 @@ Refitting the eleven methods requires the two study archives from the data custo
 | [man/](man/) | Function arguments, return values and examples available through R help. |
 | [docs/](docs/) | The RCT-only, borrowing GLS and comparator manuals, with their editable R Markdown sources. |
 | [inst/reproduce/](inst/reproduce/) | The worked GLS example installed with the package. |
-| [reproduce_tables.R](reproduce_tables.R) | Reconstructs Tables 1, S3, S4 and S4b and the paired width comparison. |
+| [reproduce_tables.R](reproduce_tables.R) | Reconstructs Tables 1 and S3 and the paired width comparison. |
 | [replication/worked_examples.R](replication/worked_examples.R) | Prints the six records in Table S2 and the weighted means, coverage probabilities and borrowing calculations used in Figures S1, S2, S4 and S5. |
 | [replication/illustrations.R](replication/illustrations.R) | Draws three method diagrams and the eleven estimates with 95% intervals in Figure S6. Run `Rscript replication/illustrations.R results/illustrations` from the repository root. |
 | [replication/simulation/](replication/simulation/) | Saved simulation replicates and scripts to refit the methods from their seeds. |

@@ -158,7 +158,7 @@ round(c(estimate = tap$estimate, critical_value = tap$critical,
         lower = tap$lower, upper = tap$upper), 4)
 ```
 
-On this cohort the first-stage \(p\)-value is `r format.pval(tap$p_value, digits=3)`. The rule selects `r if (tap$pooled) "full design-weighted borrowing" else "RCT-only GLS"`. Its treatment-effect estimate is `r sprintf("%.3f", tap$estimate)`, with a selection-adjusted 95% interval of (`r sprintf("%.3f",tap$lower)`, `r sprintf("%.3f",tap$upper)`) outcome units. Table S4 compares this interval with the ordinary interval calculated after treating the selected branch as fixed.
+On this cohort the first-stage \(p\)-value is `r format.pval(tap$p_value, digits=3)`. The rule selects `r if (tap$pooled) "full design-weighted borrowing" else "RCT-only GLS"`. Its treatment-effect estimate is `r sprintf("%.3f", tap$estimate)`, with a selection-adjusted 95% interval of (`r sprintf("%.3f",tap$lower)`, `r sprintf("%.3f",tap$upper)`) outcome units.
 
 ## Explore when TAP borrows {#tap-explorer}
 
@@ -350,7 +350,7 @@ knitr::kable(comparison, digits = c(0, 3, 3, 1))
 
 With the first-stage level fixed at 50%, we evaluated TAP on 5,000 new trials per setting. Empirical coverage ranged from `r sprintf("%.1f%% to %.1f%%", min(validation$coverage_percent), max(validation$coverage_percent))` across S0–S4. The validation trials were generated independently of the trials used to select the level. `r xfun::embed_file(file.path(reference, "tap_screen_validation.csv"), text = "Download the independent validation results and Monte Carlo standard errors by setting")`
 
-Table S4 compares TAP with the other interval procedures on 1,000 paired trials. The 50,000 trials per configuration in Table S4b extend only the fixed-bound and trial-only GLS comparison. In the independent TAP validation, RMSE was 1.36% to 2.35% lower than for trial-only GLS in S0–S2. In S3 and S4 the two RMSEs agreed to three decimal places.
+In the independent TAP validation, RMSE was 1.36% to 2.35% lower than for trial-only GLS in S0–S2. In S3 and S4 the two RMSEs agreed to three decimal places.
 
 ## What TAP selected in the clinical application {#tap-clinical}
 

@@ -59,7 +59,7 @@ cells <- rbind(fits$estimate, sprintf("(%s, %s)", fits$lower, fits$upper))
 table <- data.frame(Statistic = c("Estimate", "95% interval"), cells, check.names = FALSE)
 names(table)[-1] <- labels
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
-write.csv(table, file.path(out, "table_s5.csv"), row.names = FALSE)
+write.csv(table, file.path(out, "table_s4.csv"), row.names = FALSE)
 details <- as.data.frame(tap[c("estimate", "lower", "upper", "pooled", "D", "gap_se",
                                "T", "p_value", "test_level", "level", "full_se", "trial_se",
                                "critical", "halfwidth")])

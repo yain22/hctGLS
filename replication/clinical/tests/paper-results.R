@@ -1,4 +1,4 @@
-# Check Table S5 column order, interval precision, and both forest plots.
+# Check Table S4 column order, interval precision, and both forest plots.
 folder <- file.path("replication", "clinical")
 out <- tempfile("paper-results-")
 status <- system2(file.path(R.home("bin"), "Rscript"),
@@ -7,7 +7,7 @@ stopifnot(status == 0L)
 read <- function(dir, name) read.csv(file.path(dir, name), check.names = FALSE, colClasses = "character")
 trial <- read(file.path(folder, "reference"), "trial_estimates.csv")
 published <- read(file.path(folder, "reference"), "published_trials.csv")
-table <- read(out, "table_s5.csv")
+table <- read(out, "table_s4.csv")
 main <- read(out, "figure_2.csv")
 supp <- read(out, "figure_s12.csv")
 stopifnot(identical(supp, read(out, "figure_s11.csv")))
@@ -27,7 +27,7 @@ for (value in c("estimate", "lower", "upper"))
             identical(main[[value]], supp[[value]][c(1:2, 7:14)]))
 tap <- read.csv(file.path(out, "tap_details.csv"))
 moments <- read.csv(file.path(folder, "reference", "design_moments.csv"))
-# Independent transcription of the six GLS fits in Table S5. These check
+# Independent transcription of the six GLS fits in Table S4. These check
 # the aggregate replay even when the CSV and covariance inputs change together.
 stopifnot(identical(c(supp$lower[3], supp$upper[3]), c("-0.362", "-0.168")),
           identical(supp$lower[7:11], c("-0.362", "-0.332", "-0.330", "-0.330", "-0.331")),

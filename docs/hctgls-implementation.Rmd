@@ -33,7 +33,7 @@ In a hybrid randomized trial, both randomized arms provide outcomes. External co
 | Fit Design-weighted Borrowing GLS and calculate its interval | [Five steps with one synthetic trial](#implementation-steps) | Main §§3–4, Supplement Algorithm S1 |
 | See how the estimate changes as the bias allowance increases | [Vary the bound from full borrowing to RCT-only GLS](#borrowing-curve-explorer) | Main equation (4) |
 | Use a first-stage test to decide whether to borrow | [Separate interactive TAP manual](hctgls-tap.html#test-and-pool) | Main Table 1, Supplement §S2.5, Algorithm S2 |
-| Recover the numerical results reported in the paper | [Simulation tables](#reproduce-the-paper-tables) or [CGM application](#clinical-application) | Table 1, Tables S3–S5, Figures 2 and S12 |
+| Recover the numerical results reported in the paper | [Simulation tables](#reproduce-the-paper-tables) or [CGM application](#clinical-application) | Tables 1, S3 and S4, Figures 2 and S12 |
 
 [Editable R Markdown source](hctgls-implementation.Rmd)
 
@@ -137,7 +137,7 @@ Even with valid design weights, the analyst must choose the baseline terms used 
 
 ### Installation and function arguments
 
-Choose tag v0.3.2 on GitHub, download the hctGLS source archive and unzip it. Start R in the directory containing both `DESCRIPTION` and `reproduce_tables.R`, then install the package. Use that directory for the replication commands at the end of the guide. [Find the hctGLS repository on GitHub](https://github.com/search?q=hctGLS+in%3Aname+language%3AR&type=repositories)
+Download the current hctGLS repository from GitHub and unzip it. The replication scripts use the v0.3.2 estimators with the current manuscript numbering. Start R in the directory containing both `DESCRIPTION` and `reproduce_tables.R`, then install the package. Use that directory for the replication commands at the end of the guide. [Find the hctGLS repository on GitHub](https://github.com/search?q=hctGLS+in%3Aname+language%3AR&type=repositories)
 
 ```r
 install.packages("remotes")
@@ -589,7 +589,7 @@ The [separate TAP manual](hctgls-tap.html#test-and-pool) starts with this same d
 
 ### Simulation tables {#reproduce-the-paper-tables}
 
-Each simulation replicate contains 300 treated participants, 150 concurrent controls and 1,000 external controls. In the eligible population for Table 1, the ten baseline covariates are independent uniform draws on [−1, 1]. All ten predict the outcome and enter the covariate-adjusted fits. Each of the five sampling settings has 1,000 replicates with true treatment effect zero. Table S3 compares two regressions on the same S2 trials. Table S4 uses the same group sizes in a separate experiment with three baseline strata and true effect 0.25 (Supplementary Section S2.5). In an R session at the repository root, run the following to summarize the archived fits.
+Each simulation replicate contains 300 treated participants, 150 concurrent controls and 1,000 external controls. In the eligible population for Table 1, the ten baseline covariates are independent uniform draws on [−1, 1]. All ten predict the outcome and enter the covariate-adjusted fits. Each of the five sampling settings has 1,000 replicates with true treatment effect zero. Table S3 compares two regressions on the same S2 trials. In an R session at the repository root, run the following to summarize the archived fits.
 
 ```r
 source("reproduce_tables.R")
@@ -605,16 +605,12 @@ Rscript reproduce_tables.R
 |:--|:--|
 | `table_1.csv` | Ten estimators across five sampling settings, including RCT-only ANOVA and ANCOVA. Each setting reports bias, RMSE, coverage (%) and mean interval width. |
 | `table_s3.csv` | The same S2 trials fitted with linear and quadratic baseline terms. |
-| `table_s4.csv` | Coverage and width for six interval constructions across four patterns of group differences. |
-| `table_s4b.csv` | Coverage, width, mean SE relative to empirical SD and paired coverage differences for fixed-bound and trial-only GLS. |
 
 Read Table 1 across a row to compare estimators on the same records. In S0 both samples select on the first covariate, \(X_1\), alone and the control mean is linear. In S1, external inclusion also favours high control outcomes. In S3, outcome-dependent selection occurs at trial entry. In S4, it acts on both sources through the same factor, so the sampled control means can agree even when trial entry violates Assumption 3. In S2 both recruitment and the control mean depend on \(X_1^2\). Its primary fit includes the quadratic term, and Table S3 removes that term on the same trials to show what changes.
 
 At B = 0.50, the mean interval width was 0.68% to 0.82% smaller than for trial-only GLS across S0–S4. The 3.65% to 4.04% difference from trial-only ANCOVA also reflects the choice of adjustment slopes and the use of HC2 standard errors for ANCOVA. Both comparisons use ratios of unrounded mean widths. The paired_widths.csv output also reports Monte Carlo standard errors for the percentage reductions.
 
-Table S4b extends the fixed-bound and trial-only GLS comparison to 50,000 trials per configuration, including the original 1,000. At B = 0.25, fixed GLS covered in 94.64% to 94.73% of trials when the absolute gap was within the bound and in 93.87% when the gap was 0.30. Trial-only GLS covered in 93.93% to 94.16%. Both procedures used estimated covariances. Their mean standard errors were about 96% of their empirical standard deviations. The Gaussian coverage guarantee for fixed GLS requires known covariance and a valid bound.
-
-To generate the fits from the study seeds, use the refit commands in `replication/simulation/README.md` for Tables 1 and S3 and in `replication/simulation/paired/README.md` for Tables S4 and S4b. Fixed-bound GLS and TAP use the analytic joint covariance. The two RCT-only regression benchmarks use HC2 standard errors. The supplement also reports the no-borrowing GLS endpoint.
+To generate the fits from the study seeds, use the refit commands in `replication/simulation/README.md` for Tables 1 and S3. Fixed-bound GLS and TAP use the analytic joint covariance. The two RCT-only regression benchmarks use HC2 standard errors. The supplement also reports the no-borrowing GLS endpoint.
 
 #### How does the choice of regression terms affect coverage? {#basis-explorer}
 
@@ -664,11 +660,11 @@ The three fixed-bound fits use the same design-weighted external prediction. Ful
 
 ### Clinical application {#clinical-application}
 
-Table S5 reports unadjusted and adjusted CGM-minus-control differences in six-month HbA1c change, in percentage points. All 442 participants with complete trial records contribute to this descriptive comparison of the retained arms. The registry supplied 273 measured outcomes for the response-weighted regression. Its fitted values were averaged over the 440 trial profiles with baseline HbA1c below 10%. The adjusted control gap compares this prediction with the 212 concurrent controls below the same cutoff. The clinical allowance \(B\) bounds the absolute population value of this adjusted gap, \(\lvert\delta_{<}\rvert\) (Supplementary Sections S3.2–S3.3).
+Table S4 reports unadjusted and adjusted CGM-minus-control differences in six-month HbA1c change, in percentage points. All 442 participants with complete trial records contribute to this descriptive comparison of the retained arms. The registry supplied 273 measured outcomes for the response-weighted regression. Its fitted values were averaged over the 440 trial profiles with baseline HbA1c below 10%. The adjusted control gap compares this prediction with the 212 concurrent controls below the same cutoff. The clinical allowance \(B\) bounds the absolute population value of this adjusted gap, \(\lvert\delta_{<}\rvert\) (Supplementary Sections S3.2–S3.3).
 
 The paper estimated follow-up probabilities within 18,571 registry members with complete baseline covariates. Registry entry probabilities were unknown. The joint covariance accounts for estimation of the follow-up model and the adjustment slopes. It also accounts for the shared trial records and allows the numbers below the cutoff to vary within the retained arms. We treat the two sources as independent and use an approximate Gaussian calibration for the intervals.
 
-The first command replays Table S5 and both clinical figures from aggregates. It reads ANOVA and ANCOVA coefficients and HC2 standard errors, evaluates the five GLS-family results from the trial moments, and reads the four other comparator estimates and the published trials from reference tables. The second command refits the methods from participant records using the two study archives described in `replication/clinical/README.md`.
+The first command replays Table S4 and both clinical figures from aggregates. It reads ANOVA and ANCOVA coefficients and HC2 standard errors, evaluates the five GLS-family results from the trial moments, and reads the four other comparator estimates and the published trials from reference tables. The second command refits the methods from participant records using the two study archives described in `replication/clinical/README.md`.
 
 ```r
 rscript <- file.path(R.home("bin"), "Rscript")

@@ -1,6 +1,6 @@
 # Simulation tables
 
-From the repository root, run `Rscript reproduce_tables.R`. Base R reads the archived fits and the 50,000-trial summary, then writes `table_1.csv`, `table_s3.csv`, `table_s4.csv`, `table_s4b.csv` and `paired_widths.csv` to `results/tables/`.
+From the repository root, run `Rscript reproduce_tables.R`. Base R summarizes the archived trials in `results/tables/table_1.csv`, `results/tables/table_s3.csv` and `results/tables/paired_widths.csv`.
 
 ## Design and methods for Tables 1 and S3
 
@@ -8,7 +8,7 @@ We generated 1,000 trials per setting. Each had 300 treated participants, 150 co
 
 S0 selects on baseline covariates alone. S1 adds outcome-dependent external sampling. S2 has a curved control regression and covariate-dependent trial entry. In S3 trial entry depends on the control outcome even at fixed baseline, and in S4 both sources share that dependence. All adjusted Table 1 fits use the ten covariates and include X1² in S2, where the outcome also contains 2(X1² − 1/3). Table S3 compares the fits with and without X1² on the same S2 records.
 
-Table 1 compares the randomized ANOVA and ANCOVA benchmarks, four external-control comparators and four design-weighted GLS rules. Three rules fix the bias bound at 0, 0.25 or 0.50. The fourth, test-and-pool (TAP), uses full borrowing when the two-sided test of zero adjusted control gap gives a p-value of at least 0.50. Otherwise it uses RCT-only GLS. Its 95% interval accounts for this choice. Table S3 also reports the RCT-only GLS limit. Table S4 uses a separate [three-stratum experiment](paired/README.md).
+Table 1 compares the randomized ANOVA and ANCOVA benchmarks, four external-control comparators and four design-weighted GLS rules. Three rules fix the bias bound at 0, 0.25 or 0.50. The fourth, test-and-pool (TAP), uses full borrowing when the two-sided test of zero adjusted control gap gives a p-value of at least 0.50. Otherwise it uses RCT-only GLS. Its 95% interval accounts for this choice. Table S3 also reports the RCT-only GLS limit.
 
 The two augmented estimates use normal intervals. AIPW uses a pooled control regression and a unit working variance ratio. ACW uses entropy calibration and an estimated constant variance ratio. Adaptive lasso uses the software estimate and standard error before post-selection matching. [Li et al., Section 2.4](https://doi.org/10.1111/biom.13583) and [Gao et al., equation (1) and Remark 1](https://doi.org/10.1093/biomet/asae069).
 
@@ -117,7 +117,7 @@ The `Gao_paper_ACW` comparator implements the baseline equation (1), using the a
 
 ### Additional R calculations
 
-The commands below produce exhibits for the additional 12-method study. Its historical filenames `table_0.tex`, `table_2.tex` and `table_4.tex` refer to that study. Use the paper-table command at the top of this page for Tables 1, S3 and S4. To regenerate the additional study’s critical values, install the R package `jsonlite`.
+The commands below produce exhibits for the additional 12-method study. Its historical filenames `table_0.tex`, `table_2.tex` and `table_4.tex` refer to that study. Use the paper-table command at the top of this page for Tables 1 and S3. To regenerate the additional study’s critical values, install the R package `jsonlite`.
 
 ```sh
 Rscript exhibits.R reference/replicates.csv.gz results/exhibits

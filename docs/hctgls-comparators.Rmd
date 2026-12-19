@@ -569,7 +569,7 @@ stopifnot(max(abs(reconstructed - reported)) < 1e-8)
 round(rbind(reconstructed, reported), 6)
 ```
 
-The calculation includes the effect of estimating the calibration coefficients. It evaluates the score at the selected set and working ratio from this fit. It contains no separate correction for searching the penalty grid or uncertainty about which external residuals would be selected in another sample. Supplementary Table S4 evaluates the resulting interval's coverage in repeated trials.
+The calculation includes the effect of estimating the calibration coefficients. It evaluates the score at the selected set and working ratio from this fit. It contains no separate correction for searching the penalty grid or uncertainty about which external residuals would be selected in another sample. Table 1 reports empirical coverage for this interval.
 
 ## 3. Explore a change in external outcomes {#method-explorer}
 
@@ -907,16 +907,7 @@ Figure S6 illustrates one S0 trial. Across repeated trials, the simulation table
 source("reproduce_tables.R")
 ```
 
-The R tables are written to `results/tables/`. Table 1 compares the methods across five sampling settings, Table S3 varies the regression terms in S2, and Table S4 studies interval coverage after selection and under unequal randomization. The clinical analysis reports the comparator estimates in Table S5. [Manuscript replication details](hctgls-implementation.html#paper-results) · [Clinical application](hctgls-implementation.html#clinical-application)
-
-```{r high-stratum-coverage, include=FALSE}
-s4_path <- file.path("replication", "simulation", "tests", "published", "table_s4.csv")
-if (!file.exists(s4_path)) s4_path <- file.path("..", s4_path)
-high_group <- subset(read.csv(s4_path), group_differences == "High differs")
-stopifnot(nrow(high_group) == 1L)
-```
-
-Table S4 examines two intervals centred on the same adaptive-lasso estimate. One uses the authors' pre-matching software standard error, as in Figure S6. The other uses an augmented RCT-only standard error. When only the high stratum had a control-mean discrepancy, the software interval covered the true effect in `r sprintf("%.1f%%", high_group$software_coverage)` of trials. The interval using the augmented RCT-only standard error covered it in `r sprintf("%.1f%%", high_group$rct_only_se_coverage)`.
+The R tables are written to `results/tables/`. Table 1 compares the methods across five sampling settings and Table S3 varies the regression terms in S2. The clinical analysis reports the comparator estimates in Table S4. [Manuscript replication details](hctgls-implementation.html#paper-results) · [Clinical application](hctgls-implementation.html#clinical-application)
 
 To rebuild this interactive guide, install the R packages `rmarkdown`, `knitr` and `htmltools`, and make Pandoc available to R. From the same directory run
 

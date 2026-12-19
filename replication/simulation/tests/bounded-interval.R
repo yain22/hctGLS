@@ -1,6 +1,5 @@
 # Check the fixed-bias interval and its limiting trial-only fit on synthetic data.
 source("replication/simulation/R/gls_methods.R")
-source("replication/simulation/paired/strata_samples.R")
 
 for (alpha in c(.01, .05, .20, .80)) {
     for (se in c(.01, 1, 25)) {
@@ -23,11 +22,15 @@ for (u in c(0, .5, 4, 8, 10, 20)) {
     stopifnot(h > 0, abs(prob / (1-alpha) - 1) < 1e-8)
 }
 
-sample <- strata_samples(1)
-m <- moment_stack(sample$trials$one_stratum, sample$external, degree=2L)
-tr <- sample$trials$one_stratum
+# The first trial in S2 includes all ten covariates and the quadratic term.
+RNGkind("Mersenne-Twister", "Inversion", "Rejection")
+set.seed(42000000L + 30000L + 1L)
+tr <- sample_source(450L, "S2_projection", "trial")
+tr$A <- sample(rep(0:1, c(150L, 300L)))
+external <- sample_source(1000L, "S2_projection", "external")
+m <- moment_stack(tr, external, degree=2L)
 h <- as.matrix(tr[study_basis(tr, 2L)])
-ext <- regression_summary(sample$external, degree=2L, design=TRUE)
+ext <- regression_summary(external, degree=2L, design=TRUE)
 from_summary <- moment_stack_from_summary(tr$Y,tr$A,h,ext$gamma,ext$Vgamma)
 stopifnot(isTRUE(all.equal(from_summary,m,tolerance=1e-14)))
 stopifnot(!anyDuplicated(names(m$Z)),identical(names(m$Z),rownames(m$H)),
